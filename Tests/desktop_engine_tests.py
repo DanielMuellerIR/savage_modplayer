@@ -295,11 +295,14 @@ class DesktopEngineTests(unittest.TestCase):
         second = self.root / "current.mod"
         second.write_bytes(silent_mod())
         self.engine.send("open", paths=[str(second)])
-        self.engine.wait("module", lambda v: v["sourceID"] != first)
-        self.engine.wait("library", lambda v: v["tracks"] and v["tracks"][0]["name"] == "current.mod")
+        current = self.engine.wait("module", lambda v: v["sourceID"] != first)["sourceID"]
+        library = self.engine.wait("library", lambda v: v["currentID"] == current)
+        self.assertEqual([t["name"] for t in library["tracks"]], ["current.mod"])
+        # Der erste Titel war schon aktiv. Gepufferte Snapshots davon gehören vor den nächsten Befehl.
+        self.engine.events[:] = [event for event in self.engine.events if event["event"] != "library"]
         self.engine.send("recentLoad", text=first)
         self.engine.wait("module", lambda v: v["sourceID"] == first)
-        library = self.engine.wait("library", lambda v: v["currentID"] == first and v["tracks"])
+        library = self.engine.wait("library", lambda v: v["currentID"] == first)
         self.assertEqual([t["name"] for t in library["tracks"]], ["current.mod"])
         self.assertEqual(library["recent"][0]["id"], first)
 
