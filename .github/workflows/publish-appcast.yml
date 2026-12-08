@@ -35,23 +35,20 @@ jobs:
       - name: Check out release source
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ env.RELEASE_TAG }}
+          ref: ${{ github.sha }}
 
-      - name: Verify latest stable release
+      - name: Select current stable releases by platform
         shell: bash
         run: |
           set -euo pipefail
           [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
-          [[ "$(git rev-parse HEAD)" == "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" ]] || exit 1
           state="$(gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" \
             --json isDraft,isPrerelease --jq '[.isDraft, .isPrerelease] | @tsv')"
-          [[ "$state" == $'false\tfalse' ]] || {
-            echo "FEHLER: Entwürfe und Prereleases gehören nicht in den Update-Feed." >&2; exit 1;
-          }
-          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
-          [[ "$latest" == "$RELEASE_TAG" ]] || {
-            echo "FEHLER: Nur das neueste stabile Release darf in den Update-Feed." >&2; exit 1;
-          }
+          [[ "$state" == $'false\tfalse' ]] || exit 1
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --slurp \
+            | python3 scripts/select-update-releases.py > selected-releases.json
+          printf 'MACOS_TAG=%s\n' "$(jq -er .macos selected-releases.json)" >> "$GITHUB_ENV"
+          printf 'LINUX_TAG=%s\n' "$(jq -er .linux selected-releases.json)" >> "$GITHUB_ENV"
 
       - name: Configure Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
@@ -61,26 +58,25 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p update site
-          gh release download "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --pattern '*.dmg' --dir update
+          gh release download "$MACOS_TAG" -R "$GITHUB_REPOSITORY" --pattern '*.dmg' --dir update
           shopt -s nullglob
           dmgs=(update/*.dmg)
           [[ ${#dmgs[@]} == 1 ]] || {
             echo "FEHLER: Genau ein Release-DMG erwartet." >&2; exit 1;
           }
-          gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --json body --jq .body \
+          gh release view "$MACOS_TAG" -R "$GITHUB_REPOSITORY" --json body --jq .body \
             > "${dmgs[0]%.dmg}.md"
-          bash scripts/verify-sparkle-release.sh "${dmgs[0]}" "$RELEASE_TAG"
+          bash scripts/verify-sparkle-release.sh "${dmgs[0]}" "$MACOS_TAG"
 
       - name: Prepare Linux update manifest
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$(cat VERSION)" == "${RELEASE_TAG#v}" ]] || exit 1
-          archive="savage-mod-player-${RELEASE_TAG#v}-linux-x86_64.tar.gz"
+          archive="savage-mod-player-${LINUX_TAG#v}-linux-x86_64.tar.gz"
           mkdir -p linux-update
-          gh release download "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --pattern "$archive" --dir linux-update
-          gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" --json body --jq .body > linux-update/notes.txt
-          python3 scripts/linux-update-manifest.py "linux-update/$archive" site/linux/stable.json --notes linux-update/notes.txt
+          gh release download "$LINUX_TAG" -R "$GITHUB_REPOSITORY" --pattern "$archive" --dir linux-update
+          gh release view "$LINUX_TAG" -R "$GITHUB_REPOSITORY" --json body --jq .body > linux-update/notes.txt
+          python3 scripts/linux-update-manifest.py "linux-update/$archive" site/linux/stable.json --notes linux-update/notes.txt --version "${LINUX_TAG#v}"
 
       # Paketmanifeste und Compiler laufen ohne den privaten Update-Schlüssel.
       - name: Prepare pinned Sparkle tools
@@ -88,6 +84,8 @@ jobs:
         run: |
           swift package resolve
           swiftc scripts/verify-sparkle-feed.swift -o .build/verify-sparkle-feed
+          brew list --versions openssl@3 >/dev/null || brew install openssl@3
+          brew --prefix openssl@3 | sed 's|$|/bin|' >> "$GITHUB_PATH"
 
       - name: Generate signed appcast
         shell: bash
@@ -104,18 +102,16 @@ jobs:
           # Geheimer Schlüssel ausschließlich über stdin, nie in argv oder Logs.
           printf '%s' "$private_key" | "$tool" --ed-key-file - \
             --embed-release-notes --maximum-versions 1 --maximum-deltas 0 \
-            --download-url-prefix "https://github.com/$GITHUB_REPOSITORY/releases/download/$RELEASE_TAG/" \
+            --download-url-prefix "https://github.com/$GITHUB_REPOSITORY/releases/download/$MACOS_TAG/" \
             --link "https://github.com/$GITHUB_REPOSITORY" \
             -o "$PWD/site/appcast.xml" "$PWD/update"
           printf '%s' "$private_key" | "$signer" --ed-key-file - \
             --disable-signing-warning site/appcast.xml
           printf '%s' "$private_key" | "$signer" --ed-key-file - -p site/linux/stable.json > site/linux/stable.json.sig
           unset private_key
-          brew list --versions openssl@3 >/dev/null || brew install openssl@3
-          export PATH="$(brew --prefix openssl@3)/bin:$PATH"
           python3 scripts/linux-update-manifest.py \
-            "linux-update/savage-mod-player-${RELEASE_TAG#v}-linux-x86_64.tar.gz" site/linux/stable.json \
-            --notes linux-update/notes.txt --verify
+            "linux-update/savage-mod-player-${LINUX_TAG#v}-linux-x86_64.tar.gz" site/linux/stable.json \
+            --notes linux-update/notes.txt --version "${LINUX_TAG#v}" --verify
           xmllint --noout site/appcast.xml
           dmg=(update/*.dmg)
           .build/verify-sparkle-feed site/appcast.xml .build/sparkle-release/Info.plist "${dmg[0]}"
@@ -125,12 +121,13 @@ jobs:
         with:
           path: site
 
-      # Ein inzwischen erschienenes Release darf ein wartender alter Lauf nicht ablösen.
-      - name: Recheck latest release before deployment
+      - name: Recheck selected releases before deployment
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" == "$RELEASE_TAG" ]] || exit 1
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --slurp \
+            | python3 scripts/select-update-releases.py > current-releases.json
+          cmp selected-releases.json current-releases.json
 
       - name: Deploy appcast
         id: deployment

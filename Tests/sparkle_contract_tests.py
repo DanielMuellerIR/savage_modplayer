@@ -1,4 +1,5 @@
 """Update-Signaturen und Release-Auswahl ohne Netzwerk oder Schlüsselbund prüfen."""
+import json
 import os
 from pathlib import Path
 import plistlib
@@ -85,40 +86,61 @@ try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, option
 
 
 class ReleaseSelectionTests(unittest.TestCase):
-    def run_selection(self, *, draft=False, prerelease=False, latest="v1.6.32", tag="v1.6.32"):
+    def run_selection(self, *, draft=False, prerelease=False, tag="v1.6.32", linux=True):
         workflow = (ROOT / ".github/workflows/publish-appcast.yml").read_text()
-        step = workflow.split("- name: Verify latest stable release\n", 1)[1].split("\n      - name:", 1)[0]
+        step = workflow.split("- name: Select current stable releases by platform\n", 1)[1].split("\n      - name:", 1)[0]
         body = step.split("        run: |\n", 1)[1]
         script = "\n".join(line[10:] for line in body.splitlines())
+        releases = [
+            [{"tag_name": "v1.6.33", "draft": False, "prerelease": False,
+              "assets": [{"name": "Savage.dmg", "state": "uploaded"}]},
+             {"tag_name": "v1.6.34", "draft": False, "prerelease": True,
+              "assets": [{"name": "Savage.dmg", "state": "uploaded"}]}],
+            [{"tag_name": "v1.6.32", "draft": False, "prerelease": False,
+              "assets": [{"name": "savage-mod-player-1.6.32-linux-x86_64.tar.gz", "state": "uploaded"}] if linux else []}],
+        ]
         with tempfile.TemporaryDirectory(prefix="savage-release-selection-") as temporary:
             folder = Path(temporary)
             gh = folder / "gh"
-            gh.write_text("#!/bin/bash\nif [[ $1 == release ]]; then printf '%s\\n' \"$STATE\"; "
-                          "else printf '%s\\n' \"$LATEST\"; fi\n")
-            git = folder / "git"
-            git.write_text("#!/bin/bash\nprintf '%s\\n' same-commit\n")
+            gh.write_text('#!/bin/bash\ncase "$1" in\n'
+                          'release) printf "%s\\n" "$STATE" ;;\n'
+                          'api) [[ $3 == --paginate && $4 == --slurp ]] && printf "%s\\n" "$RELEASE_PAGES" ;;\n'
+                          '*) exit 2 ;;\nesac\n')
             gh.chmod(0o755)
-            git.chmod(0o755)
+            (folder / "scripts").symlink_to(ROOT / "scripts")
+            github_env = folder / "github.env"
             env = os.environ.copy()
             env.update(PATH=str(folder) + os.pathsep + env["PATH"], RELEASE_TAG=tag,
-                       GITHUB_REPOSITORY="example/savage", LATEST=latest,
+                       GITHUB_REPOSITORY="example/savage", GITHUB_ENV=str(github_env),
+                       RELEASE_PAGES=json.dumps(releases),
                        STATE=f"{str(draft).lower()}\t{str(prerelease).lower()}")
-            return subprocess.run(["bash", "-c", script], env=env, capture_output=True, timeout=10)
+            result = subprocess.run(["bash", "-c", script], cwd=folder, env=env, capture_output=True, timeout=10)
+            return result, github_env.read_text().splitlines() if github_env.exists() else []
 
-    def test_latest_stable_is_accepted(self):
-        self.assertEqual(self.run_selection().returncode, 0)
+    def test_latest_stable_is_chosen_independently_per_platform(self):
+        result, environment = self.run_selection()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(environment, ["MACOS_TAG=v1.6.33", "LINUX_TAG=v1.6.32"])
 
     def test_draft_is_rejected(self):
-        self.assertNotEqual(self.run_selection(draft=True).returncode, 0)
+        result, environment = self.run_selection(draft=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(environment, [])
 
     def test_prerelease_is_rejected(self):
-        self.assertNotEqual(self.run_selection(prerelease=True).returncode, 0)
+        result, environment = self.run_selection(prerelease=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(environment, [])
 
-    def test_older_release_is_rejected(self):
-        self.assertNotEqual(self.run_selection(latest="v1.6.33").returncode, 0)
+    def test_missing_platform_is_rejected(self):
+        result, environment = self.run_selection(linux=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(environment, [])
 
     def test_invalid_tag_is_rejected(self):
-        self.assertNotEqual(self.run_selection(tag="main").returncode, 0)
+        result, environment = self.run_selection(tag="main")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(environment, [])
 
 
 if __name__ == "__main__":

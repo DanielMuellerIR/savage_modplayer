@@ -55,6 +55,14 @@ final class MacPlaylistNavigationTests: XCTestCase {
         let queuedID = navigation.queue.items.first?.id
         XCTAssertFalse(fixture.next(&navigation, startQueuedPlayback: { false }) { $0 == fixture.queued })
         XCTAssertEqual(navigation.queue.items.first?.id, queuedID)
+        XCTAssertEqual(navigation.currentIndex, -1)
+        XCTAssertEqual(navigation.resumeURL, fixture.first)
+
+        XCTAssertTrue(fixture.next(&navigation) { $0 == fixture.queued })
+        XCTAssertTrue(navigation.queue.items.isEmpty)
+        XCTAssertEqual(navigation.resumeURL, fixture.first)
+        XCTAssertTrue(fixture.next(&navigation) { $0 == fixture.second })
+        XCTAssertEqual(navigation.currentIndex, 1)
         XCTAssertNil(navigation.resumeURL)
     }
 

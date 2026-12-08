@@ -1,5 +1,6 @@
 """Prüft die beiden JavaScript-Programme im gebauten Single-File-Player."""
 from html.parser import HTMLParser
+import importlib.util
 import json
 from pathlib import Path
 import subprocess
@@ -39,7 +40,15 @@ class WebBundleTests(unittest.TestCase):
 
         prefix = "const WORKLET_SOURCE="
         self.assertTrue(script.startswith(prefix))
-        worklet, _ = json.JSONDecoder().raw_decode(script[len(prefix):])
+        serialized = script[len(prefix):]
+        worklet, length = json.JSONDecoder().raw_decode(serialized)
+        self.assertNotIn("<", serialized[:length])
+        self.assertIn(r"\u003c", serialized[:length])
+        bundler_spec = importlib.util.spec_from_file_location("web_build", ROOT / "build.py")
+        bundler = importlib.util.module_from_spec(bundler_spec)
+        bundler_spec.loader.exec_module(bundler)
+        original = (ROOT / "mod-player-worklet.js").read_text(encoding="utf-8")
+        self.assertEqual(worklet, bundler.minify_js(original))
         self.assertIn("registerProcessor(", worklet)
         subprocess.run(["node", "--check"], input=script, text=True, check=True)
         subprocess.run(["node", "--input-type=module", "--check"], input=worklet, text=True, check=True)

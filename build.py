@@ -97,7 +97,7 @@ def build(minify: bool = True, debug: bool = False) -> Path:
     if minify:
         inline_src = minify_js(inline_src)
 
-    worklet_literal = json.dumps(worklet_src).replace("<", r"<")
+    worklet_literal = json.dumps(worklet_src).replace("<", r"\u003c")
     html = (
         '<!doctype html>'
         '<html lang="de">'

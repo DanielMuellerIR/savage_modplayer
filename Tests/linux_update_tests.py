@@ -52,10 +52,13 @@ class UpdateTests(unittest.TestCase):
     def test_signature_tampering_wrong_product_and_invalid_metadata(self):
         raw, sig = self.signed(self.data)
         self.assertEqual(self.updater.verify_manifest(raw,sig),self.data)
+        tar_manifest = dict(self.data, package="tar.gz")
+        self.assertEqual(self.updater.verify_manifest(*self.signed(tar_manifest)), tar_manifest)
         for message,signature in [(raw+b' ',sig),(raw,b'invalid'),(raw,base64.b64encode(bytes(64)))]:
             with self.assertRaises(update.UpdateError): self.updater.verify_manifest(message,signature)
         for key,value in [('product','other'),('arch','aarch64'),('url','http://example.com'),('size',True),
-                          ('size',2**40),('sha256','bad'),('version','1.2.3-rc'),('notes',[]),('schema',True)]:
+                          ('size',2**40),('sha256','bad'),('version','1.2.3-rc'),('notes',[]),('schema',True),
+                          ('package','zip'),('package',None)]:
             with self.subTest(key=key),self.assertRaises(update.UpdateError):
                 self.updater.verify_manifest(*self.signed(dict(self.data,**{key:value})))
         with patch.object(self.updater,'fetch_manifest',return_value=self.data):
@@ -66,11 +69,29 @@ class UpdateTests(unittest.TestCase):
             self.assertIsNone(self.updater.check())
 
     def test_malformed_content_length_has_a_specific_error(self):
-        response = io.BytesIO(b"fixture")
-        response.headers = {"Content-Length": "unknown"}
-        with patch.object(self.updater.opener, "open", return_value=response):
-            with self.assertRaisesRegex(update.UpdateError, "Ungültige Größenangabe"):
-                self.updater.download(self.data["url"], self.root / "download", limit=20)
+        for value in ("unknown", "+7", "0_7", " 7", "７", ""):
+            with self.subTest(value=value):
+                response = io.BytesIO(b"fixture")
+                response.headers = {"Content-Length": value}
+                with patch.object(self.updater.opener, "open", return_value=response):
+                    with self.assertRaisesRegex(update.UpdateError, "Ungültige Größenangabe"):
+                        self.updater.download(self.data["url"], self.root / "download", limit=20)
+                (self.root / "download").unlink()
+
+    def test_digit_content_length_accepts_leading_zeros_and_bounds_large_values(self):
+        for value, message in [("0007", None), ("9" * 5000, "Update-Download ist zu groß")]:
+            with self.subTest(value=value[:12]):
+                destination = self.root / "download"
+                response = io.BytesIO(b"fixture")
+                response.headers = {"Content-Length": value}
+                with patch.object(self.updater.opener, "open", return_value=response):
+                    if message is None:
+                        self.assertEqual(self.updater.download(self.data["url"], destination, limit=20), 7)
+                        self.assertEqual(destination.read_bytes(), b"fixture")
+                    else:
+                        with self.assertRaisesRegex(update.UpdateError, message):
+                            self.updater.download(self.data["url"], destination, limit=20)
+                destination.unlink()
 
     def archive(self, entries):
         file=self.root/'fixture.tar.gz'

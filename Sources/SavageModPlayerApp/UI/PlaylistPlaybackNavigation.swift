@@ -44,8 +44,8 @@ struct PlaylistPlaybackNavigation {
             let origin = playlist.urls.indices.contains(currentIndex) ? playlist.urls[currentIndex] : nil
             guard loadQueued(url) else { return false }
             currentIndex = playlist.urls.firstIndex(of: url) ?? -1
-            guard startQueuedPlayback() else { return false }
             if resumeURL == nil { resumeURL = origin }
+            guard startQueuedPlayback() else { return false }
             queue.remove(id: queued.id)
             return true
         }

@@ -1,3 +1,11 @@
+Savage Mod Player 1.6.68 shows archive unpacking failures directly in the iOS library. The web player keeps the selected module available for retry when audio preparation fails after choosing a file or folder.
+
+Savage Mod Player 1.6.67 reports failures to remove unpacked archives and failed library scans after import on iOS. The import report still lists the tracks that were copied. The web player restores its controls and reports audio initialization failures during file drops.
+
+Savage Mod Player 1.6.66 rejects Linux update manifests that declare an unsupported package format. Earlier signed manifests remain compatible.
+
+Savage Mod Player 1.6.65 keeps Linux playback controls responsive while a title is loading and stops superseded playlist scans. On macOS, a queued title can be retried after an audio start failure without losing the playlist position. Linux updates validate the download size header as ASCII decimal digits, and the web build safely embeds the audio worklet.
+
 Savage Mod Player 1.6.64 gives the Linux command protocol typed request fields and separates export and note-preview jobs. The module and ZIP parsers separate structural checks from decoding. Mac and iPhone share playback settings presentation and CloudKit service construction.
 
 Savage Mod Player 1.6.63 checks the JavaScript and embedded audio worklet in the built single-file player. The Linux app retains process diagnostics on failure and reports invalid download sizes more clearly. SwiftPM discovers ALSA and zlib only on Linux hosts.

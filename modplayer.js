@@ -236,7 +236,7 @@ export class ModPlayer {
 
   // Startet AudioContext + Worklet während der User-Geste. Das ist für
   // Drag & Drop wichtig, weil Ordner-Traversal danach asynchron läuft.
-  prepareAudioForGesture(workletUrl = 'mod-player-worklet.js') {
+  async prepareAudioForGesture(workletUrl = 'mod-player-worklet.js') {
     this.workletUrl = workletUrl;
     this.resumeContext();
     return this.setupAudio();

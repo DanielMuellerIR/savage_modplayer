@@ -75,6 +75,7 @@ console.log('Wiedergabezustand: alle Regressionen bestanden.');
 // Der echte UI-Ladepfad laeuft mit kleinen DOM-Ersatzobjekten; die Dateileser
 // bleiben steuerbar, damit die Reihenfolge unabhaengig vom Rechner reproduziert wird.
 const appSource = readFileSync(new URL('../../src/app.js', import.meta.url), 'utf8');
+const pickerSource = appSource.slice(appSource.indexOf("fileInput.addEventListener('change'"), appSource.indexOf("volumeSlider.addEventListener('input'"));
 const loadSource = appSource.slice(appSource.indexOf('async function loadFile('), appSource.indexOf('// HTML-Escaping'));
 const clickSource = appSource.slice(appSource.indexOf("playBtn.addEventListener('click'"), appSource.indexOf('// Drag/Klick auf der Timeline'));
 const dropSource = appSource.slice(appSource.indexOf("window.addEventListener('drop'"), appSource.indexOf('// Sammelt alle Files'));
@@ -86,7 +87,10 @@ const createUI = new Function('parseModBuffer', `
   const modList = [], WORKLET_BLOB_URL = 'test';
   const titleEl = {}, statusName = {}, statusFile = {}, positionScrubber = {};
   const playBtn = { disabled: true, addEventListener(_, fn) { this.click = fn; } };
-  let selectedFile = null, playingUI = false, error = null;
+  const fileInput = { addEventListener(_, fn) { this.change = fn; } };
+  const folderInput = { addEventListener(_, fn) { this.change = fn; } };
+  let selectedFile = null, playingUI = false, error = null, dragHintVisible = true;
+  const rowsContainer = { querySelector(selector) { return selector === '.error' && error; } };
   const player = {
     playing: false, mod: null, stop() { this.playing = false; },
     setMod(mod) { this.mod = mod; },
@@ -94,7 +98,7 @@ const createUI = new Function('parseModBuffer', `
     play: async function() { this.playing = true; return true; }, setPosition() {}
   };
   const window = { addEventListener(_, fn) { this.drop = fn; } };
-  const playerEl = { classList: { remove() {} } };
+  const playerEl = { classList: { remove() { dragHintVisible = false; } } };
   let dragDepth = 0;
   async function collectDroppedFiles(dt) { return dt.collect(); }
   function isModName(name) { return name.endsWith('.mod'); }
@@ -108,16 +112,48 @@ const createUI = new Function('parseModBuffer', `
   function updateActiveRow() {}
   ${callbackSource}
   function renderInstruments() {}
-  function renderPattern() {}
+  function renderPattern() { error = null; }
   function syncModSelectSelection(file) { selectedFile = file; }
   const statusState = {style: {}}, footerState = {style: {}};
   ${playingUISource.replace('{', '{ playingUI = isPlaying;')}
   function showError(message) { error = message; }
   ${loadSource}
+  ${pickerSource}
   ${clickSource}
   ${dropSource}
-  return { drop: window.drop, loadFile, modList, playBtn, player, state: () => ({currentFile, selectedFile, playingUI, error}) };
+  return { drop: window.drop, fileInput, folderInput, loadFile, modList, playBtn, player,
+    state: () => ({currentFile, selectedFile, playingUI, error, dragHintVisible}) };
 `);
+const failedAudio = createUI(parseModBuffer);
+failedAudio.player.prepareAudioForGesture = () => { throw new Error('AudioContext nicht verfügbar'); };
+await failedAudio.drop({ preventDefault() {}, dataTransfer: {
+  collect: () => { throw new Error('Drop hätte nach Audiofehler abbrechen müssen'); }, files: []
+} });
+assert.equal(failedAudio.state().playingUI, false);
+assert.equal(failedAudio.state().dragHintVisible, false);
+assert.match(failedAudio.state().error, /AudioContext nicht verfügbar/);
+assert.equal(failedAudio.playBtn.disabled, true);
+
+const rejectedAudio = createUI(parseModBuffer);
+let rejectAudio, finishRejectedCollection;
+rejectedAudio.player.prepareAudioForGesture = () => new Promise((_, reject) => { rejectAudio = reject; });
+const rejectedDrop = rejectedAudio.drop({ preventDefault() {}, dataTransfer: {
+  collect: () => new Promise(resolve => { finishRejectedCollection = resolve; }), files: []
+} });
+rejectAudio(new Error('Worklet nicht verfügbar'));
+await Promise.resolve();
+assert.equal(rejectedAudio.state().playingUI, false, 'Audiofehler setzt die UI schon vor Ende der Ordnersuche zurück');
+assert.match(rejectedAudio.state().error, /Worklet nicht verfügbar/);
+finishRejectedCollection([]);
+await rejectedDrop;
+
+const emptyDrop = createUI(parseModBuffer);
+emptyDrop.player.prepareAudioForGesture = () => new Promise((_, reject) => { rejectAudio = reject; });
+await emptyDrop.drop({ preventDefault() {}, dataTransfer: { collect: async () => [], files: [] } });
+rejectAudio(new Error('Verspäteter Audiofehler'));
+await new Promise(setImmediate);
+assert.equal(emptyDrop.state().error, null, 'Abgeschlossener leerer Drop erhält keine verspätete Meldung');
+
 const fresh = createUI(parseModBuffer);
 let finishFirstDrop;
 const firstDrop = fresh.drop({ preventDefault() {}, dataTransfer: {
@@ -132,6 +168,27 @@ assert.equal(fresh.player.playing, false, 'Erster Drop darf nach Abbruch nicht s
 assert.equal(fresh.state().currentFile, null);
 const ui = createUI(parseModBuffer);
 const fileData = new Uint8Array(2108); fileData[950] = 1; fileData.set([77,46,75,46], 1080);
+for (const picker of ['fileInput', 'folderInput']) {
+  const ui = createUI(parseModBuffer);
+  const realPlayer = new ModPlayer();
+  let audioAttempts = 0;
+  realPlayer.resumeContext = () => {
+    audioAttempts++;
+    throw new Error('AudioContext gesperrt');
+  };
+  ui.player.prepareAudioForGesture = realPlayer.prepareAudioForGesture.bind(realPlayer);
+  const fixture = { name: 'picked.mod', size: fileData.length, arrayBuffer: async () => fileData.buffer };
+  const selection = ui[picker].change({ target: { files: [fixture] } });
+  assert.equal(audioAttempts, 1, 'Audio startet noch in der Picker-Geste');
+  await selection;
+  assert.match(ui.state().error, /AudioContext gesperrt/);
+  assert.equal(ui.state().currentFile, fixture, 'Der ausgewählte Titel bleibt für einen erneuten Start verfügbar');
+  assert.equal(ui.state().playingUI, false);
+  assert.equal(audioAttempts, 1, 'Ein fehlgeschlagener AudioContext wird in derselben Aktion nicht zweimal gestartet');
+  await ui.playBtn.click();
+  assert.equal(ui.state().playingUI, true);
+  assert.equal(ui.state().error, null, 'Erfolgreicher Neustart stellt das Pattern ohne Positionswechsel wieder her');
+}
 let finishRead;
 const older = { name: 'same.mod', size: 2108, arrayBuffer: () => new Promise(resolve => { finishRead = resolve; }) };
 const newer = { name: 'same.mod', size: 2110, arrayBuffer: async () => fileData.buffer };

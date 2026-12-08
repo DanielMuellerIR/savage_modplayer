@@ -48,8 +48,10 @@ Update-Archiv und Feed. Beide sind erforderlich.
    wird der Feed anschließend manuell über **Actions → Publish Sparkle appcast →
    Run workflow** mit dem Tag aktualisiert; ein Asset-Upload löst `published`
    nicht erneut aus.
-4. `.github/workflows/publish-appcast.yml` akzeptiert nur das neueste stabile
-   Release. Er prüft DMG/App, Developer-Team, Notary-Tickets, Bundle-ID,
+4. `.github/workflows/publish-appcast.yml` wählt für macOS und Linux die jeweils
+   höchste veröffentlichte stabile Version mit dem passenden Artefakt. Ein
+   Plattformrelease verändert den anderen Kanal erst, wenn dafür ebenfalls ein
+   neueres Paket vorliegt. Der Workflow prüft DMG/App, Developer-Team, Notary-Tickets, Bundle-ID,
    Versionsnummer und Update-Konfiguration, bevor der private Schlüssel in
    einem einzelnen Schritt verwendet wird. `generate_appcast` erzeugt genau
    ein Vollupdate ohne Deltas. Feed und Archiv werden anschließend unabhängig
@@ -57,6 +59,11 @@ Update-Archiv und Feed. Beide sind erforderlich.
    Derselbe Lauf erzeugt und signiert das Linux-Paketmanifest unter
    `linux/stable.json` und veröffentlicht dessen Signatur als `stable.json.sig`.
    Paketversion, Schlüssel und Linux-x86_64-Programme werden vorher geprüft.
+   Beide Feeds verwenden den bereits etablierten projektspezifischen Schlüssel.
+   Den privaten Schlüssel verschlüsselt sichern und die Wiederherstellung mit
+   einer Testsignatur gegen den öffentlichen Schlüssel einer verteilten Fassung
+   prüfen. Einen Wechsel vorab über eine mit dem bisherigen Schlüssel verifizierte
+   Version verteilen.
 5. Workflow und öffentliche Feed-URL prüfen. Auf einem Test-Mac muss eine ältere,
    bereits Sparkle-fähige, notarisiert installierte Fassung das Update finden,
    installieren und mit der neuen Version starten. Gültiges XML und erfolgreiche

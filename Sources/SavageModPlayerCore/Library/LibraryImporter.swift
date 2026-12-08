@@ -103,7 +103,7 @@ public final class LibraryImporter: @unchecked Sendable {
     private let library: MusicLibrary
     private let coordinatedRead: CoordinatedRead
     private let archiveLimits: ArchiveLimits
-    private let fileManager = FileManager.default
+    private let fileManager: FileManager
     private let resourceValuesReader: ResourceValuesReader
 
     public init(
@@ -112,12 +112,14 @@ public final class LibraryImporter: @unchecked Sendable {
         coordinatedRead: @escaping CoordinatedRead = { url, body in try body(url) },
         resourceValuesReader: @escaping ResourceValuesReader = {
             try $0.resourceValues(forKeys: $1)
-        }
+        },
+        fileManager: FileManager = .default
     ) {
         self.library = library
         self.archiveLimits = archiveLimits
         self.coordinatedRead = coordinatedRead
         self.resourceValuesReader = resourceValuesReader
+        self.fileManager = fileManager
     }
 
     // MARK: - Oeffentlicher Einstieg
@@ -253,7 +255,13 @@ public final class LibraryImporter: @unchecked Sendable {
             if !session.cancelled,
                session.failures.count == failuresBefore,
                takenDelta > 0 {
-                try? fileManager.removeItem(at: archive)
+                do {
+                    try fileManager.removeItem(at: archive)
+                } catch {
+                    session.failures.append(ImportFailure(
+                        path: relative,
+                        reason: "Quellarchiv konnte nicht entfernt werden: \(error.localizedDescription)"))
+                }
             }
         }
 

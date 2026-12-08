@@ -73,9 +73,10 @@ Der Feed liegt unter
 `https://danielmuellerir.github.io/savage_modplayer/linux/stable.json`.
 Ed25519-Signaturen verwenden denselben öffentlichen Schlüssel wie der Mac-
 Updater. OpenSSL 3 prüft die Signatur der unveränderten Manifestbytes. Das Paket
-muss zu Produkt, Architektur und höherer Version passen und die signierte Größe
+muss zu Produkt, Architektur, Pakettyp und höherer Version passen und die signierte Größe
 sowie SHA-256-Prüfsumme erfüllen. Umleitungen bleiben auf GitHub-HTTPS-Endpunkte
 beschränkt. Unsichere Archivpfade, Links und spezielle Dateien werden abgewiesen.
+Der Feed berücksichtigt veröffentlichte Linux-Pakete unabhängig vom macOS-Release.
 Der bereits installierte Installer prüft und aktiviert das Paket; parallele
 Installationen, Abbruch und Fehler erhalten die alte aktive Version.
 

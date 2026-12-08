@@ -93,12 +93,12 @@ class Updater:
             length = response.headers.get("Content-Length")
             declared_size = None
             if length is not None:
-                try:
-                    declared_size = int(length)
-                except ValueError as error:
-                    raise UpdateError("Ungültige Größenangabe (Content-Length) für den Update-Download.") from error
-                if declared_size < 0:
+                if re.fullmatch(r"[0-9]+", length) is None:
                     raise UpdateError("Ungültige Größenangabe (Content-Length) für den Update-Download.")
+                digits = length.lstrip("0")
+                if len(digits) > len(str(limit)):
+                    raise UpdateError("Update-Download ist zu groß.")
+                declared_size = int(digits or "0")
                 if declared_size > limit:
                     raise UpdateError("Update-Download ist zu groß.")
             while True:
@@ -128,7 +128,7 @@ class Updater:
         candidate = data.get("version")
         version(candidate)
         expected = f"https://github.com/{REPOSITORY}/releases/download/v{candidate}/savage-mod-player-{candidate}-linux-x86_64.tar.gz"
-        if (data.get("url") != expected or type(data.get("size")) is not int
+        if (data.get("package", "tar.gz") != "tar.gz" or data.get("url") != expected or type(data.get("size")) is not int
                 or not 0 < data["size"] <= MAX_PACKAGE
                 or not isinstance(data.get("sha256"), str)
                 or not re.fullmatch(r"[0-9a-f]{64}", data["sha256"])

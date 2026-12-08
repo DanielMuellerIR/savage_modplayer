@@ -194,7 +194,7 @@ struct LibraryView: View {
                     // sichtbar sein: Scheitert das Auspacken der einzigen
                     // ZIP-Datei, gaebe es sonst weder die Meldung noch den
                     // Wiederholen-Knopf (beide standen nur in der Baumliste).
-                    if let message = library.errorMessage {
+                    if let message = library.libraryErrorMessage {
                         errorRow(message)
                             .padding(.horizontal)
                             .padding(.top, 8)
@@ -272,7 +272,7 @@ struct LibraryView: View {
         private var treeList: some View {
             List {
                 if library.isBusy { activityRow }
-                if let message = library.errorMessage { errorRow(message) }
+                if let message = library.libraryErrorMessage { errorRow(message) }
                 if !library.pendingArchives.isEmpty { pendingRow }
                 LibraryIndexProgressView(catalog: catalog)
                 if !isFiltering { playAllRows }
@@ -352,7 +352,7 @@ struct LibraryView: View {
                 Text(verbatim: message)
                     .font(.footnote)
                 Spacer()
-                Button("common.ok") { library.errorMessage = nil }
+                Button("common.ok") { library.dismissLibraryError() }
                     .font(.footnote)
                     .buttonStyle(.borderless)
             }

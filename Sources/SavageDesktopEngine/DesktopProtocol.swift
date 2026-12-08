@@ -100,6 +100,8 @@ enum DesktopEvent: String, Sendable {
     case sample
     case sampleExportPrepared
     case state
+    case testLoadReturned
+    case testLoadWaiting
     case testScanReturned
     case testScanWaiting
     case videoPreview

@@ -69,6 +69,17 @@ final class LibraryStore: ObservableObject {
     // Fehlermeldung fuer einen Hinweis-Dialog. Die Texte kommen teils aus dem
     // Core und sind dort deutsch formuliert.
     @Published var errorMessage: String?
+    // Auspackfehler stehen in der Bibliothek. Das Importblatt zeigt sie im Bericht.
+    @Published private var archiveUnpackError: String?
+    var libraryErrorMessage: String? { errorMessage ?? archiveUnpackError }
+
+    func dismissLibraryError() {
+        if errorMessage != nil {
+            errorMessage = nil
+        } else {
+            archiveUnpackError = nil
+        }
+    }
 
     // Favoriten. Schluessel ist der relative Pfad aus dem Index — die einzige
     // ID, die eine Neuinstallation ueberlebt (der Container-Pfad wechselt).
@@ -147,25 +158,7 @@ final class LibraryStore: ObservableObject {
             // Schritt 2: Fremdablagen und Fremdloeschungen einsammeln.
             let flag = self.cancellation
             let outcome: ScanOutcome = await self.onWorker {
-                do {
-                    let report = try library.rescan(isCancelled: { flag.isSet })
-                    return ScanOutcome(
-                        archives: report.archivesFound,
-                        // Ein abgebrochener ODER wegen Enumerationsfehlern
-                        // unvollstaendiger Durchlauf hat nur einen Teil des
-                        // Ordners gesehen — seine Archivliste darf die
-                        // bisherige nicht ersetzen. Ein Enumerationsfehler
-                        // wird zusaetzlich als Meldung angezeigt.
-                        archivesComplete: report.isComplete,
-                        snapshot: LibrarySnapshot.make(from: library),
-                        errorMessage: report.enumerationError)
-                } catch {
-                    return ScanOutcome(
-                        archives: [],
-                        archivesComplete: false,
-                        snapshot: nil,
-                        errorMessage: LibraryStore.describe(error))
-                }
+                Self.scan(library, isCancelled: { flag.isSet })
             }
 
             if let snapshot = outcome.snapshot { self.apply(snapshot) }
@@ -174,6 +167,9 @@ final class LibraryStore: ObservableObject {
                 discovered: outcome.archives,
                 scanIsComplete: outcome.archivesComplete)
             self.errorMessage = outcome.errorMessage ?? self.errorMessage
+            if outcome.archivesComplete, outcome.archives.isEmpty {
+                self.archiveUnpackError = nil
+            }
 
             // ZIPs aus Finder-Dateifreigabe oder Dateien-App verhalten sich wie
             // importierte Ordner: finden, automatisch streamend auspacken und
@@ -281,6 +277,7 @@ final class LibraryStore: ObservableObject {
     private func unpackArchives(in library: MusicLibrary) async {
         activity = .unpacking
         lastReport = nil
+        archiveUnpackError = nil
 
         let flag = cancellation
         let relay = makeProgressRelay()
@@ -291,17 +288,14 @@ final class LibraryStore: ObservableObject {
                 let report = try importer.unpackPendingArchives(
                     progress: { relay.send($0) },
                     isCancelled: { flag.isSet })
-                // Der Abgleich danach sagt, was uebrig blieb: ausgepackte
-                // Archive sind weg, gescheiterte liegen noch da. Nach einem
-                // Abbruch oder Enumerationsfehler liefert er nur einen Teil
-                // und wird ignoriert.
-                let rescan = try? library.rescan(isCancelled: { flag.isSet })
+                // Der Importbericht bleibt erhalten, auch wenn der Abschlussabgleich fehlschlägt.
+                let rescan = Self.scan(library, isCancelled: { flag.isSet })
                 return UnpackOutcome(
                     report: report,
-                    archives: rescan?.archivesFound ?? [],
-                    archivesComplete: rescan.map(\.isComplete) ?? false,
-                    snapshot: LibrarySnapshot.make(from: library),
-                    errorMessage: rescan?.enumerationError)
+                    archives: rescan.archives,
+                    archivesComplete: rescan.archivesComplete,
+                    snapshot: rescan.snapshot ?? LibrarySnapshot.make(from: library),
+                    errorMessage: rescan.errorMessage)
             } catch {
                 return UnpackOutcome(
                     report: nil,
@@ -314,6 +308,9 @@ final class LibraryStore: ObservableObject {
 
         apply(outcome.snapshot)
         lastReport = outcome.report
+        if let failure = outcome.report?.failures.first {
+            archiveUnpackError = "\(failure.path): \(failure.reason)"
+        }
         pendingArchives = Self.reconciledArchives(
             previous: pendingArchives,
             discovered: outcome.archives,
@@ -384,6 +381,9 @@ final class LibraryStore: ObservableObject {
                 previous: self.pendingArchives,
                 discovered: outcome.remainingArchives,
                 scanIsComplete: outcome.archivesComplete)
+            if outcome.archivesComplete, outcome.remainingArchives.isEmpty {
+                self.archiveUnpackError = nil
+            }
             if favoritesCleared.isSet { self.clearFavorites() }
             self.errorMessage = Self.resetErrorMessage(
                 failures: outcome.failures,
@@ -599,6 +599,23 @@ final class LibraryStore: ObservableObject {
     }
 
     // MARK: - Statische Helfer (laufen auch auf der Arbeitsschlange)
+
+    nonisolated private static func scan(_ library: MusicLibrary, isCancelled: () -> Bool) -> ScanOutcome {
+        do {
+            let report = try library.rescan(isCancelled: isCancelled)
+            return ScanOutcome(
+                archives: report.archivesFound,
+                archivesComplete: report.isComplete,
+                snapshot: LibrarySnapshot.make(from: library),
+                errorMessage: report.enumerationError)
+        } catch {
+            return ScanOutcome(
+                archives: [],
+                archivesComplete: false,
+                snapshot: nil,
+                errorMessage: "Bibliotheks-Abgleich unvollständig — \(describe(error))")
+        }
+    }
 
     // Verzeichnisse, die beim Zuruecksetzen mitgeleert werden: das
     // Zwischenlager des Importers und der App-Cache.

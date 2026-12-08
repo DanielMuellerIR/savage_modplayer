@@ -110,32 +110,31 @@ player.setVolume(Number(volumeSlider.value));
 // ─── 4. Event-Wiring ─────────────────────────────────────────────────────────
 
 fileInput.addEventListener('change', (e) => {
-  player.prepareAudioForGesture(WORKLET_BLOB_URL).catch((err) => {
-    console.warn('Audio-Vorbereitung fehlgeschlagen:', err);
-  });
   const file = e.target.files[0];
-  if (file) {
-    addMods([file]);
-    loadFile(file, { autoplay: true });
-  }
+  if (file) return loadPickedMods([file]);
 });
 
 // Ordner-Picker: alle .mod-Dateien aus dem gewählten Verzeichnis sammeln,
 // erste laden, Rest landet im Dropdown. Browser darf nicht von sich aus
 // scannen — die User-Geste durch den Picker ist Pflicht.
 folderInput.addEventListener('change', (e) => {
-  player.prepareAudioForGesture(WORKLET_BLOB_URL).catch((err) => {
-    console.warn('Audio-Vorbereitung fehlgeschlagen:', err);
-  });
   const all = Array.from(e.target.files || []);
   const mods = all.filter(f => isModName(f.name));
   if (!mods.length) {
     showError('Keine .mod-Dateien im Ordner gefunden.');
     return;
   }
-  addMods(mods);
-  loadFile(mods[0], { autoplay: true });
+  return loadPickedMods(mods);
 });
+
+function loadPickedMods(mods) {
+  const audioReady = player.prepareAudioForGesture(WORKLET_BLOB_URL);
+  // Während des Dateilesens ist eine Ablehnung schon möglich. Der Ladepfad
+  // behandelt das ursprüngliche Promise mit dem Schutz gegen alte Aufträge.
+  void audioReady.catch(() => {});
+  addMods(mods);
+  return loadFile(mods[0], { autoplay: true, audioReady });
+}
 
 volumeSlider.addEventListener('input', (e) => {
   const v = Number(e.target.value);
@@ -167,6 +166,11 @@ playBtn.addEventListener('click', async () => {
       if (!started) { setPlayingUI(false); return; }
       // Beim Starten direkt auf die aktuelle Slider-Position springen
       player.setPosition(startPos, 0);
+      // Eine Fehlermeldung ersetzt das Pattern auch ohne Positionswechsel.
+      if (rowsContainer.querySelector('.error')) {
+        currentRow = 0;
+        renderPattern();
+      }
       setPlayingUI(true);
     } catch (err) {
       if (revision !== loadRevision) return;
@@ -341,18 +345,36 @@ window.addEventListener('drop', async (e) => {
   playRequested = true;
   player.stop();
   setPlayingUI(true);
-  // AudioContext + Worklet direkt während der Drop-User-Geste vorbereiten.
-  // Ordner-Traversal ist async; danach kann Browser-Autoplay sonst blockieren.
-  const audioReady = player.prepareAudioForGesture(WORKLET_BLOB_URL);
   dragDepth = 0;
   playerEl.classList.remove('drag-over');
+
+  const finishDrop = () => {
+    if (revision !== loadRevision) return false;
+    ++loadRevision;
+    playRequested = false;
+    setPlayingUI(false);
+    return true;
+  };
+  const audioFailed = (err) => {
+    if (!finishDrop()) return;
+    console.error('Audio-Vorbereitung fehlgeschlagen:', err);
+    showError('Audio konnte nicht vorbereitet werden: ' + err.message);
+  };
+  // Während der Benutzergeste starten. Ablehnungen müssen auch dann behandelt
+  // werden, wenn nach der asynchronen Ordnersuche kein Titel mehr geladen wird.
+  let audioReady;
+  try {
+    audioReady = player.prepareAudioForGesture(WORKLET_BLOB_URL).catch(audioFailed);
+  } catch (err) {
+    audioFailed(err);
+    return;
+  }
   try {
     const files = await collectDroppedFiles(e.dataTransfer);
     if (revision !== loadRevision) return;
     const mods = files.filter(f => isModName(f.name));
     if (!mods.length) {
-      playRequested = false;
-      setPlayingUI(false);
+      finishDrop();
       if (files.length) showError('Keine .mod-Dateien im Drop gefunden.');
       return;
     }
@@ -368,8 +390,7 @@ window.addEventListener('drop', async (e) => {
       addMods([file]);
       await loadFile(file, { autoplay: true, audioReady, revision });
     } else {
-      playRequested = false;
-      setPlayingUI(false);
+      finishDrop();
     }
   }
 });

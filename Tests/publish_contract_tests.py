@@ -3,6 +3,7 @@ from pathlib import Path
 import hashlib
 import json
 import os
+import runpy
 import shutil
 import subprocess
 import sys
@@ -76,6 +77,24 @@ elif args[0]=='ls-remote': print(os.environ.get('REMOTE_TAG','1'*40)+'\\trefs/ta
                                     env=environment, capture_output=True, text=True, timeout=10)
             calls = [json.loads(line) for line in (root / "calls.jsonl").read_text().splitlines()]
             return result, calls
+
+    def test_platform_feeds_select_complete_stable_versions_independently(self):
+        select = runpy.run_path(str(ROOT / "scripts/select-update-releases.py"))["select_releases"]
+
+        def release(version, assets):
+            return dict(tag_name=f"v{version}", draft=False, prerelease=False,
+                        assets=[{"name": name, "state": state} for name, state in assets])
+
+        stable = release("1.9.4", [("Player.dmg", "uploaded"),
+                                    ("savage-mod-player-1.9.4-linux-x86_64.tar.gz", "uploaded")])
+        macos = release("1.10.0", [("Player.dmg", "uploaded")])
+        incomplete = release("1.11.0", [("savage-mod-player-1.11.0-linux-x86_64.tar.gz", "new")])
+        prerelease = release("2.0.0", [("New.dmg", "uploaded")])
+        prerelease["prerelease"] = True
+        self.assertEqual(select([[prerelease, incomplete, macos], [stable]]),
+                         {"macos": "v1.10.0", "linux": "v1.9.4"})
+        with self.assertRaises(ValueError):
+            select([[macos]])
 
     def test_real_git_resolves_configured_destination_and_rejects_rewrite(self):
         git = shutil.which("git")

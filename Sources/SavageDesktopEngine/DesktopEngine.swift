@@ -61,7 +61,8 @@ private final class DesktopEngine {
     private var currentID: String?
     private var recent: [PlaylistTrackReference] = []
     private var played = Set<String>()
-    private var currentGeneration = UUID()
+    private var loadGeneration = UUID()
+    private var loadTasks: [UUID: Task<Void, Never>] = [:]
     private var scanGeneration = UUID()
     private var scanTasks: [UUID: Task<Void, Never>] = [:]
     private var startupSuperseded = false
@@ -136,6 +137,7 @@ private final class DesktopEngine {
         #if DEBUG
         var ready: [String: Any] = ["preferences": preferences, "writable": writable, "protocolVersion": 2]
         if ProcessInfo.processInfo.environment["SAVAGE_DESKTOP_TEST_SCAN_GATE"] != nil { ready["testScanGate"] = true }
+        if ProcessInfo.processInfo.environment["SAVAGE_DESKTOP_TEST_LOAD_GATE"] != nil { ready["testLoadGate"] = true }
         emit(.ready, ready)
         #else
         emit(.ready, ["preferences": preferences, "writable": writable, "protocolVersion": 2])
@@ -173,10 +175,10 @@ private final class DesktopEngine {
         notePreview.cancel()
         indexTask?.cancel()
         exports.cancel()
-        let scans = Array(scanTasks.values)
-        for scan in scans { scan.cancel() }
+        let pendingWork = Array(scanTasks.values) + Array(loadTasks.values)
+        for task in pendingWork { task.cancel() }
         player.stop()
-        for scan in scans { await scan.value }
+        for task in pendingWork { await task.value }
         await exports.finish()
         try? FileManager.default.removeItem(at: temporary)
     }
@@ -190,23 +192,23 @@ private final class DesktopEngine {
         do {
             switch command {
             case .open: startupSuperseded = true; await open(v[.paths]?.strings ?? [], autoPlay: v[.autoPlay]?.bool ?? true)
-            case .load: cancelPendingLoads(); try await load(id: text, play: true)
+            case .load: cancelPendingLoads(); try beginLoad(id: text, play: true, command: request.commandName)
             case .recentLoad:
                 cancelPendingLoads()
                 guard let reference = recent.first(where: { $0.id == text }) else { return }
                 if knownEntries[text] != nil {
-                    try await load(id: text, play: true)
+                    try beginLoad(id: text, play: true, command: request.commandName)
                 } else {
-                    let folder = temporary.appendingPathComponent(UUID().uuidString)
-                    startScan { generation in
-                        let result = await Self.scanOnWorker {
+                    startScan { generation, folder in
+                        let result = await Self.runOnWorker {
                             SavedPlaylistResolver.resolve([reference], tempDir: folder) { Task.isCancelled }
                         }
-                        guard self.scanGeneration == generation else { return }
+                        guard self.scanGeneration == generation else { return false }
                         self.finishScanning()
                         self.remember(result.entries)
-                        do { try await self.load(id: text, play: true) }
-                        catch { self.emit(.error, ["message": error.localizedDescription, "command": request.commandName]) }
+                        do { try self.beginLoad(id: text, play: true, command: request.commandName) }
+                        catch { self.emitLoadError(error, command: request.commandName) }
+                        return !result.entries.isEmpty
                     }
                 }
             case .play:
@@ -223,8 +225,9 @@ private final class DesktopEngine {
                 if player.isPaused { player.resume() } else if !player.isPlaying { player.play() }
                 await markHeardIfPlaying(); sendLibrary()
             case .pause: cancelPendingLoads(); if player.isPlaying && !player.isPaused { player.pause() }
-            case .next: cancelPendingLoads(); try await adjacent(backwards: false)
-            case .previous: cancelPendingLoads(); try await adjacent(backwards: true)
+            case .next, .previous:
+                cancelPendingLoads()
+                try adjacent(backwards: command == .previous, command: request.commandName)
             case .seek:
                 if let row = v[.row]?.integer { player.seek(toPosition: index, row: row) }
                 else { player.seek(toPosition: index) }
@@ -271,9 +274,13 @@ private final class DesktopEngine {
                 preferences["query"] = desktopJSONObject(query); try savePreferences(); sendLibrary()
             case .selection:
                 selection = v[.ids]?.strings; sendLibrary()
-                if let first = selection?.first { cancelPendingLoads(); try await load(id: first, play: true) }
+                if let first = selection?.first {
+                    cancelPendingLoads()
+                    try beginLoad(id: first, play: true, command: request.commandName)
+                }
             case .clear: cancelPendingLoads(); player.stop(); entries = []; selection = nil; resumeSource = nil; sendLibrary()
             case .demo:
+                cancelPendingLoads()
                 player.sleepTimer.prepareForManualPlayback(); player.setMod(ModParser.generateDemoMod())
                 currentID = nil; moduleRevision = UUID(); lastPattern = -1; lastPosition = -1
                 applySound(); player.play(); sendDetails(); sendLibrary()
@@ -318,12 +325,11 @@ private final class DesktopEngine {
             case .playlistOpen:
                 cancelPendingLoads()
                 if let playlist = saved.playlists.first(where: { $0.id.uuidString == text }) {
-                    let folder = temporary.appendingPathComponent(UUID().uuidString)
-                    startScan { generation in
-                        let result = await Self.scanOnWorker {
+                    startScan { generation, folder in
+                        let result = await Self.runOnWorker {
                             SavedPlaylistResolver.resolve(playlist.tracks, tempDir: folder) { Task.isCancelled }
                         }
-                        guard self.scanGeneration == generation else { return }
+                        guard self.scanGeneration == generation else { return false }
                         self.finishScanning()
                         self.entries = result.entries
                         self.selection = nil
@@ -333,6 +339,7 @@ private final class DesktopEngine {
                         if !result.missing.isEmpty || !result.limited.isEmpty {
                             self.emit(.notice, ["message": "\(result.missing.count) fehlende und \(result.limited.count) begrenzte Quellen."])
                         }
+                        return !result.entries.isEmpty
                     }
                 }
             case .preview:
@@ -476,29 +483,40 @@ private final class DesktopEngine {
             committedSaved = saved
         } catch { saved = committedSaved; throw error }
     }
+    private func cancelTrackLoad() {
+        loadTasks[loadGeneration]?.cancel()
+        loadGeneration = UUID()
+    }
+
     private func cancelPendingLoads() {
-        currentGeneration = UUID()
+        cancelTrackLoad()
         if isScanning {
+            scanTasks[scanGeneration]?.cancel()
             scanGeneration = UUID()
             finishScanning()
         }
     }
-    private func startScan(_ operation: @escaping @MainActor (UUID) async -> Void) {
+
+    private func startScan(_ operation: @escaping @MainActor (UUID, URL) async -> Bool) {
+        scanTasks[scanGeneration]?.cancel()
         let generation = UUID()
+        let folder = temporary.appendingPathComponent(generation.uuidString, isDirectory: true)
         scanGeneration = generation
         isScanning = true
         emit(.loading, ["active": true])
-        // Der Auftrag ist registriert, bevor weitere Befehle angenommen werden.
-        // Das Scanergebnis wird nur übernommen, solange seine Generation gültig ist.
         scanTasks[generation] = Task {
             defer { scanTasks[generation] = nil }
-            await operation(generation)
+            guard await operation(generation, folder) else {
+                try? FileManager.default.removeItem(at: folder)
+                return
+            }
         }
     }
-    private nonisolated static func scanOnWorker<Result: Sendable>(
-        _ scan: @escaping @Sendable () async -> Result
+
+    private nonisolated static func runOnWorker<Result: Sendable>(
+        _ operation: @escaping @Sendable () async -> Result
     ) async -> Result {
-        let worker = Task.detached(operation: scan)
+        let worker = Task.detached(operation: operation)
         return await withTaskCancellationHandler {
             await worker.value
         } onCancel: {
@@ -530,55 +548,46 @@ private final class DesktopEngine {
         }
         if audioPaths.isEmpty { await advancePendingCollection(); return }
         indexTask?.cancel()
-        currentGeneration = UUID()
+        cancelTrackLoad()
         let urls = audioPaths.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }
-        startScan { generation in
-            await self.completeOpen(urls, generation: generation, autoPlay: autoPlay, restoreLast: restoreLast)
+        startScan { generation, folder in
+            await self.completeOpen(urls, generation: generation, folder: folder, autoPlay: autoPlay, restoreLast: restoreLast)
         }
     }
-    private func completeOpen(_ urls: [URL], generation: UUID, autoPlay: Bool, restoreLast: Bool) async {
-        guard scanGeneration == generation else { return }
-        let folder = temporary.appendingPathComponent(UUID().uuidString)
+    private func completeOpen(_ urls: [URL], generation: UUID, folder: URL, autoPlay: Bool, restoreLast: Bool) async -> Bool {
+        guard scanGeneration == generation else { return false }
         #if DEBUG
         let gate = ProcessInfo.processInfo.environment["SAVAGE_DESKTOP_TEST_SCAN_GATE"].map { URL(fileURLWithPath: $0) }
             .flatMap { urls == [$0.appendingPathComponent("source.mod")] ? $0 : nil }
+        defer { if gate != nil { emit(.testScanReturned, [:]) } }
         #endif
-        let found = await Self.scanOnWorker {
+        let found = await Self.runOnWorker {
             let result = PlaylistScanner.collectEntries(from: urls, tempDir: folder) { Task.isCancelled }
             #if DEBUG
             // Das fertige Ergebnis im Worker halten, bis die Prozessprüfung es freigibt.
             if let gate, !Task.isCancelled {
-                await self.emit(.testScanWaiting, [:])
-                let deadline = ContinuousClock.now + .seconds(15)
-                while !FileManager.default.fileExists(atPath: gate.appendingPathComponent("release").path),
-                      ContinuousClock.now < deadline {
-                    do { try await Task.sleep(for: .milliseconds(10)) }
-                    catch { break }
-                }
+                await self.emit(.testScanWaiting, ["folder": folder.path])
+                await Self.waitForTestGate(gate)
             }
             #endif
             return result
         }
-        guard !Task.isCancelled else { return }
-        #if DEBUG
-        defer { if gate != nil { emit(.testScanReturned, [:]) } }
-        #endif
-        guard scanGeneration == generation else { return }
+        guard !Task.isCancelled, scanGeneration == generation else { return false }
         entries = found; remember(found); selection = nil; sendLibrary()
         if writable {
             do { libraryDocument = try await libraryPreferences.registerSources(Dictionary(found.map { ($0.source.id, Date()) }, uniquingKeysWith: { first, _ in first })).document }
             catch { emit(.error, ["message": error.localizedDescription]) }
         }
-        guard scanGeneration == generation else { return }
+        guard scanGeneration == generation else { return !found.isEmpty }
         finishScanning()
         let initial = restoreLast ? found.first { $0.source.id == preferences["lastPlayedSourceID"] as? String } ?? found.first : found.first
         if let first = initial {
-            do { try await load(id: first.source.id, play: autoPlay) }
-            catch { emit(.error, ["message": error.localizedDescription]) }
+            do { try beginLoad(id: first.source.id, play: autoPlay) }
+            catch { emitLoadError(error, command: nil) }
         } else { emit(.notice, ["message": "Keine unterstützten Tracker-Dateien gefunden."]) }
-        guard scanGeneration == generation else { return }
         refreshIndex(generation: generation)
         await advancePendingCollection()
+        return !found.isEmpty
     }
     private func advancePendingCollection() async {
         guard exchangeDocument == nil else { return }
@@ -613,15 +622,67 @@ private final class DesktopEngine {
             }
         }
     }
-    private func load(id: String, play: Bool, paused: Bool = false, manual: Bool = true) async throws {
+    private func beginLoad(id: String, play: Bool, paused: Bool = false, manual: Bool = true,
+                      command: String? = nil, onLoad: (@MainActor () -> Void)? = nil) throws {
         guard let entry = knownEntries[id] ?? entries.first(where: { $0.source.id == id }) else { throw CocoaError(.fileReadNoSuchFile) }
-        let generation = UUID(); currentGeneration = generation
-        let loaded = try await Task.detached {
-            let mod = try ModuleLoader.parse(data: BoundedFileReader.read(entry.url, maximumBytes: ModuleMetadataIndex.maximumFileBytes))
-            return (mod, RenderEngine.sequencedDuration(of: mod))
-        }.value
-        guard currentGeneration == generation else { return }
-        player.setMod(loaded.0, fallbackName: entry.displayName, precomputedDuration: loaded.1)
+        cancelTrackLoad()
+        let generation = loadGeneration
+        #if DEBUG
+        let gate = ProcessInfo.processInfo.environment["SAVAGE_DESKTOP_TEST_LOAD_GATE"].map { URL(fileURLWithPath: $0) }
+            .flatMap { entry.source.location == $0.appendingPathComponent("load.mod") ? $0 : nil }
+        #endif
+        // Die FIFO-Schleife registriert den Auftrag synchron und bleibt beim Parsen frei.
+        loadTasks[generation] = Task {
+            defer { loadTasks[generation] = nil }
+            #if DEBUG
+            defer { if gate != nil { emit(.testLoadReturned, [:]) } }
+            #endif
+            let result: Result<(mod: Mod, duration: Double), Error> = await Self.runOnWorker {
+                let parsed = Result {
+                    try Task.checkCancellation()
+                    let mod = try ModuleLoader.parse(data: BoundedFileReader.read(entry.url, maximumBytes: ModuleMetadataIndex.maximumFileBytes))
+                    try Task.checkCancellation()
+                    return (mod: mod, duration: RenderEngine.sequencedDuration(of: mod))
+                }
+                #if DEBUG
+                if let gate, !Task.isCancelled {
+                    await self.emit(.testLoadWaiting, [:])
+                    await Self.waitForTestGate(gate)
+                }
+                #endif
+                return parsed
+            }
+            guard loadGeneration == generation, !Task.isCancelled else { return }
+            switch result {
+            case .success(let loaded):
+                onLoad?()
+                await applyLoadedTrack(loaded, id: id, entry: entry, play: play, paused: paused, manual: manual)
+            case .failure(let error):
+                emitLoadError(error, command: command)
+            }
+        }
+    }
+
+    private func emitLoadError(_ error: Error, command: String?) {
+        var fields = ["message": error.localizedDescription]
+        if let command { fields["command"] = command }
+        emit(.error, fields)
+    }
+
+    #if DEBUG
+    private nonisolated static func waitForTestGate(_ gate: URL) async {
+        let deadline = ContinuousClock.now + .seconds(15)
+        while !FileManager.default.fileExists(atPath: gate.appendingPathComponent("release").path),
+              ContinuousClock.now < deadline {
+            do { try await Task.sleep(for: .milliseconds(10)) }
+            catch { break }
+        }
+    }
+    #endif
+
+    private func applyLoadedTrack(_ loaded: (mod: Mod, duration: Double), id: String, entry: PlaylistScanner.Entry,
+                                  play: Bool, paused: Bool, manual: Bool) async {
+        player.setMod(loaded.mod, fallbackName: entry.displayName, precomputedDuration: loaded.duration)
         moduleRevision = UUID()
         endPulse = player.songEndPulse
         currentID = id; applySound()
@@ -634,14 +695,14 @@ private final class DesktopEngine {
                 try savePreferences()
             } catch { emit(.notice, ["message": "Der Titel wurde geladen; sein Verlauf konnte nicht gespeichert werden: \(error.localizedDescription)"]) }
         }
-        guard currentGeneration == generation else { return }
         if play {
             if manual { player.sleepTimer.prepareForManualPlayback() }
             if player.sleepTimer.allowsPlayback() { player.play(); if paused { player.pause() } }
         }
-        await markHeardIfPlaying()
         lastPosition = -1; lastPattern = -1
-        sendDetails(); sendLibrary()
+        sendDetails()
+        await markHeardIfPlaying()
+        sendLibrary()
     }
     private func markHeardIfPlaying() async {
         guard player.isPlaying, !player.isPaused, let id = currentID, !played.contains(id) else { return }
@@ -651,32 +712,33 @@ private final class DesktopEngine {
             catch { played.remove(id); emit(.notice, ["message": "Der Hörstatus konnte nicht gespeichert werden."]) }
         }
     }
-    private func adjacent(backwards: Bool, automatic: Bool = false) async throws {
-        if automatic && !player.sleepTimer.allowsPlayback() { return }
+    private func adjacent(backwards: Bool, automatic: Bool = false, command: String? = nil) throws {
+        if automatic && (!player.sleepTimer.allowsPlayback() || loadTasks[loadGeneration] != nil || isScanning) { return }
         let shouldPlay = player.isPlaying
         let wasPaused = player.isPaused
-        if !backwards, let next = queue.popFirst() {
-            if resumeSource == nil { resumeSource = currentID }
-            if knownEntries[next.track.id] != nil {
-                do { try await load(id: next.track.id, play: shouldPlay, paused: wasPaused, manual: !automatic) }
-                catch { queue.enqueue(next.track, next: true); sendLibrary(); throw error }
-                return
+        if !backwards, let next = queue.items.first {
+            let origin = currentID
+            try beginLoad(id: next.track.id, play: shouldPlay, paused: wasPaused, manual: !automatic, command: command) {
+                if self.resumeSource == nil { self.resumeSource = origin }
+                self.queue.remove(id: next.id)
             }
-            queue.enqueue(next.track, next: true)
-            throw CocoaError(.fileReadNoSuchFile)
+            return
         }
         let indices = Dictionary(entries.enumerated().map { ($0.element.source.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
         let eligible = selection?.compactMap { indices[$0] } ?? Array(entries.indices)
         if backwards, let anchor = resumeSource, knownEntries[anchor] != nil {
-            resumeSource = nil
-            try await load(id: anchor, play: shouldPlay, paused: wasPaused, manual: !automatic)
+            try beginLoad(id: anchor, play: shouldPlay, paused: wasPaused, manual: !automatic, command: command) {
+                self.resumeSource = nil
+            }
             return
         }
         let anchor = resumeSource ?? currentID
         let current = entries.firstIndex { $0.source.id == anchor } ?? -1
         if let next = PlaylistNavigation.adjacentIndex(current: current, eligible: eligible, backwards: backwards,
                     wrap: (preferences["loop"] as? String ?? "playlist") == "playlist", shuffle: flag("shuffle", default: false)) {
-            resumeSource = nil; try await load(id: entries[next].source.id, play: shouldPlay, paused: wasPaused, manual: !automatic)
+            try beginLoad(id: entries[next].source.id, play: shouldPlay, paused: wasPaused, manual: !automatic, command: command) {
+                self.resumeSource = nil
+            }
         } else { player.stop() }
     }
     private func remember(_ values: [PlaylistScanner.Entry]) {
@@ -740,7 +802,7 @@ private final class DesktopEngine {
                 let loop = preferences["loop"] as? String ?? "playlist"
                 if loop == "track" { player.resetElapsedToLoopStart() }
                 else if loop == "none" { player.stop() }
-                else { Task { try? await adjacent(backwards: false, automatic: true) } }
+                else { try? adjacent(backwards: false, automatic: true) }
             }
         }
         let visualizer = player.visualizerState

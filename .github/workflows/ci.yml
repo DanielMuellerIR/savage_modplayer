@@ -82,7 +82,7 @@ jobs:
       - name: Swift tests
         run: swift test -c release
 
-      - name: Desktop-Befehlsreihenfolge und Scan-Ablösung
+      - name: Geräteunabhängige Desktop-Befehlsreihenfolge und Scan-Ablösung
         run: |
           swift build --product savage-desktop-engine
           python3 Tests/desktop_load_race_tests.py
@@ -172,9 +172,20 @@ jobs:
           SAVAGE_DESKTOP_ENGINE="$PWD/.build/linux-gui/savage-desktop-engine" SAVAGE_VIDEO_RENDERER="$PWD/.build/linux-gui/savage-mod-player" python3 Tests/desktop_engine_tests.py
           SAVAGE_DESKTOP_ENGINE="$PWD/.build/linux-gui/savage-desktop-engine" SAVAGE_GUI="$PWD/.build/linux-gui/savage-mod-player" dbus-run-session -- python3 Tests/linux_gui_tests.py
           dbus-run-session -- /usr/lib/qt6/bin/qmltestrunner -input Tests/qml/tst_visualizer_visibility.qml
-      - name: Delayed load regression (debug-only scan barrier)
+      - name: Delayed scan and load regressions (including ALSA playback)
         run: |
           swift build --product savage-desktop-engine --jobs 4
           SAVAGE_DESKTOP_ENGINE="$PWD/.build/debug/savage-desktop-engine" python3 Tests/desktop_load_race_tests.py
       - name: Package Linux GUI
         run: bash linux/package-gui.sh
+
+      - name: Upload Linux GUI package
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: savage-linux-x86_64
+          path: |
+            build/savage-mod-player-*-linux-x86_64.tar.gz
+            build/savage-mod-player-*-linux-x86_64.tar.gz.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

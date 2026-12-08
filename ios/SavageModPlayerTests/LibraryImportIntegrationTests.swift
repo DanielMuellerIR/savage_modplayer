@@ -163,13 +163,50 @@ final class LibraryImportIntegrationTests: XCTestCase {
     // automatisch aus und ersetzt das Archiv durch den sichtbaren Ordner.
     @MainActor
     func testStoreAutomaticallyUnpacksArchiveFoundDuringScan() async throws {
-        let archive = try ZipTestSupport.makeStoredZip(entries: [
+        let store = try await storeAfterUnpackingArchive()
+        XCTAssertEqual(store.tracks.map(\.relativePath), ["drop/Inside/automatic.it"])
+        XCTAssertTrue(store.pendingArchives.isEmpty)
+    }
+
+    @MainActor
+    func testFailedFinalScanPreservesImportReportAndMarksArchiveListIncomplete() async throws {
+        let manager = FinalScanFailureManager(libraryRoot: libraryRoot)
+        let store = try await storeAfterUnpackingArchive(fileManager: manager)
+        XCTAssertEqual(store.lastReport?.imported, ["drop/Inside/automatic.it"])
+        XCTAssertEqual(store.tracks.map(\.relativePath), ["drop/Inside/automatic.it"])
+        XCTAssertEqual(store.pendingArchives, ["drop.zip"])
+        XCTAssertTrue(store.errorMessage?.contains("Bibliotheks-Abgleich unvollständig") == true)
+        XCTAssertTrue(store.errorMessage?.contains("Synthetischer Abschlussfehler") == true)
+    }
+
+    @MainActor
+    func testFailedUnpackingIsVisibleInLibraryAfterAutomaticScanAndManualRetry() async throws {
+        let store = try await storeAfterUnpackingArchive(invalidArchive: Data("Fixture".utf8))
+        let failure = try XCTUnwrap(store.lastReport?.failures.first)
+        let message = "\(failure.path): \(failure.reason)"
+        XCTAssertEqual(store.pendingArchives, ["drop.zip"])
+        XCTAssertEqual(store.libraryErrorMessage, message)
+        XCTAssertNil(store.errorMessage, "Das Importblatt zeigt bereits den Bericht")
+
+        store.dismissLibraryError()
+        XCTAssertNil(store.libraryErrorMessage)
+        XCTAssertEqual(store.lastReport?.failures.first?.reason, failure.reason)
+        store.unpackPendingArchives()
+        try await waitForUnpacking(store)
+        XCTAssertEqual(store.pendingArchives, ["drop.zip"])
+        XCTAssertEqual(store.libraryErrorMessage, message)
+    }
+
+    @MainActor
+    private func storeAfterUnpackingArchive(fileManager: FileManager = .default,
+                                            invalidArchive: Data? = nil) async throws -> LibraryStore {
+        let archive = try invalidArchive ?? ZipTestSupport.makeStoredZip(entries: [
             ("Inside/automatic.it", Data(repeating: 0xC3, count: 256))
         ])
         let archiveURL = libraryRoot.appendingPathComponent("drop.zip")
         try archive.write(to: archiveURL)
 
-        let library = MusicLibrary(rootURL: libraryRoot, indexURL: indexURL)
+        let library = MusicLibrary(rootURL: libraryRoot, indexURL: indexURL, fileManager: fileManager)
         try library.load()
 
         let suiteName = "LibraryStore-\(UUID().uuidString)"
@@ -178,7 +215,13 @@ final class LibraryImportIntegrationTests: XCTestCase {
 
         let store = LibraryStore(defaults: defaults, library: library)
         store.start()
+        try await waitForUnpacking(store)
+        XCTAssertEqual(FileManager.default.fileExists(atPath: archiveURL.path), invalidArchive != nil)
+        return store
+    }
 
+    @MainActor
+    private func waitForUnpacking(_ store: LibraryStore) async throws {
         // 60 s statt 5 s: Der Wert ist eine Obergrenze, keine Wartezeit — die
         // Schleife endet, sobald der Import fertig ist (lokal nach ~0,2 s).
         // 5 s waren auf den langsamen GitHub-Runnern zweimal nacheinander zu
@@ -189,9 +232,28 @@ final class LibraryImportIntegrationTests: XCTestCase {
         }
 
         XCTAssertFalse(store.isBusy, "automatischer ZIP-Import lief in ein Timeout")
-        XCTAssertEqual(store.tracks.map(\.relativePath), ["drop/Inside/automatic.it"])
-        XCTAssertTrue(store.pendingArchives.isEmpty)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: archiveURL.path))
     }
 
+}
+
+private final class FinalScanFailureManager: FileManager, @unchecked Sendable {
+    private let libraryRoot: URL
+    private var scanCount = 0
+
+    init(libraryRoot: URL) {
+        self.libraryRoot = libraryRoot.resolvingSymlinksInPath()
+        super.init()
+    }
+
+    override func createDirectory(at url: URL, withIntermediateDirectories createIntermediates: Bool,
+                                  attributes: [FileAttributeKey: Any]? = nil) throws {
+        if url.resolvingSymlinksInPath() == libraryRoot {
+            scanCount += 1
+            if scanCount == 2 {
+                throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError,
+                              userInfo: [NSLocalizedDescriptionKey: "Synthetischer Abschlussfehler"])
+            }
+        }
+        try super.createDirectory(at: url, withIntermediateDirectories: createIntermediates, attributes: attributes)
+    }
 }

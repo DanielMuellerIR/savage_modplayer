@@ -19,8 +19,11 @@ def main():
     parser.add_argument('output', type=Path)
     parser.add_argument('--notes', type=Path)
     parser.add_argument('--verify', action='store_true')
+    parser.add_argument('--version', default=(ROOT / 'VERSION').read_text().strip())
     args = parser.parse_args()
-    version = (ROOT / 'VERSION').read_text().strip()
+    version = args.version
+    if not version or any(not part.isascii() or not part.isdecimal() for part in version.split('.')) or len(version.split('.')) != 3:
+        raise ValueError('Ungültige Releaseversion.')
     if args.archive.name != f'savage-mod-player-{version}-linux-x86_64.tar.gz' or not 0 < args.archive.stat().st_size <= MAX_PACKAGE:
         raise ValueError('Falscher Paketname oder unzulässige Paketgröße.')
     key = (ROOT / 'config/sparkle-public-key.txt').read_bytes()
@@ -51,7 +54,7 @@ def main():
     digest = hashlib.sha256()
     with args.archive.open('rb') as stream:
         for block in iter(lambda: stream.read(1048576), b''): digest.update(block)
-    document = dict(schema=1,product='savage-mod-player',arch='x86_64',version=version,
+    document = dict(schema=1,product='savage-mod-player',arch='x86_64',package='tar.gz',version=version,
         url=f'https://github.com/DanielMuellerIR/savage_modplayer/releases/download/v{version}/{args.archive.name}',
         size=args.archive.stat().st_size,sha256=digest.hexdigest(),
         notes=args.notes.read_text()[:12000] if args.notes else '')

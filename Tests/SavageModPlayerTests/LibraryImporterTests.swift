@@ -800,4 +800,38 @@ final class LibraryImporterTests: XCTestCase {
         // Danach ist nichts mehr offen.
         XCTAssertTrue(try library.rescan().archivesFound.isEmpty)
     }
+
+    func testFailedSourceRemovalKeepsArchiveAndReportsImportedTitle() throws {
+        try XCTSkipIf(PlaylistScanner.bsdtarURL == nil, "bsdtar nicht installiert")
+        let payload = workDir.appendingPathComponent("Fixture", isDirectory: true)
+        try write(payload.appendingPathComponent("title.mod"), marker: 0xD4)
+        let archive = try makeZip(from: payload, named: "fixture.zip", at: rootURL)
+        let archiveBytes = try Data(contentsOf: archive)
+        let manager = ArchiveRemovalFailureManager(archive: archive)
+
+        let report = try LibraryImporter(library: library, fileManager: manager).unpackPendingArchives()
+
+        XCTAssertEqual(report.imported, ["fixture/Fixture/title.mod"])
+        XCTAssertEqual(indexedPaths(), ["fixture/Fixture/title.mod"])
+        XCTAssertEqual(try Data(contentsOf: archive), archiveBytes)
+        XCTAssertEqual(report.failures.map(\.path), ["fixture.zip"])
+        XCTAssertTrue(report.failures.first?.reason.contains("Quellarchiv konnte nicht entfernt werden") == true)
+        XCTAssertEqual(try library.rescan().archivesFound, ["fixture.zip"])
+    }
+}
+
+private final class ArchiveRemovalFailureManager: FileManager, @unchecked Sendable {
+    let archive: URL
+
+    init(archive: URL) {
+        self.archive = archive.resolvingSymlinksInPath()
+        super.init()
+    }
+
+    override func removeItem(at URL: Foundation.URL) throws {
+        if URL.resolvingSymlinksInPath() == archive {
+            throw CocoaError(.fileWriteNoPermission)
+        }
+        try super.removeItem(at: URL)
+    }
 }
