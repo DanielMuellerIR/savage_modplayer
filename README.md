@@ -22,7 +22,7 @@ A self-contained tracker module player with desktop apps for macOS and Linux and
 No variant bundles any module files. Songs are loaded via drag & drop, the file dialog, or — on iPhone — by importing a folder.
 
 <p align="center">
-  <img src="docs/screenshot-dark.png" width="900" alt="Savage Mod Player (dark mode) playing a 32-channel FastTracker II module">
+  <img src="docs/screenshot-dark-en.png" width="900" alt="Savage Mod Player in English and dark mode, playing a 32-channel FastTracker II module">
 </p>
 
 ---
@@ -57,7 +57,7 @@ If no preview appears:
 
 ## Features
 
-The macOS, iOS and Linux apps use the preferred system language (English or German). Quick Look follows macOS and the standalone web player follows the browser. The command-line player uses `LC_ALL`, `LC_MESSAGES` or `LANG` when set. For example, `LC_ALL=en_US.UTF-8 savage-cli --help` shows English help.
+**Full English and German localization.** The macOS, iOS, and Linux apps and Quick Look follow the system’s language preferences. The standalone web player follows the browser language. The command-line player offers help in both languages and honors `LC_ALL`, `LC_MESSAGES`, or `LANG` when set.
 
 - **Independent native replay engine**: project-owned Swift parsers, sequencer, instrument/voice engines, effects, filters, resampling, and mixer. There is no third-party module decoder hidden behind the UI.
 - **Format support (macOS app)**: ProTracker MOD, multichannel MOD (`xCHN`/`xxCH`/`CD81`/`OKTA`/`FLT8`), 15-sample Soundtracker, ScreamTracker 3 (`.s3m`), FastTracker II (`.xm`), and Impulse Tracker files through `cmwt=0x0216` (`.it`) in sample or instrument mode. IT support includes 64 pattern channels, a preallocated 256-voice NNA pool, compressed 8/16-bit mono/stereo samples, envelopes, filters, effects, sustain loops, and compatibility flags. The HTML5 player deliberately stays compact and plays 4-channel MODs.

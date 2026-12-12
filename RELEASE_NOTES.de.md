@@ -1,3 +1,5 @@
+Savage Mod Player 1.6.70 zeigt den macOS-Reiter für Instrumente auch auf Englisch an.
+
 Savage Mod Player 1.6.69 zeigt Menüs, Dialoge, Tooltips sowie Wiedergabe- und Exportmeldungen unter macOS und Linux auf Deutsch oder Englisch. Beide Sprachen stehen auch in Quick Look, im Webplayer und in der Kommandozeilenhilfe zur Verfügung. Auf iPhone und iPad sind Meldungen zum Bibliotheksabgleich und zu übersprungenen Titeln jetzt übersetzt.
 
 Savage Mod Player 1.6.68 zeigt Auspackfehler direkt in der iOS-Bibliothek an. Scheitert die Audio-Vorbereitung nach der Datei- oder Ordnerwahl im Webplayer, bleibt das ausgewählte Modul für einen erneuten Start verfügbar.

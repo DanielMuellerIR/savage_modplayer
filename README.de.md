@@ -57,7 +57,7 @@ Falls keine Vorschau erscheint:
 
 ## Funktionsumfang
 
-Die Apps für macOS, iOS und Linux verwenden die bevorzugte Systemsprache (Deutsch oder Englisch). Quick Look folgt macOS, der eigenständige Webplayer dem Browser. Das Kommandozeilenprogramm berücksichtigt `LC_ALL`, `LC_MESSAGES` oder `LANG`, sofern gesetzt. Mit `LC_ALL=de_DE.UTF-8 savage-cli --help` erscheint die deutsche Hilfe.
+**Vollständige Lokalisierung auf Deutsch und Englisch.** Die Apps für macOS, iOS und Linux sowie Quick Look folgen den Spracheinstellungen des Systems. Der eigenständige Webplayer richtet sich nach der Browsersprache. Das Kommandozeilenprogramm bietet Hilfe in beiden Sprachen und berücksichtigt `LC_ALL`, `LC_MESSAGES` oder `LANG`, sofern gesetzt.
 
 - **Unabhängige native Replay-Engine**: projekteigene Swift-Parser, Sequencer, Instrument-/Voice-Engines, Effekte, Filter, Resampling und Mixer. Hinter der Oberfläche steckt kein fremder Modul-Decoder.
 - **Formatvielfalt (macOS-App)**: ProTracker-MOD, Multichannel-MOD (`xCHN`/`xxCH`/`CD81`/`OKTA`/`FLT8`), 15-Sample-Soundtracker, ScreamTracker 3 (`.s3m`), FastTracker II (`.xm`) und Impulse-Tracker-Dateien bis `cmwt=0x0216` (`.it`) im Sample- oder Instrument-Modus. IT unterstützt 64 Pattern-Kanäle, einen vorallozierten 256-Voice-NNA-Pool, komprimierte 8-/16-Bit-Mono-/Stereo-Samples, Hüllkurven, Filter, Effekte und Sustain-Loops. Der HTML5-Player bleibt bewusst kompakt und spielt 4-Kanal-MODs.

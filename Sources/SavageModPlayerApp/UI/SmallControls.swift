@@ -12,7 +12,7 @@ import MediaPlayer
 // Rectangle-Underline) — der Wrapper (padding/background/cornerRadius) sitzt in
 // MainView um die beiden Segmente.
 struct TabButton: View {
-    let title: String
+    let title: LocalizedStringKey
     let tag: Int
     @Binding var selection: Int
     let theme: PlayerTheme

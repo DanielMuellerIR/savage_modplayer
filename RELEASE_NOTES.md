@@ -1,3 +1,5 @@
+Savage Mod Player 1.6.70 translates the macOS Instruments tab when the app is set to English.
+
 Savage Mod Player 1.6.69 adds English and German menus, dialogs, tooltips, and playback and export messages to the Mac and Linux apps. Quick Look previews, the web player, and command-line help are available in both languages. The iPhone and iPad apps also translate library scan and skipped track messages.
 
 Savage Mod Player 1.6.68 shows archive unpacking failures directly in the iOS library. The web player keeps the selected module available for retry when audio preparation fails after choosing a file or folder.
