@@ -224,6 +224,31 @@ class Updater:
                     target.chmod(0o755 if member.mode & 0o111 else 0o644)
 
 
+UPDATE_ERRORS_EN = {
+    "Aktualisierung abgebrochen.": "Update canceled.",
+    "Das Paket stimmt nicht mit der signierten Prüfsumme überein.": "The package does not match the signed checksum.",
+    "Das Update gehört nicht zu dieser Anwendung oder Plattform.": "This update is for a different application or platform.",
+    "Das Updateangebot hat sich geändert. Bitte erneut prüfen.": "The available update has changed. Check again.",
+    "Die Update-Signatur ist ungültig.": "The update signature is invalid.",
+    "Eine andere Aktualisierung läuft bereits.": "Another update is already running.",
+    "Entpacktes Update ist zu groß.": "The extracted update exceeds the size limit.",
+    "Paketversion oder Updateschlüssel stimmen nicht überein.": "The package version or update key does not match.",
+    "Ungültige Größenangabe (Content-Length) für den Update-Download.": "The update download has an invalid Content-Length.",
+    "Ungültige Paketangaben im Update.": "Invalid package information in the update.",
+    "Ungültige Update-Version.": "Invalid update version.",
+    "Ungültiges Updateangebot.": "Invalid update offer.",
+    "Unsicherer Archivpfad oder Dateityp im Update.": "The update contains an unsafe archive path or file type.",
+    "Unzulässige Updatequelle.": "The update source is not allowed.",
+    "Update-Download ist zu groß.": "The update download exceeds the size limit.",
+    "Updateangebot ist zu groß.": "The update offer exceeds the size limit.",
+    "Updatebeschreibung ist unlesbar.": "The update manifest could not be read.",
+    "Updatebeschreibung ist zu groß.": "The update manifest exceeds the size limit.",
+    "Updates sind nur in der aktiven Benutzerinstallation möglich. Installiere diese Version zunächst mit install.sh oder starte den Player nach einem Update neu.": "Updates require an active user installation. Install this version using install.sh, or restart the player after updating.",
+    "Zeitlimit beim Update-Download überschritten.": "The update download timed out.",
+    "Zur Signaturprüfung wird OpenSSL 3 benötigt.": "Signature verification requires OpenSSL 3.",
+}
+
+
 def main():
     import argparse
     import signal
@@ -251,7 +276,10 @@ def main():
                 raise UpdateError("Ungültiges Updateangebot.")
             emit("installed", version=updater.install(expected))
     except Exception as error:
-        emit("error", message=str(error))
+        message = str(error)
+        if os.getenv("SAVAGE_DESKTOP_LANGUAGE") == "en":
+            message = UPDATE_ERRORS_EN.get(message, message)
+        emit("error", message=message)
         return 1
     return 0
 

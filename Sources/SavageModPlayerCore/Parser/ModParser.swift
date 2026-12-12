@@ -10,16 +10,26 @@ public class ModParser {
         public var errorDescription: String? {
             switch self {
             case .fileTooSmall:
-                return "Datei zu klein für ein gültiges MOD-Modul."
+                return PresentationLanguage.current.text(
+                    "Datei zu klein für ein gültiges MOD-Modul.",
+                    "File is too small to be a valid MOD module.")
             case .invalidSignature(let sig):
                 let clean = sig.trimmingCharacters(in: .whitespacesAndNewlines)
-                return "Unbekannte oder nicht unterstützte Signatur '\(clean)' (kein unterstütztes Amiga-MOD)."
+                return PresentationLanguage.current.text(
+                    "Unbekannte oder nicht unterstützte Signatur '\(clean)' (kein unterstütztes Amiga-MOD).",
+                    "Unknown or unsupported signature “\(clean)” (not a supported Amiga MOD).")
             case .emptySong:
-                return "Leeres Modul: keine Songpositionen (Länge 0)."
+                return PresentationLanguage.current.text(
+                    "Leeres Modul: keine Songpositionen (Länge 0).",
+                    "Empty module: no song positions (length 0).")
             case .truncatedPatternData:
-                return "Abgeschnittenes MOD: deklarierte Pattern-Daten fehlen."
+                return PresentationLanguage.current.text(
+                    "Abgeschnittenes MOD: deklarierte Pattern-Daten fehlen.",
+                    "Truncated MOD: declared pattern data is missing.")
             case .truncatedSampleData:
-                return "Abgeschnittenes MOD: deklarierte Sample-Daten fehlen."
+                return PresentationLanguage.current.text(
+                    "Abgeschnittenes MOD: deklarierte Sample-Daten fehlen.",
+                    "Truncated MOD: declared sample data is missing.")
             }
         }
     }

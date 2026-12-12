@@ -36,13 +36,13 @@ final class ChannelStemExportModel: ObservableObject {
                 guard let self, self.generation == generation else { return }
                 self.progress = 1
                 self.completedFolder = destination
-                self.message = "\(report.channelFiles.count) Kanalspuren und Referenzmix gesichert."
-                    + (report.endedNaturally ? "" : " Die gewählte Dauergrenze wurde erreicht.")
+                self.message = String(localized: "\(report.channelFiles.count) Kanalspuren und Referenzmix gesichert.")
+                    + (report.endedNaturally ? "" : " " + String(localized: "Die gewählte Dauergrenze wurde erreicht."))
                 self.isRunning = false
                 self.worker = nil
             } catch {
                 guard let self, self.generation == generation else { return }
-                self.message = error is CancellationError ? "Export abgebrochen." : "Export-Fehler: \(error.localizedDescription)"
+                self.message = error is CancellationError ? String(localized: "Export abgebrochen.") : String(localized: "Export-Fehler: \(error.localizedDescription)")
                 self.isRunning = false
                 self.worker = nil
             }

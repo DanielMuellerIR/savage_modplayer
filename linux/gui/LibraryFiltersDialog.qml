@@ -28,7 +28,7 @@ Dialog {
     font.pixelSize: 13
     modal: true
     standardButtons: Dialog.Close
-    title: "Anzeige und Filter"
+    title: qsTr("Anzeige und Filter")
 
     ColumnLayout {
         anchors.fill: parent
@@ -37,7 +37,7 @@ Dialog {
         Label {
             Layout.fillWidth: true
             color: secondary
-            text: "Die Anzeige ersetzt die laufende Wiedergabeauswahl erst mit „Diese Ergebnisse abspielen“."
+            text: qsTr("Die Anzeige ersetzt die laufende Wiedergabeauswahl erst mit „Diese Ergebnisse abspielen“.")
             wrapMode: Text.Wrap
         }
         SplitView {
@@ -49,7 +49,7 @@ Dialog {
 
                 Label {
                     font.bold: true
-                    text: "Gespeicherte Filter"
+                    text: qsTr("Gespeicherte Filter")
                 }
                 ListView {
                     Layout.fillHeight: true
@@ -74,7 +74,7 @@ Dialog {
                 }
                 FormButton {
                     enabled: !!dialog.filterID
-                    text: "Ausgewählten Filter löschen"
+                    text: qsTr("Ausgewählten Filter löschen")
 
                     onClicked: {
                         send("filterDelete", {
@@ -91,7 +91,7 @@ Dialog {
 
                 TextField {
                     Layout.fillWidth: true
-                    placeholderText: "Datei, Titel oder Instrument"
+                    placeholderText: qsTr("Datei, Titel oder Instrument")
                     text: (library.query || {}).search || ""
 
                     onTextEdited: changeQuery("search", text)
@@ -102,8 +102,8 @@ Dialog {
                         text: "Format"
                     }
                     FormCombo {
-                        currentIndex: Math.max(0, model.indexOf((library.query || {}).format || "Alle"))
-                        model: ["Alle", "MOD", "S3M", "XM", "IT"]
+                        currentIndex: Math.max(0, model.indexOf((library.query || {}).format || qsTr("Alle")))
+                        model: [qsTr("Alle"), "MOD", "S3M", "XM", "IT"]
 
                         onActivated: changeQuery("format", currentIndex === 0 ? null : currentText)
                     }
@@ -111,7 +111,7 @@ Dialog {
                 RowLayout {
                     Label {
                         Layout.fillWidth: true
-                        text: "Mindestens Kanäle"
+                        text: qsTr("Mindestens Kanäle")
                     }
                     SpinBox {
                         from: 0
@@ -125,7 +125,7 @@ Dialog {
                     baseFontSize: 13
                     checked: (library.query || {}).favoritesOnly || false
                     dark: dialog.darkTheme
-                    text: "Nur Favoriten"
+                    text: qsTr("Nur Favoriten")
                     textScale: 1
 
                     onClicked: changeQuery("favoritesOnly", checked)
@@ -134,7 +134,7 @@ Dialog {
                     baseFontSize: 13
                     checked: (library.query || {}).unheardOnly || false
                     dark: dialog.darkTheme
-                    text: "Nur ungehörte Titel"
+                    text: qsTr("Nur ungehörte Titel")
                     textScale: 1
 
                     onClicked: changeQuery("unheardOnly", checked)
@@ -142,11 +142,11 @@ Dialog {
                 RowLayout {
                     Label {
                         Layout.fillWidth: true
-                        text: "Neu hinzugefügt"
+                        text: qsTr("Neu hinzugefügt")
                     }
                     FormCombo {
                         currentIndex: [null, 7, 30].indexOf((library.query || {}).addedWithinDays || null)
-                        model: ["Alle", "Letzte 7 Tage", "Letzte 30 Tage"]
+                        model: [qsTr("Alle"), qsTr("Letzte 7 Tage"), qsTr("Letzte 30 Tage")]
 
                         onActivated: changeQuery("addedWithinDays", [null, 7, 30][currentIndex])
                     }
@@ -154,11 +154,11 @@ Dialog {
                 RowLayout {
                     Label {
                         Layout.fillWidth: true
-                        text: "Sortierung"
+                        text: qsTr("Sortierung")
                     }
                     FormCombo {
                         currentIndex: ["sourceOrder", "filename", "title", "format", "channels", "duration", "newest"].indexOf((library.query || {}).sort || "sourceOrder")
-                        model: ["Ordnerreihenfolge", "Dateiname", "Interner Modultitel", "Format", "Kanalzahl", "Spieldauer", "Neueste zuerst"]
+                        model: [qsTr("Ordnerreihenfolge"), qsTr("Dateiname"), qsTr("Interner Modultitel"), "Format", qsTr("Kanalzahl"), qsTr("Spieldauer"), qsTr("Neueste zuerst")]
 
                         onActivated: changeQuery("sort", ["sourceOrder", "filename", "title", "format", "channels", "duration", "newest"][currentIndex])
                     }
@@ -167,7 +167,7 @@ Dialog {
                     baseFontSize: 13
                     checked: (library.query || {}).reversed || false
                     dark: dialog.darkTheme
-                    text: "Reihenfolge umkehren"
+                    text: qsTr("Reihenfolge umkehren")
                     textScale: 1
 
                     onClicked: changeQuery("reversed", checked)
@@ -182,11 +182,11 @@ Dialog {
                 id: filterName
 
                 Layout.fillWidth: true
-                placeholderText: "Name des Filters"
+                placeholderText: qsTr("Name des Filters")
             }
             FormButton {
                 enabled: filterName.text.trim().length > 0
-                text: "Aktuellen Filter speichern"
+                text: qsTr("Aktuellen Filter speichern")
 
                 onClicked: {
                     send("filterSave", {
@@ -198,14 +198,14 @@ Dialog {
         }
         GroupBox {
             Layout.fillWidth: true
-            title: "Sammlung"
+            title: qsTr("Sammlung")
 
             ColumnLayout {
                 spacing: 5
                 width: parent.width
 
                 Label {
-                    text: "Indiziert: " + dialog.records.length + " von " + dialog.tracks.length + " · Fehler: " + dialog.failures.length
+                    text: qsTr("Indiziert: %1 von %2 · Fehler: %3").arg(dialog.records.length).arg(dialog.tracks.length).arg(dialog.failures.length)
                 }
                 Label {
                     color: secondary
@@ -215,9 +215,9 @@ Dialog {
                     Layout.fillWidth: true
                     color: secondary
                     text: (indexStatus.warnings || []).map(w => ({
-                                capacityLimited: "Indexgrenze erreicht; einige Metadaten fehlen.",
-                                cacheWriteFailed: "Metadatenindex konnte nicht gesichert werden.",
-                                invalidSource: "Einige Quellen konnten nicht indiziert werden."
+                                capacityLimited: qsTr("Indexgrenze erreicht; einige Metadaten fehlen."),
+                                cacheWriteFailed: qsTr("Metadatenindex konnte nicht gesichert werden."),
+                                invalidSource: qsTr("Einige Quellen konnten nicht indiziert werden.")
                             })[w] || "").filter(v => v).join("\n")
                     visible: !!text
                     wrapMode: Text.Wrap
@@ -233,7 +233,7 @@ Dialog {
                     visible: indexStatus.active || false
                 }
                 FormButton {
-                    text: "Indizierung abbrechen"
+                    text: qsTr("Indizierung abbrechen")
                     visible: indexStatus.active || false
 
                     onClicked: send("indexCancel")
@@ -242,7 +242,7 @@ Dialog {
         }
         RowLayout {
             FormButton {
-                text: "Anzeige zurücksetzen"
+                text: qsTr("Anzeige zurücksetzen")
 
                 onClicked: send("query", {
                     query: {
@@ -256,7 +256,7 @@ Dialog {
                 })
             }
             FormButton {
-                text: "Metadaten erneut prüfen"
+                text: qsTr("Metadaten erneut prüfen")
 
                 onClicked: send("indexRefresh")
             }

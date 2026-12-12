@@ -117,7 +117,9 @@ struct NoteRainVideoExportView: View {
         let solo = request.audio.soloChannels.count
         let usesClock = [ModuleFormat.protracker, .soundtracker, .multichannel].contains(request.mod.format)
         let clock = usesClock ? (request.audio.palClock ? "PAL · " : "NTSC · ") : ""
-        return clock + "Interpolation \(request.audio.useInterpolation ? "an" : "aus") · Separation \(Int(request.audio.stereoSeparation * 100)) % · \(muted) stumm · \(solo) solo"
+        let interpolation = request.audio.useInterpolation ? String(localized: "an") : String(localized: "aus")
+        let separation = Int(request.audio.stereoSeparation * 100)
+        return clock + String(localized: "Interpolation \(interpolation) · Separation \(separation) % · \(muted) stumm · \(solo) solo")
     }
 
     private var preview: some View {

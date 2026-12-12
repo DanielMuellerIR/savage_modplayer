@@ -88,41 +88,41 @@ public enum ZipArchiveError: Error, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .cannotOpenArchive(let name):
-            return "Archiv „\(name)“ lässt sich nicht öffnen."
+            return PresentationLanguage.current.text("Archiv „\(name)“ lässt sich nicht öffnen.", "Could not open archive “\(name)”.")
         case .notARegularFile(let name):
-            return "„\(name)“ ist keine gewöhnliche Datei und wird nicht gelesen."
+            return PresentationLanguage.current.text("„\(name)“ ist keine gewöhnliche Datei und wird nicht gelesen.", "“\(name)” is not a regular file and was skipped.")
         case .notAZipArchive:
-            return "Datei ist kein ZIP-Archiv (kein End-of-Central-Directory gefunden)."
+            return PresentationLanguage.current.text("Datei ist kein ZIP-Archiv (kein End-of-Central-Directory gefunden).", "The file is not a ZIP archive. The end-of-central-directory record is missing.")
         case .corruptArchive(let detail):
-            return "ZIP-Archiv ist beschädigt: \(detail)"
+            return PresentationLanguage.current.text("ZIP-Archiv ist beschädigt: \(detail)", "ZIP archive is damaged: \(detail)")
         case .unsupportedZip64:
-            return "ZIP64-Archive werden nicht unterstützt (Archiv oder Eintrag über 4 GB bzw. mehr als 65535 Einträge)."
+            return PresentationLanguage.current.text("ZIP64-Archive werden nicht unterstützt (Archiv oder Eintrag über 4 GB bzw. mehr als 65535 Einträge).", "ZIP64 archives are unsupported (over 4 GB or more than 65535 entries).")
         case .encryptedEntry(let name):
-            return "Eintrag „\(name)“ ist passwortgeschützt und kann nicht entpackt werden."
+            return PresentationLanguage.current.text("Eintrag „\(name)“ ist passwortgeschützt und kann nicht entpackt werden.", "Entry “\(name)” is password-protected and cannot be extracted.")
         case .unsafeEntryPath(let name):
-            return "Eintrag „\(name)“ hat einen unsicheren Pfad und wurde abgelehnt."
+            return PresentationLanguage.current.text("Eintrag „\(name)“ hat einen unsicheren Pfad und wurde abgelehnt.", "Entry “\(name)” has an unsafe path and was rejected.")
         case .duplicateEntryPath(let name):
-            return "Eintrag „\(name)“ trifft dieselbe Zieldatei wie ein früherer Eintrag und wurde abgelehnt."
+            return PresentationLanguage.current.text("Eintrag „\(name)“ trifft dieselbe Zieldatei wie ein früherer Eintrag und wurde abgelehnt.", "Entry “\(name)” resolves to the same file as an earlier entry and was rejected.")
         case .symbolicLinkEntry(let name):
-            return "Eintrag „\(name)“ ist ein symbolischer Link und wurde abgelehnt."
+            return PresentationLanguage.current.text("Eintrag „\(name)“ ist ein symbolischer Link und wurde abgelehnt.", "Entry “\(name)” is a symbolic link and was rejected.")
         case .tooManyEntries(let count):
-            return "Archiv enthält zu viele Einträge (\(count))."
+            return PresentationLanguage.current.text("Archiv enthält zu viele Einträge (\(count)).", "Archive contains too many entries (\(count)).")
         case .entryTooLarge(let name):
-            return "Eintrag „\(name)“ ist entpackt größer als erlaubt."
+            return PresentationLanguage.current.text("Eintrag „\(name)“ ist entpackt größer als erlaubt.", "Entry “\(name)” exceeds the size limit when extracted.")
         case .archiveTooLarge:
-            return "Das Archiv ist entpackt insgesamt größer als erlaubt."
+            return PresentationLanguage.current.text("Das Archiv ist entpackt insgesamt größer als erlaubt.", "The archive exceeds the total size limit when extracted.")
         case .compressionRatioExceeded(let name):
-            return "Eintrag „\(name)“ bläht sich beim Entpacken unplausibel stark auf (Verdacht auf ZIP-Bombe)."
+            return PresentationLanguage.current.text("Eintrag „\(name)“ bläht sich beim Entpacken unplausibel stark auf (Verdacht auf ZIP-Bombe).", "Entry “\(name)” exceeds the allowed compression ratio.")
         case .checksumMismatch(let name):
-            return "Prüfsumme von „\(name)“ stimmt nicht — der Eintrag ist beschädigt."
+            return PresentationLanguage.current.text("Prüfsumme von „\(name)“ stimmt nicht — der Eintrag ist beschädigt.", "The checksum of “\(name)” does not match. The entry is damaged.")
         case .decompressionFailed(let name):
-            return "Eintrag „\(name)“ lässt sich nicht entpacken (defekter Deflate-Strom)."
+            return PresentationLanguage.current.text("Eintrag „\(name)“ lässt sich nicht entpacken (defekter Deflate-Strom).", "Could not extract “\(name)” because its Deflate stream is damaged.")
         case .writeFailed(let path):
-            return "Zieldatei „\(path)“ lässt sich nicht schreiben."
+            return PresentationLanguage.current.text("Zieldatei „\(path)“ lässt sich nicht schreiben.", "Could not write the destination file “\(path)”.")
         case .cancelled:
-            return "Entpacken abgebrochen."
+            return PresentationLanguage.current.text("Entpacken abgebrochen.", "Extraction canceled.")
         case .invalidLimit(let detail):
-            return "Ungültige Obergrenze für das Entpacken: \(detail)"
+            return PresentationLanguage.current.text("Ungültige Obergrenze für das Entpacken: \(detail)", "Invalid extraction limit: \(detail)")
         }
     }
 }
@@ -532,33 +532,42 @@ public enum ZipArchiveReader {
                 // als beschaedigt.
                 guard cursor + 6 <= directory.count else {
                     throw ZipArchiveError.corruptArchive(
-                        "Digital-Signature-Record von \(archiveName) ist abgeschnitten")
+                        PresentationLanguage.current.text(
+                            "Digital-Signature-Record von \(archiveName) ist abgeschnitten",
+                            "the digital signature record of \(archiveName) is truncated"))
                 }
                 let signatureDataLength = Int(readUInt16(directory, cursor + 4))
                 guard cursor + 6 + signatureDataLength == directory.count else {
                     throw ZipArchiveError.corruptArchive(
-                        "Digital-Signature-Record von \(archiveName) passt nicht ans Ende "
-                        + "des Inhaltsverzeichnisses")
+                        PresentationLanguage.current.text(
+                            "Digital-Signature-Record von \(archiveName) passt nicht ans Ende des Inhaltsverzeichnisses",
+                            "the digital signature record of \(archiveName) does not fit at the end of the central directory"))
                 }
                 cursor = directory.count
                 break
             }
             guard signature == signatureCentralDirectory else {
-                throw ZipArchiveError.corruptArchive("unerwartete Signatur im Inhaltsverzeichnis")
+                throw ZipArchiveError.corruptArchive(PresentationLanguage.current.text(
+                    "unerwartete Signatur im Inhaltsverzeichnis",
+                    "unexpected signature in the central directory"))
             }
             // Limit VOR dem naechsten Record erzwingen (siehe Funktionskommentar).
             guard records.count < maxEntryCount else {
                 throw ZipArchiveError.tooManyEntries(max(Int(entryCount), records.count + 1))
             }
             guard cursor + 46 <= directory.count else {
-                throw ZipArchiveError.corruptArchive("Eintrag im Inhaltsverzeichnis abgeschnitten")
+                throw ZipArchiveError.corruptArchive(PresentationLanguage.current.text(
+                    "Eintrag im Inhaltsverzeichnis abgeschnitten",
+                    "truncated central directory entry"))
             }
             let nameLength = Int(readUInt16(directory, cursor + 28))
             let extraLength = Int(readUInt16(directory, cursor + 30))
             let commentLength = Int(readUInt16(directory, cursor + 32))
             let headerEnd = cursor + 46 + nameLength + extraLength + commentLength
             guard headerEnd <= directory.count else {
-                throw ZipArchiveError.corruptArchive("Eintrag im Inhaltsverzeichnis abgeschnitten")
+                throw ZipArchiveError.corruptArchive(PresentationLanguage.current.text(
+                    "Eintrag im Inhaltsverzeichnis abgeschnitten",
+                    "truncated central directory entry"))
             }
 
             let compressedSize = readUInt32(directory, cursor + 20)
@@ -593,11 +602,15 @@ public enum ZipArchiveReader {
         // praepariertes Archiv.
         guard cursor == directory.count else {
             throw ZipArchiveError.corruptArchive(
-                "Inhaltsverzeichnis von \(archiveName) hat \(directory.count - cursor) Byte Rest")
+                PresentationLanguage.current.text(
+                    "Inhaltsverzeichnis von \(archiveName) hat \(directory.count - cursor) Byte Rest",
+                    "the central directory of \(archiveName) has \(directory.count - cursor) trailing bytes"))
         }
         guard records.count == Int(entryCount) else {
             throw ZipArchiveError.corruptArchive(
-                "Inhaltsverzeichnis von \(archiveName) enthält \(records.count) statt \(entryCount) Einträge")
+                PresentationLanguage.current.text(
+                    "Inhaltsverzeichnis von \(archiveName) enthält \(records.count) statt \(entryCount) Einträge",
+                    "the central directory of \(archiveName) has \(records.count) entries instead of \(entryCount)"))
         }
         return records
     }
@@ -643,10 +656,14 @@ public enum ZipArchiveReader {
         }
 
         guard Int64(directorySize) <= Int64(maxCentralDirectoryBytes) else {
-            throw ZipArchiveError.corruptArchive("Inhaltsverzeichnis unplausibel groß")
+            throw ZipArchiveError.corruptArchive(PresentationLanguage.current.text(
+                "Inhaltsverzeichnis unplausibel groß",
+                "central directory is too large"))
         }
         guard Int64(directoryOffset) + Int64(directorySize) <= fileSize else {
-            throw ZipArchiveError.corruptArchive("Inhaltsverzeichnis liegt außerhalb der Datei")
+            throw ZipArchiveError.corruptArchive(PresentationLanguage.current.text(
+                "Inhaltsverzeichnis liegt außerhalb der Datei",
+                "central directory is outside the file"))
         }
         return (directoryOffset, directorySize, entryCount)
     }
@@ -659,7 +676,9 @@ public enum ZipArchiveReader {
     private static func dataOffsetForEntry(handle: FileHandle, record: CentralRecord) throws -> UInt64 {
         let header = try readExactly(handle: handle, at: UInt64(record.localHeaderOffset), count: 30)
         guard readUInt32(header, 0) == signatureLocalFileHeader else {
-            throw ZipArchiveError.corruptArchive("kein Local File Header bei „\(record.name)“")
+            throw ZipArchiveError.corruptArchive(PresentationLanguage.current.text(
+                "kein Local File Header bei „\(record.name)“",
+                "no local file header for “\(record.name)”"))
         }
         let nameLength = UInt64(readUInt16(header, 26))
         let extraLength = UInt64(readUInt16(header, 28))
@@ -818,7 +837,9 @@ public enum ZipArchiveReader {
         // auch bei Eintraegen mit Data Descriptor (Flag-Bit 3), deren Local
         // File Header nur Nullen enthaelt.
         guard produced == Int64(record.uncompressedSize) else {
-            throw ZipArchiveError.corruptArchive("Größe von „\(record.name)“ weicht ab")
+            throw ZipArchiveError.corruptArchive(PresentationLanguage.current.text(
+                "Größe von „\(record.name)“ weicht ab",
+                "the size of “\(record.name)” does not match"))
         }
         guard checksum.value == record.crc32 else {
             throw ZipArchiveError.checksumMismatch(record.name)
@@ -847,7 +868,9 @@ public enum ZipArchiveReader {
                 if isCancelled() { throw ZipArchiveError.cancelled }
                 let want = Int(min(Int64(blockSize), remaining))
                 guard let chunk = try handle.read(upToCount: want), !chunk.isEmpty else {
-                    throw ZipArchiveError.corruptArchive("Nutzdaten abgeschnitten")
+                    throw ZipArchiveError.corruptArchive(PresentationLanguage.current.text(
+                        "Nutzdaten abgeschnitten",
+                        "truncated entry data"))
                 }
                 moved += Int64(chunk.count)
                 try chunk.withUnsafeBytes { raw in
@@ -1087,13 +1110,17 @@ public enum ZipArchiveReader {
         do {
             try handle.seek(toOffset: offset)
             guard let data = try handle.read(upToCount: count), data.count == count else {
-                throw ZipArchiveError.corruptArchive("Datei endet früher als erwartet")
+                throw ZipArchiveError.corruptArchive(PresentationLanguage.current.text(
+                    "Datei endet früher als erwartet",
+                    "file ends earlier than expected"))
             }
             return data
         } catch let error as ZipArchiveError {
             throw error
         } catch {
-            throw ZipArchiveError.corruptArchive("Lesefehler an Position \(offset)")
+            throw ZipArchiveError.corruptArchive(PresentationLanguage.current.text(
+                "Lesefehler an Position \(offset)",
+                "read error at offset \(offset)"))
         }
     }
 

@@ -174,10 +174,10 @@ struct NoteRainView: View {
     }
 
     private var status: String {
-        if coordinator.activeMod == nil { return "Kein Modul" }
-        if !coordinator.isPlaying { return "Gestoppt" }
-        if coordinator.isPaused { return "Pausiert" }
-        return model.isPreparing ? "Vorschau wird ergänzt …" : "Spielt"
+        if coordinator.activeMod == nil { return String(localized: "Kein Modul") }
+        if !coordinator.isPlaying { return String(localized: "Gestoppt") }
+        if coordinator.isPaused { return String(localized: "Pausiert") }
+        return model.isPreparing ? String(localized: "Vorschau wird ergänzt …") : String(localized: "Spielt")
     }
 
     private var displayedNotes: [PreviewNote] {
@@ -190,7 +190,7 @@ struct NoteRainView: View {
         }
     }
 
-    private func message(_ title: String, detail: String) -> some View {
+    private func message(_ title: LocalizedStringKey, detail: LocalizedStringKey) -> some View {
         VStack(spacing: 8) {
             Text(title).font(.system(size: 18, weight: .semibold))
             Text(detail).font(.system(size: 13)).foregroundStyle(secondary).multilineTextAlignment(.center)
@@ -373,7 +373,7 @@ struct NoteRainCanvas: View {
         }
         .accessibilityLabel("Fallende Tracker-Noten über einer Klaviatur")
         .accessibilityValue(notes.filter { $0.start <= time && $0.end > time }
-            .map { "\($0.name), Kanal \($0.channel + 1)" }.joined(separator: ", "))
+            .map { String(localized: "\($0.name), Kanal \($0.channel + 1)") }.joined(separator: ", "))
         .onAppear { onSizeChange(proxy.size) }
         .onChange(of: proxy.size) { onSizeChange($0) }
         }

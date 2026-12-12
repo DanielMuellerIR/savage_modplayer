@@ -33,21 +33,37 @@ public class XMParser {
         public var errorDescription: String? {
             switch self {
             case .fileTooSmall:
-                return "Datei zu klein für ein gültiges XM-Modul."
+                return PresentationLanguage.current.text(
+                    "Datei zu klein für ein gültiges XM-Modul.",
+                    "File is too small to be a valid XM module.")
             case .invalidSignature:
-                return "Kein \"Extended Module: \"-Kennung — kein FastTracker-II-Modul."
+                return PresentationLanguage.current.text(
+                    "Kein \"Extended Module: \"-Kennung — kein FastTracker-II-Modul.",
+                    "Missing “Extended Module: ” signature. This is not a FastTracker II module.")
             case .emptySong:
-                return "Leeres XM-Modul: keine Songpositionen in der Order-Table."
+                return PresentationLanguage.current.text(
+                    "Leeres XM-Modul: keine Songpositionen in der Order-Table.",
+                    "Empty XM module: no positions in the order list.")
             case .noChannels:
-                return "XM-Modul ohne Kanäle."
+                return PresentationLanguage.current.text(
+                    "XM-Modul ohne Kanäle.",
+                    "XM module has no channels.")
             case .unsupportedDimensions(let detail):
-                return "Nicht unterstützte XM-Abmessungen: \(detail)."
+                return PresentationLanguage.current.text(
+                    "Nicht unterstützte XM-Abmessungen: \(detail).",
+                    "Unsupported XM dimensions: \(detail).")
             case .resourceLimit(let detail):
-                return "XM-Modul überschreitet das sichere Ressourcenlimit: \(detail)."
+                return PresentationLanguage.current.text(
+                    "XM-Modul überschreitet das sichere Ressourcenlimit: \(detail).",
+                    "XM module exceeds the resource limit: \(detail).")
             case .corruptPattern(let detail):
-                return "Beschädigtes XM-Pattern: \(detail)."
+                return PresentationLanguage.current.text(
+                    "Beschädigtes XM-Pattern: \(detail).",
+                    "Invalid XM pattern: \(detail).")
             case .corruptInstrument(let detail):
-                return "Beschädigtes XM-Instrument: \(detail)."
+                return PresentationLanguage.current.text(
+                    "Beschädigtes XM-Instrument: \(detail).",
+                    "Invalid XM instrument: \(detail).")
             }
         }
     }
@@ -99,16 +115,22 @@ public class XMParser {
         guard numChannels > 0 else { throw ParserError.noChannels }
         guard songLength > 0 else { throw ParserError.emptySong }
         guard songLength <= 256 else {
-            throw ParserError.unsupportedDimensions("\(songLength) Songpositionen (Maximum 256)")
+            throw ParserError.unsupportedDimensions(PresentationLanguage.current.text(
+                "\(songLength) Songpositionen (Maximum 256)",
+                "\(songLength) song positions (maximum 256)"))
         }
         guard numChannels <= maxChannels else {
-            throw ParserError.unsupportedDimensions("\(numChannels) Kanäle (Maximum \(maxChannels))")
+            throw ParserError.unsupportedDimensions(PresentationLanguage.current.text(
+                "\(numChannels) Kanäle (Maximum \(maxChannels))",
+                "\(numChannels) channels (maximum \(maxChannels))"))
         }
         guard numPatterns <= maxPatterns else {
             throw ParserError.unsupportedDimensions("\(numPatterns) Patterns (Maximum \(maxPatterns))")
         }
         guard numInstruments <= maxInstruments else {
-            throw ParserError.unsupportedDimensions("\(numInstruments) Instrumente (Maximum \(maxInstruments))")
+            throw ParserError.unsupportedDimensions(PresentationLanguage.current.text(
+                "\(numInstruments) Instrumente (Maximum \(maxInstruments))",
+                "\(numInstruments) instruments (maximum \(maxInstruments))"))
         }
 
         // Struktur-Guards gegen abgeschnittene Header: Die Reader liefern
@@ -121,7 +143,9 @@ public class XMParser {
         // deklarierte Header muss in der Datei liegen.
         guard headerSize >= 20 + songLength else {
             throw ParserError.unsupportedDimensions(
-                "headerSize \(headerSize) deckt \(songLength) Songpositionen nicht ab")
+                PresentationLanguage.current.text(
+                    "headerSize \(headerSize) deckt \(songLength) Songpositionen nicht ab",
+                    "headerSize \(headerSize) does not cover \(songLength) song positions"))
         }
         _ = try reader.checkedEnd(start: 0x3C, length: headerSize)
 
@@ -208,7 +232,9 @@ public class XMParser {
             let patternHeaderLen = reader.dword(pos)
             guard patternHeaderLen >= 9 else {
                 throw ParserError.corruptPattern(
-                    "Pattern-Kopf ist mit \(patternHeaderLen) Byte kuerzer als 9 Byte")
+                    PresentationLanguage.current.text(
+                        "Pattern-Kopf ist mit \(patternHeaderLen) Byte kuerzer als 9 Byte",
+                        "pattern header has \(patternHeaderLen) bytes and requires at least 9"))
             }
             let patternHeaderEnd = try reader.checkedEnd(start: pos, length: patternHeaderLen)
             // let packingType = reader.byte(pos + 4) // immer 0
@@ -217,13 +243,17 @@ public class XMParser {
             if numRows == 0 { numRows = 64 }
             guard numRows <= maxRowsPerPattern else {
                 throw ParserError.unsupportedDimensions(
-                    "\(numRows) Zeilen in einem Pattern (Maximum \(maxRowsPerPattern))"
+                    PresentationLanguage.current.text(
+                        "\(numRows) Zeilen in einem Pattern (Maximum \(maxRowsPerPattern))",
+                        "\(numRows) rows in one pattern (maximum \(maxRowsPerPattern))")
                 )
             }
             let (cellCount, cellsOverflow) = numRows.multipliedReportingOverflow(by: numChannels)
             let (newTotalCells, totalOverflow) = totalPatternCells.addingReportingOverflow(cellCount)
             guard !cellsOverflow, !totalOverflow, newTotalCells <= maxPatternCells else {
-                throw ParserError.resourceLimit("zu viele Pattern-Zellen")
+                throw ParserError.resourceLimit(PresentationLanguage.current.text(
+                    "zu viele Pattern-Zellen",
+                    "too many pattern cells"))
             }
             totalPatternCells = newTotalCells
 
@@ -259,7 +289,9 @@ public class XMParser {
                     }
                     guard cursor + needed <= dataEnd else {
                         throw ParserError.corruptPattern(
-                            "Zelle \(cell) überschreitet die deklarierten Pattern-Daten")
+                            PresentationLanguage.current.text(
+                                "Zelle \(cell) überschreitet die deklarierten Pattern-Daten",
+                                "cell \(cell) exceeds the declared pattern data"))
                     }
                     if b & 0x80 != 0 {
                         // Komprimiert: nur die per Bit markierten Felder folgen.
@@ -290,7 +322,9 @@ public class XMParser {
                 // Schleife bricht dann über `cell == cellCount` ab.)
                 guard cell == cellCount else {
                     throw ParserError.corruptPattern(
-                        "nur \(cell) von \(cellCount) Zellen in den deklarierten Pattern-Daten")
+                        PresentationLanguage.current.text(
+                            "nur \(cell) von \(cellCount) Zellen in den deklarierten Pattern-Daten",
+                            "only \(cell) of \(cellCount) cells in the declared pattern data"))
                 }
             }
 
@@ -315,7 +349,9 @@ public class XMParser {
             let instrumentSize = reader.dword(instrStart)
             guard instrumentSize >= 29 else {
                 throw ParserError.corruptInstrument(
-                    "Kopf von Instrument \(i + 1) ist kuerzer als 29 Byte")
+                    PresentationLanguage.current.text(
+                        "Kopf von Instrument \(i + 1) ist kuerzer als 29 Byte",
+                        "instrument \(i + 1) header is shorter than 29 bytes"))
             }
             let instrumentEnd = try reader.checkedEnd(start: instrStart, length: instrumentSize)
             let instName = reader.string(instrStart + 4, 22)
@@ -323,12 +359,16 @@ public class XMParser {
 
             guard numSamples <= maxSamplesPerInstrument else {
                 throw ParserError.unsupportedDimensions(
-                    "\(numSamples) Samples in Instrument \(i + 1) (Maximum \(maxSamplesPerInstrument))"
+                    PresentationLanguage.current.text(
+                        "\(numSamples) Samples in Instrument \(i + 1) (Maximum \(maxSamplesPerInstrument))",
+                        "\(numSamples) samples in instrument \(i + 1) (maximum \(maxSamplesPerInstrument))")
                 )
             }
             let (newTotalSamples, sampleOverflow) = totalSamples.addingReportingOverflow(numSamples)
             guard !sampleOverflow, newTotalSamples <= maxSamples else {
-                throw ParserError.resourceLimit("zu viele Samples")
+                throw ParserError.resourceLimit(PresentationLanguage.current.text(
+                    "zu viele Samples",
+                    "too many samples"))
             }
             totalSamples = newTotalSamples
 
@@ -343,12 +383,16 @@ public class XMParser {
             // sampleHeaderSize liegt bei +29 (im minimalen wie im vollen Header).
             guard instrumentSize >= 33 else {
                 throw ParserError.corruptInstrument(
-                    "Instrument \(i + 1) mit Samples hat keinen sampleHeaderSize-Wert")
+                    PresentationLanguage.current.text(
+                        "Instrument \(i + 1) mit Samples hat keinen sampleHeaderSize-Wert",
+                        "instrument \(i + 1) has samples but no sampleHeaderSize value"))
             }
             let sampleHeaderSize = reader.dword(instrStart + 29)
             guard sampleHeaderSize >= 40 else {
                 throw ParserError.corruptInstrument(
-                    "Sample-Kopf in Instrument \(i + 1) ist mit \(sampleHeaderSize) Byte kuerzer als 40 Byte")
+                    PresentationLanguage.current.text(
+                        "Sample-Kopf in Instrument \(i + 1) ist mit \(sampleHeaderSize) Byte kuerzer als 40 Byte",
+                        "instrument \(i + 1) sample header has \(sampleHeaderSize) bytes and requires at least 40"))
             }
 
             // WICHTIG: Die "zweite Hälfte" des Instrument-Headers (Keymap ab +33,
@@ -423,7 +467,9 @@ public class XMParser {
             let (sampleHeaderBytes, sampleHeaderOverflow) =
                 numSamples.multipliedReportingOverflow(by: sampleHeaderSize)
             guard !sampleHeaderOverflow else {
-                throw ParserError.resourceLimit("Sample-Kopfbereich laeuft ueber")
+                throw ParserError.resourceLimit(PresentationLanguage.current.text(
+                    "Sample-Kopfbereich laeuft ueber",
+                    "sample header range overflows"))
             }
             let sampleHeadersEnd = try reader.checkedEnd(
                 start: shStart, length: sampleHeaderBytes)
@@ -449,12 +495,16 @@ public class XMParser {
                 let is16bit = (h.type & 0x10) != 0
                 if is16bit, h.length % 2 != 0 {
                     throw ParserError.corruptInstrument(
-                        "16-Bit-Sample in Instrument \(i + 1) hat eine ungerade Byte-Laenge")
+                        PresentationLanguage.current.text(
+                            "16-Bit-Sample in Instrument \(i + 1) hat eine ungerade Byte-Laenge",
+                            "16-bit sample in instrument \(i + 1) has an odd byte length"))
                 }
                 let (newTotalBytes, byteOverflow) =
                     totalSampleBytes.addingReportingOverflow(h.length)
                 guard !byteOverflow else {
-                    throw ParserError.resourceLimit("Sample-Datenbereich laeuft ueber")
+                    throw ParserError.resourceLimit(PresentationLanguage.current.text(
+                        "Sample-Datenbereich laeuft ueber",
+                        "sample data range overflows"))
                 }
                 totalSampleBytes = newTotalBytes
 
@@ -463,7 +513,9 @@ public class XMParser {
                     totalPCMFrames.addingReportingOverflow(frames)
                 guard !pcmOverflow, newTotalPCMFrames <= maxPCMFrames else {
                     throw ParserError.resourceLimit(
-                        "mehr als \(maxPCMFrames) dekodierte PCM-Frames")
+                        PresentationLanguage.current.text(
+                            "mehr als \(maxPCMFrames) dekodierte PCM-Frames",
+                            "more than \(maxPCMFrames) decoded PCM frames"))
                 }
                 totalPCMFrames = newTotalPCMFrames
             }

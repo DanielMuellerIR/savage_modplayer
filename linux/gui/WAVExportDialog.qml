@@ -17,13 +17,13 @@ Dialog {
     anchors.centerIn: parent
     font.pixelSize: 11 * dialog.fontScale
     modal: true
-    title: "OFFLINE-WAV-EXPORT"
+    title: qsTr("OFFLINE-WAV-EXPORT")
 
     onOpened: {
         session.exportProgress = 0;
         session.exportResult = "";
         send("prepareExport");
-        exportFolder.text = (moduleInfo.title || "Modul").replace(/[\/:]/g, "_") + "-Kanalspuren";
+        exportFolder.text = (moduleInfo.title || qsTr("Modul")).replace(/[\/:]/g, "_") + qsTr("-Kanalspuren");
     }
 
     ColumnLayout {
@@ -41,15 +41,15 @@ Dialog {
             Layout.fillWidth: true
 
             TabButton {
-                text: "Stereo-Mix"
+                text: qsTr("Stereo-Mix")
             }
             TabButton {
-                text: "Kanalspuren"
+                text: qsTr("Kanalspuren")
             }
         }
         Label {
             Layout.fillWidth: true
-            text: exportKind.currentIndex ? "Eine Stereo-Float32-WAV je logischem Kanal, dazu Referenzmix und Begleitdatei. Alle Dateien beginnen gemeinsam und verwenden denselben Pegelfaktor." : "Exportiert den gesamten Titel offline in eine Stereo-WAV-Datei."
+            text: exportKind.currentIndex ? qsTr("Eine Stereo-Float32-WAV je logischem Kanal, dazu Referenzmix und Begleitdatei. Alle Dateien beginnen gemeinsam und verwenden denselben Pegelfaktor.") : qsTr("Exportiert den gesamten Titel offline in eine Stereo-WAV-Datei.")
             wrapMode: Text.Wrap
         }
         ColumnLayout {
@@ -57,32 +57,32 @@ Dialog {
             visible: exportKind.currentIndex === 1
 
             Label {
-                text: "Neuer Ordnername"
+                text: qsTr("Neuer Ordnername")
             }
             TextField {
                 id: exportFolder
 
                 Layout.fillWidth: true
-                placeholderText: "Kanalspuren"
+                placeholderText: qsTr("Kanalspuren")
             }
         }
         Label {
             Layout.fillWidth: true
             color: secondary
-            text: "Übernimmt Mute/Solo, Clock, Interpolation und Separation. Limiter, Mixerlautstärke und externer LED-Ausgabefilter sind nicht enthalten."
+            text: qsTr("Übernimmt Mute/Solo, Clock, Interpolation und Separation. Limiter, Mixerlautstärke und externer LED-Ausgabefilter sind nicht enthalten.")
             visible: exportKind.currentIndex === 1
             wrapMode: Text.Wrap
         }
         RowLayout {
             Label {
-                text: "Dauer begrenzen:"
+                text: qsTr("Dauer begrenzen:")
             }
             FormCombo {
                 id: exportSeconds
 
                 Layout.fillWidth: true
                 currentIndex: 1
-                displayText: currentValue / 60 + " Minuten"
+                displayText: qsTr("%1 Min.").arg(currentValue / 60)
                 model: [60, 180, 300, 600]
             }
         }
@@ -93,13 +93,13 @@ Dialog {
         }
         Label {
             Layout.fillWidth: true
-            text: session.exportResult ? "Erfolgreich gesichert!" : ""
+            text: session.exportResult ? qsTr("Erfolgreich gesichert!") : ""
             visible: !!session.exportResult
             wrapMode: Text.Wrap
         }
         RowLayout {
             FormButton {
-                text: session.exporting ? "Abbrechen" : "Schließen"
+                text: session.exporting ? qsTr("Abbrechen") : qsTr("Schließen")
 
                 onClicked: {
                     if (session.exporting)
@@ -112,17 +112,17 @@ Dialog {
                 Layout.fillWidth: true
             }
             FormButton {
-                text: "Ordner zeigen"
+                text: qsTr("Ordner zeigen")
                 visible: !!session.exportResult
 
                 onClicked: fileDialogs.reveal(session.exportResult)
             }
             FormButton {
                 enabled: !session.exporting && (exportKind.currentIndex === 0 || dialog.validFolder)
-                text: "Ziel wählen …"
+                text: qsTr("Ziel wählen …")
 
                 onClicked: {
-                    let path = exportKind.currentIndex === 0 ? fileDialogs.saveFile("Song als WAV exportieren", session.exportTitle.replace(/[\/:]/g, "_") + ".wav", "WAV (*.wav)", true) : fileDialogs.chooseFolder("Zielverzeichnis für Kanalspuren");
+                    let path = exportKind.currentIndex === 0 ? fileDialogs.saveFile(qsTr("Song als WAV exportieren"), session.exportTitle.replace(/[\/:]/g, "_") + ".wav", "WAV (*.wav)", true) : fileDialogs.chooseFolder(qsTr("Zielverzeichnis für Kanalspuren"));
                     if (path) {
                         if (exportKind.currentIndex === 1)
                             path += "/" + exportFolder.text.trim();

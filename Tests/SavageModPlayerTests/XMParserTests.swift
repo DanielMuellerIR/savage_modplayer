@@ -643,10 +643,13 @@ final class XMParserTests: XCTestCase {
 
     func testRejectsOversizedHeaderDimensionsBeforeAllocatingPatterns() {
         let cases: [(offset: Int, value: Int, expected: XMParser.ParserError)] = [
-            (0x40, 257, .unsupportedDimensions("257 Songpositionen (Maximum 256)")),
-            (0x44, 65_535, .unsupportedDimensions("65535 Kanäle (Maximum 32)")),
+            (0x40, 257, .unsupportedDimensions(PresentationLanguage.current.text(
+                    "257 Songpositionen (Maximum 256)", "257 song positions (maximum 256)"))),
+            (0x44, 65_535, .unsupportedDimensions(PresentationLanguage.current.text(
+                    "65535 Kanäle (Maximum 32)", "65535 channels (maximum 32)"))),
             (0x46, 65_535, .unsupportedDimensions("65535 Patterns (Maximum 256)")),
-            (0x48, 65_535, .unsupportedDimensions("65535 Instrumente (Maximum 128)"))
+            (0x48, 65_535, .unsupportedDimensions(PresentationLanguage.current.text(
+                    "65535 Instrumente (Maximum 128)", "65535 instruments (maximum 128)")))
         ]
 
         for item in cases {
@@ -668,7 +671,8 @@ final class XMParserTests: XCTestCase {
         XCTAssertThrowsError(try XMParser.parse(data: data)) { error in
             XCTAssertEqual(
                 error as? XMParser.ParserError,
-                .unsupportedDimensions("257 Zeilen in einem Pattern (Maximum 256)")
+                .unsupportedDimensions(PresentationLanguage.current.text(
+                    "257 Zeilen in einem Pattern (Maximum 256)", "257 rows in one pattern (maximum 256)"))
             )
         }
     }
@@ -682,7 +686,8 @@ final class XMParserTests: XCTestCase {
         XCTAssertThrowsError(try XMParser.parse(data: data)) { error in
             XCTAssertEqual(
                 error as? XMParser.ParserError,
-                .unsupportedDimensions("17 Samples in Instrument 1 (Maximum 16)")
+                .unsupportedDimensions(PresentationLanguage.current.text(
+                    "17 Samples in Instrument 1 (Maximum 16)", "17 samples in instrument 1 (maximum 16)"))
             )
         }
     }

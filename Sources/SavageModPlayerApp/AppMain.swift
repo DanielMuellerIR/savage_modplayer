@@ -123,10 +123,13 @@ struct SavageModPlayerApp: App {
             CommandGroup(replacing: .appInfo) {
                 Button("Über Savage Mod Player") {
                     let credits = NSAttributedString(
-                        string: "Entwickelt von Daniel Müller.\n\n"
-                            + "ProTracker-/Paula-Engine: Eigenentwicklung (kein libopenmpt), "
-                            + "aus dem Schwesterprojekt FraktalLab nach Swift portiert.\n\n"
-                            + "Lizenz: WTFPL (Do What The Fuck You Want To Public License).\n",
+                        string: String(localized: """
+                            Entwickelt von Daniel Müller.
+
+                            Die ProTracker-/Paula-Engine wurde für FraktalLab entwickelt und nach Swift portiert.
+
+                            Lizenz: WTFPL (Do What The Fuck You Want To Public License).
+                            """),
                         attributes: [
                             .font: NSFont.systemFont(ofSize: 11),
                             .foregroundColor: NSColor.labelColor
@@ -142,7 +145,7 @@ struct SavageModPlayerApp: App {
             }
 
             CommandMenu("Wiedergabe") {
-                Button("Abspielen / Pause") {
+                Button("Abspielen/Pause") {
                     NotificationCenter.default.post(name: NSNotification.Name("menuPlayStop"), object: nil)
                 }
                 .keyboardShortcut("p", modifiers: .command)
@@ -166,7 +169,7 @@ struct SavageModPlayerApp: App {
             // Darstellung: globale UI-Schriftgroesse. CMD+ / CMD- / CMD-0.
             // (Zusaetzlich CMD+= als zweiter Zoom-in-Weg — versteckt in MainView
             // verdrahtet, weil ⌘+ auf manchen Layouts erst mit Shift kommt.)
-            CommandMenu("Darstellung") {
+            CommandGroup(after: .sidebar) {
                 Button("Notenregen öffnen") { openWindow(id: "note-rain") }
                     .keyboardShortcut("n", modifiers: [.command, .shift])
                 Divider()

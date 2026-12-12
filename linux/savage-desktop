@@ -8,8 +8,18 @@ fi
 
 printf 'Savage Mod Player\n\n'
 printf 'MOD / S3M / XM / IT\n'
-printf 'Datei oder Ordner eingeben (Pfad ohne Anführungszeichen).\n'
-printf 'File or folder path (without quotes). Enter: quit.\n\n'
+case "${LC_ALL:-${LC_MESSAGES:-${LANG:-C}}}" in
+    de|de[_@.-]*)
+        printf 'Datei oder Ordner eingeben (Pfad ohne Anführungszeichen). Eingabetaste zum Beenden.\n\n'
+        not_found='Nicht gefunden:'
+        retry='Wiedergabe fehlgeschlagen. Anderen Pfad eingeben oder Eingabetaste zum Beenden drücken.'
+        ;;
+    *)
+        printf 'File or folder path (without quotes). Press Enter to quit.\n\n'
+        not_found='Not found:'
+        retry='Playback failed. Enter another path or press Enter to quit.'
+        ;;
+esac
 while :; do
     printf '> '
     IFS= read -r source_path || exit 0
@@ -28,12 +38,11 @@ while :; do
     elif [ -f "$source_path" ]; then
         set -- "$source_path" --play
     else
-        printf 'Nicht gefunden / not found: %s\n' "$source_path" >&2
+        printf '%s %s\n' "$not_found" "$source_path" >&2
         continue
     fi
     if "$BIN_DIR/savage-cli" "$@"; then
         exit 0
     fi
-    printf '\nWiedergabe fehlgeschlagen. Anderen Pfad eingeben oder Enter zum Beenden.\n'
-    printf 'Playback failed. Enter another path or press Enter to quit.\n'
+    printf '\n%s\n' "$retry"
 done

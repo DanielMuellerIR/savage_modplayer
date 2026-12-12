@@ -24,7 +24,7 @@ ColumnLayout {
         property var data: view.sample
 
         Accessible.description: (sample.start || 0) + " – " + (sample.end || 0)
-        Accessible.name: "Sample-Wellenform"
+        Accessible.name: qsTr("Sample-Wellenform")
         Layout.fillWidth: true
         Layout.preferredHeight: (sample.right || []).length ? 240 : 180
 
@@ -84,7 +84,7 @@ ColumnLayout {
                 c.stroke();
                 c.fillStyle = secondary;
                 c.font = "10px sans-serif";
-                c.fillText(channels.length === 1 ? "Mono" : ch === 0 ? "Links" : "Rechts", 8, h * ch + 15);
+                c.fillText(channels.length === 1 ? "Mono" : ch === 0 ? qsTr("Links") : qsTr("Rechts"), 8, h * ch + 15);
             }
         }
         onWidthChanged: requestPaint()
@@ -100,7 +100,7 @@ ColumnLayout {
     FormCombo {
         Layout.fillWidth: true
         currentIndex: model.indexOf(zoom)
-        displayText: focusRange ? "Bereich" : zoom + "×"
+        displayText: focusRange ? qsTr("Bereich") : zoom + "×"
         model: [1, 2, 4, 8, 16, 32, 64]
 
         onActivated: {
@@ -131,7 +131,7 @@ ColumnLayout {
     }
     RowLayout {
         FormButton {
-            text: "Gesamt"
+            text: qsTr("Gesamt")
 
             onClicked: {
                 zoom = 1;

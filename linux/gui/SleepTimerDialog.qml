@@ -16,7 +16,7 @@ Dialog {
     font.pixelSize: 13
     height: 480
     modal: true
-    title: "Einschlaftimer"
+    title: qsTr("Einschlaftimer")
     width: 380
 
     onOpened: timerMinutes.value = dialog.savedMinutes
@@ -38,7 +38,7 @@ Dialog {
                 width: timerScroll.availableWidth
 
                 Label {
-                    text: "Einschlaftimer"
+                    text: qsTr("Einschlaftimer")
 
                     font {
                         bold: true
@@ -48,13 +48,13 @@ Dialog {
                 Label {
                     Layout.fillWidth: true
                     color: secondary
-                    text: "Die letzten zehn Sekunden blenden sanft aus. Der Lautstärkeregler bleibt unverändert."
+                    text: qsTr("Die letzten zehn Sekunden blenden sanft aus. Der Lautstärkeregler bleibt unverändert.")
                     wrapMode: Text.Wrap
                 }
                 RowLayout {
                     Label {
                         Layout.fillWidth: true
-                        text: "Dauer in Minuten"
+                        text: qsTr("Dauer in Minuten")
                     }
                     SpinBox {
                         id: timerMinutes
@@ -73,7 +73,7 @@ Dialog {
                         FormButton {
                             required property int modelData
 
-                            text: modelData + " Min."
+                            text: modelData + qsTr(" Min.")
 
                             onClicked: timerMinutes.value = modelData
                         }
@@ -83,7 +83,7 @@ Dialog {
                     Layout.fillWidth: true
                     color: secondary
                     font.pixelSize: 11
-                    text: "Der Timer läuft auch bei Pause und Titelwechsel weiter. Nach Ablauf bleibt die Wiedergabe aus, bis du sie bewusst startest. Nach einem App-Neustart ist der Timer aus."
+                    text: qsTr("Der Timer läuft auch bei Pause und Titelwechsel weiter. Nach Ablauf bleibt die Wiedergabe aus, bis du sie bewusst startest. Nach einem App-Neustart ist der Timer aus.")
                     wrapMode: Text.Wrap
                 }
             }
@@ -93,10 +93,10 @@ Dialog {
                 Layout.fillWidth: true
                 font.bold: true
                 text: ({
-                        inactive: "Ausgeschaltet",
-                        countingDown: "Restzeit",
-                        fading: "Ausblenden …",
-                        expired: "Wiedergabe beendet"
+                        inactive: qsTr("Ausgeschaltet"),
+                        countingDown: qsTr("Restzeit"),
+                        fading: qsTr("Ausblenden …"),
+                        expired: qsTr("Wiedergabe beendet")
                     })[playbackState.timerPhase || "inactive"]
             }
             Label {
@@ -108,13 +108,13 @@ Dialog {
             visible: playbackState.timerPhase !== "inactive" && !!playbackState.timerPhase
 
             FormButton {
-                text: "+15 Minuten"
+                text: qsTr("+15 Minuten")
                 visible: playbackState.timerActive || false
 
                 onClicked: send("timerExtend")
             }
             FormButton {
-                text: "Timer abbrechen"
+                text: qsTr("Timer abbrechen")
 
                 onClicked: send("timer", {
                     index: 0
@@ -123,7 +123,7 @@ Dialog {
         }
         RowLayout {
             FormButton {
-                text: "Schließen"
+                text: qsTr("Schließen")
 
                 onClicked: dialog.close()
             }
@@ -131,7 +131,7 @@ Dialog {
                 Layout.fillWidth: true
             }
             FormButton {
-                text: playbackState.timerActive ? "Neu starten" : "Timer starten"
+                text: playbackState.timerActive ? qsTr("Neu starten") : qsTr("Timer starten")
 
                 onClicked: send("timer", {
                     index: timerMinutes.value

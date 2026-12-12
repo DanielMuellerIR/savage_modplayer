@@ -31,7 +31,7 @@ Dialog {
     font.pixelSize: 13
     modal: true
     standardButtons: Dialog.Close
-    title: "Notenregen als Video"
+    title: qsTr("Notenregen als Video")
     width: 640
 
     onClosed: {
@@ -65,7 +65,7 @@ Dialog {
                 width: videoScroll.availableWidth
 
                 Label {
-                    text: "Notenregen als Video"
+                    text: qsTr("Notenregen als Video")
 
                     font {
                         bold: true
@@ -81,7 +81,7 @@ Dialog {
                 Label {
                     Layout.fillWidth: true
                     color: secondary
-                    text: "Titel und Klang sind beim Öffnen festgehalten. Der Export beginnt am Songanfang; die normale Wiedergabe kann weiterlaufen."
+                    text: qsTr("Titel und Klang sind beim Öffnen festgehalten. Der Export beginnt am Songanfang; die normale Wiedergabe kann weiterlaufen.")
                     wrapMode: Text.Wrap
                 }
                 Rectangle {
@@ -98,7 +98,7 @@ Dialog {
                     Label {
                         anchors.centerIn: parent
                         color: "white"
-                        text: session.videoPreparing ? "Vorschau wird vorbereitet…" : "Vorschau vorbereiten"
+                        text: session.videoPreparing ? qsTr("Vorschau wird vorbereitet…") : qsTr("Vorschau vorbereiten")
                         visible: session.videoPreparing || !session.videoPreviewPath
                     }
                 }
@@ -132,7 +132,7 @@ Dialog {
                 RowLayout {
                     FormButton {
                         enabled: !session.exporting && !session.videoPreparing
-                        text: "Vorschau vorbereiten"
+                        text: qsTr("Vorschau vorbereiten")
 
                         onClicked: {
                             session.videoPreviewPath = "";
@@ -141,7 +141,7 @@ Dialog {
                     }
                     FormButton {
                         enabled: !!session.videoPreviewPath && !session.videoPreparing
-                        text: previewPlayer.playbackState === MediaPlayer.PlayingState ? "Pause" : "5-s-Vorschau abspielen"
+                        text: previewPlayer.playbackState === MediaPlayer.PlayingState ? "Pause" : qsTr("5-s-Vorschau abspielen")
 
                         onClicked: {
                             if (previewPlayer.playbackState === MediaPlayer.PlayingState)
@@ -158,7 +158,7 @@ Dialog {
                     rowSpacing: 10
 
                     Label {
-                        text: "Auflösung"
+                        text: qsTr("Auflösung")
                     }
                     FormCombo {
                         id: videoSize
@@ -168,7 +168,7 @@ Dialog {
                         model: ["640 × 360 · klein", "1280 × 720 · HD", "1920 × 1080 · Full HD"]
                     }
                     Label {
-                        text: "Bildrate"
+                        text: qsTr("Bildrate")
                     }
                     FormCombo {
                         id: videoFPS
@@ -178,26 +178,26 @@ Dialog {
                         model: [24, 25, 30, 60]
                     }
                     Label {
-                        text: "Bildqualität"
+                        text: qsTr("Bildqualität")
                     }
                     FormCombo {
                         id: videoQuality
 
                         Layout.fillWidth: true
-                        model: ["Hoch · größere Datei", "Kompakt · kleinere Datei"]
+                        model: [qsTr("Hoch · größere Datei"), qsTr("Kompakt · kleinere Datei")]
                     }
                     Label {
-                        text: "Darstellung"
+                        text: qsTr("Darstellung")
                     }
                     FormCombo {
                         id: videoAppearance
 
                         Layout.fillWidth: true
                         currentIndex: darkTheme ? 0 : 1
-                        model: ["Dunkel", "Hell"]
+                        model: [qsTr("Dunkel"), qsTr("Hell")]
                     }
                     Label {
-                        text: "Vorlauf"
+                        text: qsTr("Vorlauf")
                     }
                     FormCombo {
                         id: videoLookahead
@@ -207,7 +207,7 @@ Dialog {
                         model: [2, 4, 8]
                     }
                     Label {
-                        text: "Dauer begrenzen"
+                        text: qsTr("Dauer begrenzen")
                     }
                     FormCombo {
                         id: videoDuration
@@ -220,7 +220,7 @@ Dialog {
                 Label {
                     Layout.fillWidth: true
                     color: secondary
-                    text: "MOV mit H.264-Bild und verlustfreiem Float32-Stereo bei 48 kHz. Mute/Solo, Clock, Interpolation und Separation werden übernommen. Mixerlautstärke, externer LED-Filter und manuelle Tempoänderungen bleiben außerhalb des Exports."
+                    text: qsTr("MOV mit H.264-Bild und verlustfreiem Float32-Stereo bei 48 kHz. Mute/Solo, Clock, Interpolation und Separation werden übernommen. Mixerlautstärke, externer LED-Filter und manuelle Tempoänderungen bleiben außerhalb des Exports.")
                     wrapMode: Text.Wrap
                 }
             }
@@ -233,10 +233,10 @@ Dialog {
         RowLayout {
             FormButton {
                 enabled: !session.exporting && !session.videoPreparing
-                text: "Video exportieren…"
+                text: qsTr("Video exportieren…")
 
                 onClicked: {
-                    let path = fileDialogs.saveFile("Notenregen exportieren", "Notenregen.mov", "QuickTime (*.mov)");
+                    let path = fileDialogs.saveFile(qsTr("Notenregen exportieren"), "Notenregen.mov", "QuickTime (*.mov)");
                     if (path) {
                         session.exporting = true;
                         send("videoExport", Object.assign({
@@ -247,12 +247,12 @@ Dialog {
             }
             FormButton {
                 enabled: session.exporting || session.videoPreparing
-                text: "Abbrechen"
+                text: qsTr("Abbrechen")
 
                 onClicked: send("exportCancel")
             }
             FormButton {
-                text: "Im Dateimanager zeigen"
+                text: qsTr("Im Dateimanager zeigen")
                 visible: !!session.exportResult && !session.exporting
 
                 onClicked: fileDialogs.reveal(session.exportResult)

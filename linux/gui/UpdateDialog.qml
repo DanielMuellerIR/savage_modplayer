@@ -11,7 +11,7 @@ Dialog {
     objectName: "updateDialog"
     anchors.centerIn: parent
     modal: true
-    title: "Softwareupdate"
+    title: qsTr("Softwareupdate")
     font.pixelSize: 13 * dialog.fontScale
     closePolicy: updates.busy ? Popup.NoAutoClose : Popup.CloseOnEscape
     ScrollView {
@@ -45,7 +45,7 @@ Dialog {
             }
             Label {
                 Layout.fillWidth: true
-                text: "Updateprüfung: GitHub Pages · Download nach Bestätigung: GitHub Releases. Signatur, Größe und SHA-256 werden geprüft."
+                text: qsTr("Updateprüfung: GitHub Pages · Download nach Bestätigung: GitHub Releases. Signatur, Größe und SHA-256 werden geprüft.")
                 color: secondary
                 font.pixelSize: 11 * dialog.fontScale
                 wrapMode: Text.Wrap
@@ -55,12 +55,12 @@ Dialog {
     footer: DialogButtonBox {
         FormButton {
             objectName: "cancelUpdateButton"
-            text: updates.busy ? "Abbrechen" : "Schließen"
+            text: updates.busy ? qsTr("Abbrechen") : qsTr("Schließen")
             onClicked: updates.busy ? updates.cancel() : dialog.close()
         }
         FormButton {
             objectName: "installUpdateButton"
-            text: "Update installieren"
+            text: qsTr("Update installieren")
             visible: !!updates.offeredVersion && !updates.installed
             enabled: updates.canInstall && !updates.busy
             onClicked: updates.install()

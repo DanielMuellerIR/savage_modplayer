@@ -891,17 +891,21 @@ public struct Mod: Sendable, Codable {
                 properties.compatibleWithVersion >> 8,
                 properties.compatibleWithVersion & 0xFF
             )
-            warnings.append(
-                "Die Datei benoetigt IT \(version); diese Strukturversion wird noch nicht unterstuetzt."
-            )
+            warnings.append(PresentationLanguage.current.text(
+                "Die Datei benötigt IT \(version). Diese Strukturversion wird noch nicht unterstützt.",
+                "This file requires IT \(version), which is not yet supported."))
         }
         if instruments.compactMap({ $0?.itProperties }).contains(where: { $0.midiChannel > 0 }) {
-            warnings.append("MIDI-/Plugin-Instrumente werden nicht ausgegeben; PCM-Instrumente bleiben hörbar.")
+            warnings.append(PresentationLanguage.current.text(
+                "MIDI- und Plugin-Instrumente bleiben stumm. PCM-Instrumente sind weiterhin hörbar.",
+                "MIDI and plug-in instruments are silent. PCM instruments still play."))
         }
         if properties.hasUnsupportedExtensions
             || properties.unknownHeaderFlags != 0
             || properties.unknownSpecialFlags != 0 {
-            warnings.append("Unbekannte MPTM-/IT-Erweiterungen wurden erkannt und werden ignoriert.")
+            warnings.append(PresentationLanguage.current.text(
+                "Unbekannte MPTM- und IT-Erweiterungen werden ignoriert.",
+                "Unknown MPTM and IT extensions are ignored."))
         }
         return warnings
     }

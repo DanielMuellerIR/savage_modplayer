@@ -145,7 +145,7 @@ extension MainView {
         guard Bundle.main.bundleURL.pathExtension == "app" else { return }
         #endif
         let content = UNMutableNotificationContent()
-        content.title = "Amiga ModPlayer spielt:"
+        content.title = String(localized: "Amiga ModPlayer spielt:")
         content.body = track
         let request = UNNotificationRequest(identifier: "modplayer.track", content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request) { _ in }

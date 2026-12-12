@@ -40,19 +40,33 @@ public enum ITSampleDecompressor {
         public var errorDescription: String? {
             switch self {
             case let .invalidOffset(offset):
-                return "Ungültiger IT-Sample-Datenoffset \(offset)."
+                return PresentationLanguage.current.text(
+                    "Ungültiger IT-Sample-Datenoffset \(offset).",
+                    "Invalid IT sample data offset \(offset).")
             case let .invalidFrameCount(count):
-                return "Ungültige IT-Sample-Framezahl \(count)."
+                return PresentationLanguage.current.text(
+                    "Ungültige IT-Sample-Framezahl \(count).",
+                    "Invalid IT sample frame count \(count).")
             case .truncatedBlockHeader:
-                return "Abgeschnittener IT-Kompressionsblock-Header."
+                return PresentationLanguage.current.text(
+                    "Abgeschnittener IT-Kompressionsblock-Header.",
+                    "Truncated IT compression block header.")
             case let .invalidBlockLength(length):
-                return "Ungültige IT-Kompressionsblocklänge \(length)."
+                return PresentationLanguage.current.text(
+                    "Ungültige IT-Kompressionsblocklänge \(length).",
+                    "Invalid IT compression block length \(length).")
             case let .truncatedBlock(expected, available):
-                return "Abgeschnittener IT-Kompressionsblock: \(expected) Bytes erwartet, \(available) vorhanden."
+                return PresentationLanguage.current.text(
+                    "Abgeschnittener IT-Kompressionsblock: \(expected) Bytes erwartet, \(available) vorhanden.",
+                    "Truncated IT compression block: expected \(expected) bytes, found \(available).")
             case .unexpectedEndOfBlock:
-                return "IT-Kompressionsblock endet vor allen Samplewerten."
+                return PresentationLanguage.current.text(
+                    "IT-Kompressionsblock endet vor allen Samplewerten.",
+                    "IT compression block ended before all sample values were read.")
             case let .invalidBitWidth(width):
-                return "Ungültige IT-Kompressionsbitbreite \(width)."
+                return PresentationLanguage.current.text(
+                    "Ungültige IT-Kompressionsbitbreite \(width).",
+                    "Invalid IT compression bit width \(width).")
             }
         }
     }

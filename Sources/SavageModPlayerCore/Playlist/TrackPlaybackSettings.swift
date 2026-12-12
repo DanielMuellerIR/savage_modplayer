@@ -56,9 +56,9 @@ public enum TrackPlaybackSettingsError: Error, LocalizedError, Sendable {
     case unsupportedVersion(Int), invalidDocument, oversizedDocument
     public var errorDescription: String? {
         switch self {
-        case .unsupportedVersion(let version): return "Die Titel-Einstellungen verwenden eine nicht unterstützte Version (\(version))."
-        case .invalidDocument: return "Die Titel-Einstellungen enthalten ungültige Werte."
-        case .oversizedDocument: return "Die Titel-Einstellungen überschreiten die Größenbegrenzung."
+        case .unsupportedVersion(let version): return PresentationLanguage.current.text("Die Titel-Einstellungen verwenden eine nicht unterstützte Version (\(version)).", "Track settings use an unsupported version (\(version)).")
+        case .invalidDocument: return PresentationLanguage.current.text("Die Titel-Einstellungen enthalten ungültige Werte.", "Track settings contain invalid values.")
+        case .oversizedDocument: return PresentationLanguage.current.text("Die Titel-Einstellungen überschreiten die Größenbegrenzung.", "Track settings exceed the size limit.")
         }
     }
 }

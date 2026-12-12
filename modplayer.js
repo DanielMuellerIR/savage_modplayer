@@ -152,9 +152,9 @@ export async function loadMod(url) {
 }
 
 // Parst einen bereits geladenen ArrayBuffer (z.B. aus File-Upload).
-export function parseModBuffer(arrayBuffer, label = 'buffer') {
+export function parseModBuffer(arrayBuffer, label = 'buffer', messages) {
   if (arrayBuffer.byteLength < 1084) {
-    throw new Error(`MOD zu klein (${arrayBuffer.byteLength} Bytes): ${label}`);
+    throw new Error(messages?.tooShort(arrayBuffer.byteLength, label) ?? `MOD zu klein (${arrayBuffer.byteLength} Bytes): ${label}`);
   }
   const sig = new Uint8Array(arrayBuffer, 1080, 4);
   const sigStr = String.fromCharCode(sig[0], sig[1], sig[2], sig[3]);
@@ -163,11 +163,11 @@ export function parseModBuffer(arrayBuffer, label = 'buffer') {
   // Offsets (Garbage). Bis echtes Multichannel-Parsing existiert: ablehnen.
   const validSigs = ['M.K.', 'M!K!', 'FLT4', '4CHN'];
   if (!validSigs.includes(sigStr)) {
-    throw new Error(`Ungültige MOD-Signatur "${sigStr}": ${label}`);
+    throw new Error(messages?.invalidSignature(sigStr, label) ?? `Ungültige MOD-Signatur "${sigStr}": ${label}`);
   }
   const songLength = new Uint8Array(arrayBuffer, 950, 1)[0];
   if (songLength === 0) {
-    throw new Error(`Leeres MOD (Songlänge 0): ${label}`);
+    throw new Error(messages?.emptySong(label) ?? `Leeres MOD (Songlänge 0): ${label}`);
   }
   return new Mod(arrayBuffer);
 }

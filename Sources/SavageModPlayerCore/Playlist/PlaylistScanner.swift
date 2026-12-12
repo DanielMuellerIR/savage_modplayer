@@ -470,17 +470,17 @@ public enum PlaylistScanner {
         public var errorDescription: String? {
             switch self {
             case .unsupportedFormat(let name):
-                return "Archivformat wird auf dieser Plattform nicht unterstuetzt: \(name)"
+                return PresentationLanguage.current.text("Archivformat wird auf dieser Plattform nicht unterstuetzt: \(name)", "The archive format is unsupported on this platform: \(name)")
             case .toolMissing:
-                return "Zum Entpacken fehlt das Systemwerkzeug bsdtar (libarchive)."
+                return PresentationLanguage.current.text("Zum Entpacken fehlt das Systemwerkzeug bsdtar (libarchive).", "Extracting this archive requires bsdtar (libarchive).")
             case .toolFailed(let name, let status):
-                return "Archiv nicht lesbar (bsdtar Exit \(status)): \(name)"
+                return PresentationLanguage.current.text("Archiv nicht lesbar (bsdtar Exit \(status)): \(name)", "Could not read archive (bsdtar exit \(status)): \(name)")
             case .cancelled:
-                return "Entpacken abgebrochen."
+                return PresentationLanguage.current.text("Entpacken abgebrochen.", "Extraction canceled.")
             case .archiveTooLarge:
-                return "Die gemeinsame Obergrenze fuer entpackte Archivdaten wurde erreicht."
+                return PresentationLanguage.current.text("Die gemeinsame Obergrenze fuer entpackte Archivdaten wurde erreicht.", "The total extracted size limit was reached.")
             case .tooManyEntries:
-                return "Die gemeinsame Obergrenze fuer Archiveintraege wurde erreicht."
+                return PresentationLanguage.current.text("Die gemeinsame Obergrenze fuer Archiveintraege wurde erreicht.", "The total archive entry limit was reached.")
             }
         }
     }

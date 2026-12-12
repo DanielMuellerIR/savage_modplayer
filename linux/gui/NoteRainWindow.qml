@@ -33,7 +33,7 @@ Window {
     minimumHeight: 440
     minimumWidth: songRange.currentIndex === 1 ? 420 : 720
     objectName: "noteRainWindow"
-    title: "Notenregen — Savage Mod Player"
+    title: qsTr("Notenregen — Savage Mod Player")
     visible: false
     width: 1100
 
@@ -69,7 +69,7 @@ Window {
 
                     Text {
                         color: secondary
-                        text: "NOTENREGEN"
+                        text: qsTr("NOTENREGEN")
 
                         font {
                             bold: true
@@ -97,7 +97,7 @@ Window {
 
                         Layout.preferredWidth: 172
                         currentIndex: preferences.noteRainZoomToSong ? 1 : 0
-                        model: ["Klaviatur", "Tonumfang"]
+                        model: [qsTr("Klaviatur"), qsTr("Tonumfang")]
 
                         onActivated: {
                             option("noteRainZoomToSong", currentIndex === 1);
@@ -124,7 +124,7 @@ Window {
                     PlayerButton {
                         dark: noteWindow.darkTheme
                         enabled: hasModule
-                        hint: playbackState.playing && !playbackState.paused ? "Pause" : "Abspielen"
+                        hint: playbackState.playing && !playbackState.paused ? "Pause" : qsTr("Abspielen")
                         iconName: playbackState.playing && !playbackState.paused ? "pause" : "play"
 
                         onClicked: send("play")
@@ -132,7 +132,7 @@ Window {
                     PlayerButton {
                         dark: noteWindow.darkTheme
                         enabled: playbackState.playing || false
-                        hint: "Stopp"
+                        hint: qsTr("Stopp")
                         iconName: "stop"
 
                         onClicked: send("stop")
@@ -182,7 +182,7 @@ Window {
                         Label {
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
-                            text: !hasModule ? "Keine Musik geladen" : !playbackState.playing ? "Bereit für den nächsten Anschlag" : noteWindow.notes.overflow ? "Vorschau neu starten" : "Notenvorschau wird berechnet …"
+                            text: !hasModule ? qsTr("Keine Musik geladen") : !playbackState.playing ? qsTr("Bereit für den nächsten Anschlag") : noteWindow.notes.overflow ? qsTr("Vorschau neu starten") : qsTr("Notenvorschau wird berechnet …")
                             wrapMode: Text.Wrap
 
                             font {
@@ -194,7 +194,7 @@ Window {
                             Layout.fillWidth: true
                             color: secondary
                             horizontalAlignment: Text.AlignHCenter
-                            text: !hasModule ? "Öffne ein MOD-, S3M-, XM- oder IT-Modul im Player." : !playbackState.playing ? "Starte die Wiedergabe. Die kommenden Noten fallen zur Klaviatur." : noteWindow.notes.overflow ? "Starte die Wiedergabe erneut, um die Notenvorschau zu synchronisieren." : ""
+                            text: !hasModule ? qsTr("Öffne ein MOD-, S3M-, XM- oder IT-Modul im Player.") : !playbackState.playing ? qsTr("Starte die Wiedergabe. Die kommenden Noten fallen zur Klaviatur.") : noteWindow.notes.overflow ? qsTr("Starte die Wiedergabe erneut, um die Notenvorschau zu synchronisieren.") : ""
                             visible: !!text
                             wrapMode: Text.Wrap
                         }
@@ -217,14 +217,14 @@ Window {
                 RowLayout {
                     Label {
                         color: secondary
-                        text: validSection ? "Auswahl   " + addressText(sectionStart) + " – " + addressText(sectionEnd) : "Keine Bereichsauswahl"
+                        text: validSection ? qsTr("Auswahl   ") + addressText(sectionStart) + " – " + addressText(sectionEnd) : qsTr("Keine Bereichsauswahl")
                     }
                     Item {
                         Layout.fillWidth: true
                     }
                     Label {
                         color: secondary
-                        text: "Position:Zeile   " + addressText({
+                        text: qsTr("Position:Zeile   ") + addressText({
                             position: playbackState.position || 0,
                             row: playbackState.row || 0
                         })
@@ -232,7 +232,7 @@ Window {
                 }
                 PlayerButton {
                     dark: noteWindow.darkTheme
-                    text: "Songstellen…"
+                    text: qsTr("Songstellen…")
 
                     onClicked: noteWindow.markersRequested()
                 }
@@ -281,7 +281,7 @@ Window {
                     }
                     Label {
                         color: secondary
-                        text: rainCanvas.noteName(rainCanvas.keyRange[0]) + "–" + rainCanvas.noteName(rainCanvas.keyRange[1]) + " · " + (rainCanvas.keyRange[1] - rainCanvas.keyRange[0] + 1) + " Tasten"
+                        text: rainCanvas.noteName(rainCanvas.keyRange[0]) + "–" + rainCanvas.noteName(rainCanvas.keyRange[1]) + " · " + (rainCanvas.keyRange[1] - rainCanvas.keyRange[0] + 1) + qsTr(" Tasten")
 
                         font {
                             family: "monospace"
@@ -294,7 +294,7 @@ Window {
 
                     Label {
                         font.bold: true
-                        text: !hasModule ? "Kein Modul" : !playbackState.playing ? "Gestoppt" : playbackState.paused ? "Pausiert" : noteWindow.notes.preparing ? "Vorschau wird ergänzt …" : "Spielt"
+                        text: !hasModule ? qsTr("Kein Modul") : !playbackState.playing ? qsTr("Gestoppt") : playbackState.paused ? qsTr("Pausiert") : noteWindow.notes.preparing ? qsTr("Vorschau wird ergänzt …") : qsTr("Spielt")
                     }
                     Item {
                         Layout.fillWidth: true
@@ -302,7 +302,7 @@ Window {
                     Label {
                         color: secondary
                         font.pixelSize: 11
-                        text: "Balken: Stimmenlaufzeit · Farbe: Kanal"
+                        text: qsTr("Balken: Stimmenlaufzeit · Farbe: Kanal")
                     }
                 }
             }

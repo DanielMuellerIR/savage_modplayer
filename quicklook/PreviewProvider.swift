@@ -15,6 +15,7 @@ import UniformTypeIdentifiers
 // build_app.sh zusammen mit den SavageModPlayerCore-Quellen per swiftc
 // in EIN Modul kompiliert (deshalb kein `import SavageModPlayerCore`).
 class PreviewProvider: QLPreviewProvider, QLPreviewingController {
+    private static let resources = Bundle(for: PreviewProvider.self)
     // Quick Look soll unmittelbar als Vorschau reagieren, nicht erst nach einem
     // minutenlangen Komplett-Render. Eine Minute enthält bei Trackern meist den
     // charakteristischen Einstieg und begrenzt CPU, RAM und WAV-Größe zuverlässig.
@@ -41,7 +42,7 @@ class PreviewProvider: QLPreviewProvider, QLPreviewingController {
 
             // Titelzeile des Preview-Fensters: Songname + Format + Kanalzahl.
             let title = mod.name.isEmpty ? request.fileURL.lastPathComponent : mod.name
-            reply.title = "\(title) — \(mod.format.displayName), \(mod.usedChannelCount) Kanäle (Vorschau bis 60 s)"
+            reply.title = String(localized: "\(title) — \(mod.format.displayName), \(mod.usedChannelCount) Kanäle (Vorschau bis 60 s)", bundle: Self.resources)
             return reply
         } catch {
             // Ein Parserfehler darf nicht wie ein nie endender Ladeindikator
@@ -49,7 +50,7 @@ class PreviewProvider: QLPreviewProvider, QLPreviewingController {
             // zeigt den konkreten Grund, ohne eine kaputte Audio-WAV vorzutäuschen.
             let errorURL = try Self.writeErrorPreview(error, sourceURL: request.fileURL)
             let reply = QLPreviewReply(fileURL: errorURL)
-            reply.title = "\(request.fileURL.lastPathComponent) — keine Wiedergabe möglich"
+            reply.title = String(localized: "\(request.fileURL.lastPathComponent) — keine Wiedergabe möglich", bundle: Self.resources)
             return reply
         }
     }
@@ -120,7 +121,7 @@ class PreviewProvider: QLPreviewProvider, QLPreviewingController {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         pruneOldPreviews(in: dir)
 
-        let message = """
+        let message = String(localized: """
         Savage Mod Player konnte dieses Modul nicht wiedergeben.
 
         Datei: \(sourceURL.lastPathComponent)
@@ -128,8 +129,8 @@ class PreviewProvider: QLPreviewProvider, QLPreviewingController {
         Grund: \(error.localizedDescription)
 
         Bei neueren OpenMPT-IT-Dateien können proprietäre Erweiterungen außerhalb der nativen Impulse-Tracker-2.14-/2.15-Unterstützung liegen.
-        """
-        let url = dir.appendingPathComponent("Fehler-\(UUID().uuidString).txt")
+        """, bundle: resources)
+        let url = dir.appendingPathComponent("error-\(UUID().uuidString).txt")
         try Data(message.utf8).write(to: url, options: .atomic)
         return url
     }

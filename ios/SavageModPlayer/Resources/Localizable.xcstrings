@@ -1,6 +1,125 @@
 {
   "sourceLanguage": "de",
   "strings": {
+    "%lld Titel liessen sich nicht laden und wurden übersprungen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Titel ließen sich nicht laden und wurden übersprungen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld tracks could not be loaded and were skipped."
+          }
+        }
+      }
+    },
+    "Bibliotheks-Abgleich unvollständig — %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bibliotheks-Abgleich unvollständig — %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Library scan incomplete: %@"
+          }
+        }
+      }
+    },
+    "Die Datei liess sich nicht oeffnen: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei ließ sich nicht öffnen: %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not open the file: %@"
+          }
+        }
+      }
+    },
+    "Die Datei wurde nicht aus der Cloud geladen (Zeitlimit erreicht).": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Datei wurde nicht aus der Cloud geladen (Zeitlimit erreicht)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timed out downloading the file from the cloud."
+          }
+        }
+      }
+    },
+    "Kein Titel der Liste liess sich laden.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Titel der Liste ließ sich laden."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No tracks in the list could be loaded."
+          }
+        }
+      }
+    },
+    "„%@“ konnte nicht geladen werden: %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ konnte nicht geladen werden: %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not load “%@”: %@"
+          }
+        }
+      }
+    },
+    "„%@“ liess sich nicht laden und wurde übersprungen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ ließ sich nicht laden und wurde übersprungen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” could not be loaded and was skipped."
+          }
+        }
+      }
+    },
     "common.cancel": {
       "extractionState": "manual",
       "localizations": {

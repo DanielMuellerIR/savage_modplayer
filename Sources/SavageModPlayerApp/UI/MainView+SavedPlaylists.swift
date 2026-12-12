@@ -19,7 +19,7 @@ extension MainView {
             playlistStorageError = nil
         } catch {
             savedPlaylistsWritable = false
-            playlistStorageError = "Gespeicherte Playlists konnten nicht geladen werden: \(error.localizedDescription) Die Datei bleibt erhalten."
+            playlistStorageError = String(localized: "Gespeicherte Playlists konnten nicht geladen werden: \(error.localizedDescription) Die Datei bleibt erhalten.")
             errorMessage = playlistStorageError
         }
     }
@@ -27,7 +27,7 @@ extension MainView {
     @discardableResult
     func updateSavedPlaylists(_ change: (inout SavedPlaylistDocument) -> Void) -> Bool {
         guard savedPlaylistsWritable else {
-            errorMessage = "Der Playlist-Speicher ist nicht verfügbar. Die vorhandene Datei bleibt erhalten."
+            errorMessage = String(localized: "Der Playlist-Speicher ist nicht verfügbar. Die vorhandene Datei bleibt erhalten.")
             return false
         }
         var next = savedPlaylistDocument
@@ -39,7 +39,7 @@ extension MainView {
             collectionSync?.metadataDidChange()
             return true
         } catch {
-            errorMessage = "Playlists konnten nicht gesichert werden: \(error.localizedDescription)"
+            errorMessage = String(localized: "Playlists konnten nicht gesichert werden: \(error.localizedDescription)")
             return false
         }
     }
@@ -52,7 +52,7 @@ extension MainView {
         if updateSavedPlaylists({ document in
             ambiguous = document.migrateFavorites(names: legacy, among: entries.map(\.reference))
         }), !ambiguous.isEmpty {
-            playlistNotice = "\(ambiguous.count) alte Favoriten sind wegen gleicher Dateinamen nicht eindeutig. Bitte neu markieren."
+            playlistNotice = String(localized: "\(ambiguous.count) alte Favoriten sind wegen gleicher Dateinamen nicht eindeutig. Bitte neu markieren.")
         }
     }
 
@@ -82,7 +82,7 @@ extension MainView {
         } accept: { result in
             defer { openNextCollectionIfPossible() }
             guard !result.entries.isEmpty else {
-                playlistNotice = "Keine Quelle für „\(saved.name)“ erreichbar. Die gespeicherten Einträge bleiben erhalten."
+                playlistNotice = String(localized: "Keine Quelle für „\(saved.name)“ erreichbar. Die gespeicherten Einträge bleiben erhalten.")
                 return
             }
             registerTracks(result.entries)
@@ -96,9 +96,9 @@ extension MainView {
             selectedSidebarTab = 0
             selectPlaylistSong(at: 0, autoPlay: wasPlaying, manualPlayback: false, origin: .playlistScan)
             var notices: [String] = []
-            if !result.missing.isEmpty { notices.append("\(result.missing.count) Titel aus „\(saved.name)“ fehlen.") }
-            if !result.limited.isEmpty { notices.append("\(result.limited.count) Titel konnten wegen der Archiv-Sicherheitsgrenzen nicht geöffnet werden.") }
-            playlistNotice = notices.isEmpty ? nil : notices.joined(separator: " ") + " Die gespeicherte Liste bleibt vollständig."
+            if !result.missing.isEmpty { notices.append(String(localized: "\(result.missing.count) Titel aus „\(saved.name)“ fehlen.")) }
+            if !result.limited.isEmpty { notices.append(String(localized: "\(result.limited.count) Titel konnten wegen der Archiv-Sicherheitsgrenzen nicht geöffnet werden.")) }
+            playlistNotice = notices.isEmpty ? nil : notices.joined(separator: " ") + String(localized: " Die gespeicherte Liste bleibt vollständig.")
         }
     }
 

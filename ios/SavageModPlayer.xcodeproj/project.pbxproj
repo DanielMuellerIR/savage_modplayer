@@ -160,7 +160,7 @@
 				};
 			};
 			buildConfigurationList = 1A0000000000000000000010 /* Build configuration list for PBXProject "SavageModPlayer" */;
-			developmentRegion = de;
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				de,

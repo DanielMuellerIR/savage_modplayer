@@ -54,6 +54,11 @@ mkdir -p "$RESOURCES_DIR"
 
 # Copy release binary
 cp "$SWIFT_RELEASE_DIR/SavageModPlayerApp" "$MACOS_DIR/"
+# SwiftUI-Menüs und die gemeinsam genutzten Ansichten lesen Localizable aus
+# dem Hauptbundle. Beide Sprachen müssen vor dem Signieren eingebettet sein.
+for language in de en; do
+    ditto "macos/Resources/$language.lproj" "$RESOURCES_DIR/$language.lproj"
+done
 
 # SwiftPM linkt Sparkle, bettet es aber nicht in das manuelle App-Bundle ein.
 # ditto erhält die Versions-Symlinks und ausführbaren Dateien des Frameworks.
@@ -79,6 +84,9 @@ QL_NAME="SavageModPlayerQuickLook"
 QL_APPEX="$CONTENTS_DIR/PlugIns/$QL_NAME.appex"
 QL_MACOS_DIR="$QL_APPEX/Contents/MacOS"
 mkdir -p "$QL_MACOS_DIR"
+for language in de en; do
+    ditto "quicklook/Resources/$language.lproj" "$QL_APPEX/Contents/Resources/$language.lproj"
+done
 
 ARCH="$(uname -m)"
 QL_ATOMICS_OBJECT=".build/CSavageAtomics-quicklook.o"
@@ -93,6 +101,7 @@ swiftc -O -parse-as-library \
     -application-extension \
     -I Sources/CSavageAtomics/include \
     Sources/SavageModPlayerCore/PreviewCacheIdentity.swift \
+    Sources/SavageModPlayerCore/PresentationLanguage.swift \
     Sources/SavageModPlayerCore/Parser/*.swift \
     Sources/SavageModPlayerCore/DSP/*.swift \
     quicklook/PreviewProvider.swift \
@@ -191,6 +200,8 @@ cat <<EOF > "$CONTENTS_DIR/Info.plist"
 <dict>
     <key>CFBundleExecutable</key>
     <string>SavageModPlayerApp</string>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleIdentifier</key>

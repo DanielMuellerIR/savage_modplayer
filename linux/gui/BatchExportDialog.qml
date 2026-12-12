@@ -21,7 +21,7 @@ Dialog {
     font.pixelSize: 13
     modal: true
     standardButtons: Dialog.Close
-    title: "Stapel-Export"
+    title: qsTr("Stapel-Export")
 
     onClosed: if (session.exporting)
         send("exportCancel")
@@ -59,21 +59,21 @@ Dialog {
                 Label {
                     Layout.fillWidth: true
                     color: secondary
-                    text: "Die Titelliste ist beim Öffnen festgehalten. Jeder Titel beginnt am Songanfang; die normale Wiedergabe kann weiterlaufen."
+                    text: qsTr("Die Titelliste ist beim Öffnen festgehalten. Jeder Titel beginnt am Songanfang; die normale Wiedergabe kann weiterlaufen.")
                     wrapMode: Text.Wrap
                 }
                 RowLayout {
                     Label {
                         Layout.fillWidth: true
-                        text: dialog.selected.length + " von " + dialog.items.length + " Titeln ausgewählt"
+                        text: qsTr("%1 von %2 Titeln ausgewählt").arg(dialog.selected.length).arg(dialog.items.length)
                     }
                     FormButton {
-                        text: "Alle"
+                        text: qsTr("Alle")
 
                         onClicked: dialog.selected = dialog.items.map(t => t.id)
                     }
                     FormButton {
-                        text: "Keine"
+                        text: qsTr("Keine")
 
                         onClicked: dialog.selected = []
                     }
@@ -108,36 +108,36 @@ Dialog {
                     enabled: !session.exporting
 
                     Label {
-                        text: "Ausgabe"
+                        text: qsTr("Ausgabe")
                     }
                     FormCombo {
                         id: batchKind
 
                         Layout.fillWidth: true
-                        model: ["Stereo-Mix", "Kanalspuren und Referenzmix"]
+                        model: [qsTr("Stereo-Mix"), qsTr("Kanalspuren und Referenzmix")]
                     }
                     Label {
-                        text: "Vorhandene Ziele"
+                        text: qsTr("Vorhandene Ziele")
                     }
                     FormCombo {
                         id: batchConflict
 
                         Layout.fillWidth: true
-                        model: ["Überspringen", "Beide behalten (neuer Name)"]
+                        model: [qsTr("Überspringen"), qsTr("Beide behalten (neuer Name)")]
                     }
                     Label {
-                        text: "Dauer je Titel"
+                        text: qsTr("Dauer je Titel")
                     }
                     FormCombo {
                         id: batchDuration
 
                         Layout.fillWidth: true
                         currentIndex: 2
-                        displayText: currentValue / 60 + " Minuten"
+                        displayText: qsTr("%1 Min.").arg(currentValue / 60)
                         model: [60, 180, 300, 600]
                     }
                     Label {
-                        text: "MOD-Clock"
+                        text: qsTr("MOD-Clock")
                     }
                     FormCombo {
                         id: batchPAL
@@ -145,7 +145,7 @@ Dialog {
                         model: ["PAL", "NTSC"]
                     }
                     Label {
-                        text: "Sample-Interpolation"
+                        text: qsTr("Sample-Interpolation")
                     }
                     PlayerCheckBox {
                         id: batchInterpolation
@@ -156,7 +156,7 @@ Dialog {
                         textScale: 1
                     }
                     Label {
-                        text: "Separation: " + Math.round(batchSeparation.value * 100) + " %"
+                        text: qsTr("Separation: ") + Math.round(batchSeparation.value * 100) + " %"
                     }
                     PlayerSlider {
                         id: batchSeparation
@@ -172,7 +172,7 @@ Dialog {
                     Layout.fillWidth: true
                     color: secondary
                     font.pixelSize: 11 * dialog.fontScale
-                    text: "Stereo-Float32 mit 44.100 Hz. Kanalspuren verwenden einen gemeinsamen Pegelfaktor je Titel. Mute/Solo aus dem Player, Mixerlautstärke und externer LED-Ausgabefilter werden nicht übernommen."
+                    text: qsTr("Stereo-Float32 mit 44.100 Hz. Kanalspuren verwenden einen gemeinsamen Pegelfaktor je Titel. Mute/Solo aus dem Player, Mixerlautstärke und externer LED-Ausgabefilter werden nicht übernommen.")
                     wrapMode: Text.Wrap
                 }
             }
@@ -184,7 +184,11 @@ Dialog {
         }
         Label {
             Layout.fillWidth: true
-            text: (session.exportReport.wasCancelled ? "Abgebrochen: " : "Stapel beendet: ") + (session.exportReport.results || []).filter(r => r.status === "exported").length + " exportiert, " + (session.exportReport.results || []).filter(r => r.status === "skipped").length + " übersprungen, " + (session.exportReport.results || []).filter(r => r.status === "failed").length + " fehlgeschlagen."
+            text: (session.exportReport.wasCancelled ? qsTr("Abgebrochen") : qsTr("Stapel beendet")) + ": "
+                + qsTr("%1 exportiert, %2 übersprungen, %3 fehlgeschlagen.")
+                    .arg((session.exportReport.results || []).filter(r => r.status === "exported").length)
+                    .arg((session.exportReport.results || []).filter(r => r.status === "skipped").length)
+                    .arg((session.exportReport.results || []).filter(r => r.status === "failed").length)
             visible: !!session.exportReport.results
             wrapMode: Text.Wrap
         }
@@ -198,14 +202,22 @@ Dialog {
             delegate: Label {
                 required property var modelData
 
-                text: modelData.sourceName + ": " + modelData.status + (modelData.detail ? " – " + modelData.detail : "")
+                readonly property string resultStatus: ({
+                    exported: qsTr("exportiert"),
+                    skipped: qsTr("übersprungen"),
+                    failed: qsTr("fehlgeschlagen"),
+                    cancelled: qsTr("abgebrochen"),
+                    notStarted: qsTr("nicht begonnen")
+                })[modelData.status] || modelData.status
+
+                text: modelData.sourceName + ": " + resultStatus + (modelData.detail ? " – " + modelData.detail : "")
                 width: ListView.view.width
                 wrapMode: Text.Wrap
             }
         }
         RowLayout {
             FormButton {
-                text: "Abbrechen"
+                text: qsTr("Abbrechen")
                 visible: session.exporting
 
                 onClicked: send("exportCancel")
@@ -214,17 +226,17 @@ Dialog {
                 Layout.fillWidth: true
             }
             FormButton {
-                text: "Im Dateimanager zeigen"
+                text: qsTr("Im Dateimanager zeigen")
                 visible: !!session.exportResult && !session.exporting
 
                 onClicked: fileDialogs.reveal(session.exportResult)
             }
             FormButton {
                 enabled: !session.exporting && dialog.selected.length > 0 && dialog.selected.length <= 10000
-                text: "Ziel wählen …"
+                text: qsTr("Ziel wählen …")
 
                 onClicked: {
-                    let path = fileDialogs.chooseFolder("Stapelexport: Zielordner");
+                    let path = fileDialogs.chooseFolder(qsTr("Stapelexport: Zielordner"));
                     if (path) {
                         session.exporting = true;
                         send("batchExport", {

@@ -94,8 +94,8 @@ if (new URLSearchParams(window.location.search).has('testDropAutoplay')) {
         debug: window.__savageDebug.getState(),
         vu: vuBars.map(el => el?.style.height || '')
       };
-      const ok = state.status === 'PLAYING' &&
-        state.playText === 'STOP' &&
+      const ok = state.status === messages.playing &&
+        state.playText === messages.stop &&
         state.file === testFileName &&
         state.debug.playerPlaying &&
         state.debug.hasWorklet;

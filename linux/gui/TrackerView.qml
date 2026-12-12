@@ -213,12 +213,12 @@ Item {
         id: rowMenu
 
         MenuItem {
-            text: "Als Anfang markieren"
+            text: qsTr("Als Anfang markieren")
 
             onTriggered: grid.boundary(true, grid.contextRow)
         }
         MenuItem {
-            text: "Als Ende markieren"
+            text: qsTr("Als Ende markieren")
 
             onTriggered: grid.boundary(false, grid.contextRow)
         }

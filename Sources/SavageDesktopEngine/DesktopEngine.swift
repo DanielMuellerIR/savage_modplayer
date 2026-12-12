@@ -133,7 +133,7 @@ private final class DesktopEngine {
             player.setVolume(Float(number("volume", default: 0.6)))
             player.visualizerFrameRate = number("visualizerHz", default: 60)
             applySound()
-        } catch { writable = false; emit(.error, ["message": "Gespeicherte Daten sind geschützt: \(error.localizedDescription)"]) }
+        } catch { writable = false; emit(.error, ["message": PresentationLanguage.current.text("Gespeicherte Daten sind geschützt: \(error.localizedDescription)", "Saved data is protected: \(error.localizedDescription)")]) }
         #if DEBUG
         var ready: [String: Any] = ["preferences": preferences, "writable": writable, "protocolVersion": 2]
         if ProcessInfo.processInfo.environment["SAVAGE_DESKTOP_TEST_SCAN_GATE"] != nil { ready["testScanGate"] = true }
@@ -337,7 +337,7 @@ private final class DesktopEngine {
                         self.sendLibrary()
                         self.refreshIndex(generation: generation)
                         if !result.missing.isEmpty || !result.limited.isEmpty {
-                            self.emit(.notice, ["message": "\(result.missing.count) fehlende und \(result.limited.count) begrenzte Quellen."])
+                            self.emit(.notice, ["message": PresentationLanguage.current.text("\(result.missing.count) fehlende und \(result.limited.count) begrenzte Quellen.", "\(result.missing.count) missing sources and \(result.limited.count) sources blocked by limits.")])
                         }
                         return !result.entries.isEmpty
                     }
@@ -464,7 +464,7 @@ private final class DesktopEngine {
                 }
             case .exportCancel: exports.cancel()
             case .quit: await shutdown(); exit(0)
-            case nil: emit(.error, ["message": "Unbekannter Desktop-Auftrag: \(request.commandName)"])
+            case nil: emit(.error, ["message": PresentationLanguage.current.text("Unbekannter Desktop-Auftrag: \(request.commandName)", "Unknown desktop command: \(request.commandName)")])
             }
         } catch { emit(.error, ["message": error.localizedDescription, "command": request.commandName]) }
     }
@@ -584,7 +584,7 @@ private final class DesktopEngine {
         if let first = initial {
             do { try beginLoad(id: first.source.id, play: autoPlay) }
             catch { emitLoadError(error, command: nil) }
-        } else { emit(.notice, ["message": "Keine unterstützten Tracker-Dateien gefunden."]) }
+        } else { emit(.notice, ["message": PresentationLanguage.current.text("Keine unterstützten Tracker-Dateien gefunden.", "No supported tracker files found.")]) }
         refreshIndex(generation: generation)
         await advancePendingCollection()
         return !found.isEmpty
@@ -693,7 +693,7 @@ private final class DesktopEngine {
                 preferences["recent"] = desktopJSONObject(recent)
                 preferences["lastPlayedSourceID"] = id
                 try savePreferences()
-            } catch { emit(.notice, ["message": "Der Titel wurde geladen; sein Verlauf konnte nicht gespeichert werden: \(error.localizedDescription)"]) }
+            } catch { emit(.notice, ["message": PresentationLanguage.current.text("Der Titel wurde geladen; sein Verlauf konnte nicht gespeichert werden: \(error.localizedDescription)", "The track was loaded, but its history could not be saved: \(error.localizedDescription)")]) }
         }
         if play {
             if manual { player.sleepTimer.prepareForManualPlayback() }
@@ -709,7 +709,7 @@ private final class DesktopEngine {
         played.insert(id)
         if writable {
             do { libraryDocument = try await libraryPreferences.markHeard(id).document }
-            catch { played.remove(id); emit(.notice, ["message": "Der Hörstatus konnte nicht gespeichert werden."]) }
+            catch { played.remove(id); emit(.notice, ["message": PresentationLanguage.current.text("Der Hörstatus konnte nicht gespeichert werden.", "Could not save the listening status.")]) }
         }
     }
     private func adjacent(backwards: Bool, automatic: Bool = false, command: String? = nil) throws {
@@ -793,7 +793,7 @@ private final class DesktopEngine {
     }
     private func tick() {
         if let error = player.playbackError, error != lastPlaybackError {
-            emit(.error, ["message": "Die Audioausgabe konnte nicht gestartet werden: \(error)"])
+            emit(.error, ["message": PresentationLanguage.current.text("Die Audioausgabe konnte nicht gestartet werden: \(error)", "Could not start audio output: \(error)")])
         }
         lastPlaybackError = player.playbackError
         if player.songEndPulse != endPulse {
@@ -869,7 +869,7 @@ private final class DesktopEngine {
             return layout.contains(address) ? address : nil
         }
         if v[.position] != nil, editedAddress == nil {
-            throw NSError(domain: "SavageDesktop", code: 1, userInfo: [NSLocalizedDescriptionKey: "Die gewählte Songadresse ist ungültig."])
+            throw NSError(domain: "SavageDesktop", code: 1, userInfo: [NSLocalizedDescriptionKey: PresentationLanguage.current.text("Die gewählte Songadresse ist ungültig.", "The selected song position is invalid.")])
         }
         markerWritesInFlight += 1
         defer { markerWritesInFlight -= 1 }
@@ -902,7 +902,7 @@ private final class DesktopEngine {
             "seconds": settings.audio.maximumSeconds, "separation": settings.audio.stereoSeparation,
             "interpolation": settings.audio.useInterpolation, "pal": settings.audio.palClock]
         do { try savePreferences(); emit(.preferences, preferences) }
-        catch { emit(.notice, ["message": "Die Exporteinstellungen konnten nicht gespeichert werden."]) }
+        catch { emit(.notice, ["message": PresentationLanguage.current.text("Die Exporteinstellungen konnten nicht gespeichert werden.", "Could not save export settings.")]) }
         exports.beginBatch(items: items, path: path, settings: settings)
     }
     private var lightTheme: Bool { preferences["theme"] as? String == "Light" }
@@ -993,7 +993,7 @@ private final class DesktopEngine {
             "patternRows": mod.patterns.indices.map { ["index": $0, "rows": mod.patterns[$0].rows.count, "uses": inspection.patternUseCounts[$0] ?? 0] },
             "orders": inspection.orders.map { ["position": $0.position, "pattern": $0.pattern, "rows": $0.rowCount ?? 0] },
             "tracker": inspection.tracker ?? "", "artist": inspection.artist ?? "", "warnings": inspection.compatibilityWarnings,
-            "effects": inspection.effects.map { ["code": $0.code, "name": $0.title.german, "detail": $0.detail.german, "count": $0.count,
+            "effects": inspection.effects.map { ["code": $0.code, "name": $0.title.value(languageCode: PresentationLanguage.current.rawValue), "detail": $0.detail.value(languageCode: PresentationLanguage.current.rawValue), "count": $0.count,
                                                  "parameters": $0.parameters, "implemented": $0.implemented, "volumeColumn": $0.isVolumeColumn] },
             "instruments": SampleInspection(module: mod).instruments.map { item in
                 ["index": item.id, "name": item.name, "samples": item.sampleIDs.count, "sampleIDs": item.sampleIDs,

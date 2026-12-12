@@ -215,7 +215,7 @@ extension MainView {
 
                     Picker("", selection: $loopMode) {
                         ForEach(LoopMode.allCases) { m in
-                            Text(m.rawValue).tag(m)
+                            Text(m.title).tag(m)
                         }
                     }
                     .pickerStyle(DefaultPickerStyle())

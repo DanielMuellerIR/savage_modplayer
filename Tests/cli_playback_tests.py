@@ -65,7 +65,8 @@ class PlaybackSession:
         self.master, slave = pty.openpty()
         self.process = subprocess.Popen(
             [str(binary), *args],
-            stdin=slave, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            stdin=slave, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+            env=dict(os.environ, LC_ALL="de_DE.UTF-8"))
         os.close(slave)
         self.log = ""
 
@@ -190,7 +191,8 @@ class CLIPlaybackTests(unittest.TestCase):
         (mixed / "2-gut.mod").write_bytes(_silent_mod())
         result = subprocess.run(
             [str(self.binary), "--list", str(mixed), "--play", "--seconds", "1"],
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120,
+            env=dict(os.environ, LC_ALL="de_DE.UTF-8"))
         self.assertEqual(result.returncode, EXIT_OK, result.stderr)
         self.assertIn("Parse-Fehler", result.stderr)
         self.assertIn("[2/2]", result.stderr)
@@ -266,7 +268,8 @@ class CLIPlaybackTests(unittest.TestCase):
         self.requireRealtimePacing()
         process = subprocess.Popen(
             [str(self.binary), "--list", str(self.folder), "--play", "--seconds", "30"],
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+            env=dict(os.environ, LC_ALL="de_DE.UTF-8"))
         try:
             time.sleep(2.0)
             process.send_signal(signal.SIGINT)

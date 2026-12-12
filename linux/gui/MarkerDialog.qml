@@ -28,7 +28,7 @@ Dialog {
     modal: true
     standardButtons: Dialog.Close
     objectName: "markerDialog"
-    title: "Songstellen und Bereich"
+    title: qsTr("Songstellen und Bereich")
 
     onOpened: {
         editingID = "";
@@ -56,12 +56,12 @@ Dialog {
             Label {
                 Layout.fillWidth: true
                 color: secondary
-                text: "Songpositionen beginnen bei 1, Zeilen bei 0. Ein Sprung erhält Play/Pause/Stopp; Tempo wird wie beim Tracker-Zeilenklick rekonstruiert. Laufende Stimmen und Effekte sind dabei näherungsweise."
+                text: qsTr("Songpositionen beginnen bei 1, Zeilen bei 0. Ein Sprung erhält Play/Pause/Stopp; Tempo wird wie beim Tracker-Zeilenklick rekonstruiert. Laufende Stimmen und Effekte sind dabei näherungsweise.")
                 wrapMode: Text.Wrap
             }
             GroupBox {
                 Layout.fillWidth: true
-                title: "Ziel wählen"
+                title: qsTr("Ziel wählen")
 
                 ColumnLayout {
                     enabled: !playbackState.markerSaving
@@ -73,7 +73,7 @@ Dialog {
 
                         Label {
                             Layout.fillWidth: true
-                            text: "Songposition"
+                            text: qsTr("Songposition")
                         }
                         SpinBox {
                             id: markerPosition
@@ -88,7 +88,7 @@ Dialog {
 
                         Label {
                             Layout.fillWidth: true
-                            text: "Zeile"
+                            text: qsTr("Zeile")
                         }
                         SpinBox {
                             id: markerRow
@@ -99,7 +99,7 @@ Dialog {
                     }
                     RowLayout {
                         FormButton {
-                            text: "Aktuelle Stelle"
+                            text: qsTr("Aktuelle Stelle")
 
                             onClicked: dialog.chooseCurrent()
                         }
@@ -108,7 +108,7 @@ Dialog {
                         }
                         FormButton {
                             enabled: !!moduleInfo.title
-                            text: "Zum Ziel springen"
+                            text: qsTr("Zum Ziel springen")
 
                             onClicked: dialog.commandRequested("seek", {
                                 index: markerPosition.value - 1,
@@ -123,18 +123,18 @@ Dialog {
 
                         Layout.fillWidth: true
                         maximumLength: 201
-                        placeholderText: "Name der Songstelle"
+                        placeholderText: qsTr("Name der Songstelle")
                     }
                     Label {
                         color: "#e5503a"
-                        text: "Der Name darf höchstens 200 Zeichen haben."
+                        text: qsTr("Der Name darf höchstens 200 Zeichen haben.")
                         visible: markerName.text.trim().length > 200
                     }
                     RowLayout {
                         FormButton {
                             enabled: !!moduleInfo.sourceID && markerName.text.trim().length > 0 && markerName.text.trim().length <= 200
                             objectName: "saveMarker"
-                            text: dialog.editingID ? "Änderungen speichern" : "Songstelle hinzufügen"
+                            text: dialog.editingID ? qsTr("Änderungen speichern") : qsTr("Songstelle hinzufügen")
 
                             onClicked: {
                                 dialog.commandRequested(dialog.editingID ? "markerRename" : "markerAdd", {
@@ -148,7 +148,7 @@ Dialog {
                             }
                         }
                         FormButton {
-                            text: "Neu"
+                            text: qsTr("Neu")
                             visible: !!dialog.editingID
 
                             onClicked: {
@@ -162,7 +162,7 @@ Dialog {
             }
             GroupBox {
                 Layout.fillWidth: true
-                title: "Bereich markieren"
+                title: qsTr("Bereich markieren")
 
                 ColumnLayout {
                     spacing: 10
@@ -170,12 +170,12 @@ Dialog {
 
                     RowLayout {
                         FormButton {
-                            text: "Anfang (A)"
+                            text: qsTr("Anfang (A)")
 
                             onClicked: dialog.boundaryRequested(true, markerPosition.value - 1, markerRow.value)
                         }
                         FormButton {
-                            text: "Ende (B)"
+                            text: qsTr("Ende (B)")
 
                             onClicked: dialog.boundaryRequested(false, markerPosition.value - 1, markerRow.value)
                         }
@@ -183,30 +183,30 @@ Dialog {
                             Layout.fillWidth: true
                         }
                         FormButton {
-                            text: "Lösen"
+                            text: qsTr("Lösen")
 
                             onClicked: dialog.clearSectionRequested()
                         }
                     }
                     Label {
                         color: secondary
-                        text: "Position:Zeile   " + addressText(sectionStart) + " – " + addressText(sectionEnd)
+                        text: qsTr("Position:Zeile   ") + addressText(sectionStart) + " – " + addressText(sectionEnd)
                     }
                     Label {
                         color: "#e5503a"
-                        text: "Das Ende liegt vor dem Anfang."
+                        text: qsTr("Das Ende liegt vor dem Anfang.")
                         visible: sectionStart.position >= 0 && sectionEnd.position >= 0 && !validSection
                     }
                     Label {
                         Layout.fillWidth: true
                         color: secondary
-                        text: "Die Auswahl markiert den Bereich im Tracker und in der Positionsleiste. Der gewählte Wiedergabe-Loop-Modus gilt weiter."
+                        text: qsTr("Die Auswahl markiert den Bereich im Tracker und in der Positionsleiste. Der gewählte Wiedergabe-Loop-Modus gilt weiter.")
                         wrapMode: Text.Wrap
                     }
                     RowLayout {
                         FormButton {
                             enabled: !playbackState.sectionPreparing && !playbackState.sectionActive && validSection
-                            text: playbackState.sectionPreparing ? "A/B wird vorbereitet …" : playbackState.sectionActive ? "A/B-Schleife aktiv" : "A/B vorbereiten und abspielen"
+                            text: playbackState.sectionPreparing ? qsTr("A/B wird vorbereitet …") : playbackState.sectionActive ? qsTr("A/B-Schleife aktiv") : qsTr("A/B vorbereiten und abspielen")
 
                             onClicked: dialog.commandRequested("section", {
                                 start: sectionStart,
@@ -214,7 +214,7 @@ Dialog {
                             })
                         }
                         FormButton {
-                            text: playbackState.sectionPreparing ? "Abbrechen" : "A/B ausschalten"
+                            text: playbackState.sectionPreparing ? qsTr("Abbrechen") : "A/B ausschalten"
                             visible: !!playbackState.sectionActive || !!playbackState.sectionPreparing
 
                             onClicked: dialog.commandRequested("sectionCancel", {})
@@ -235,14 +235,14 @@ Dialog {
                     Label {
                         Layout.fillWidth: true
                         color: secondary
-                        text: "A/B beginnt mit dem rekonstruierten Zustand bei A und schließt alle Ticks von B ein. Ausschalten spielt an der aktuellen Stelle weiter. Sprünge oder Audioeinstellungen lösen die Schleife."
+                        text: qsTr("A/B beginnt mit dem rekonstruierten Zustand bei A und schließt alle Ticks von B ein. Ausschalten spielt an der aktuellen Stelle weiter. Sprünge oder Audioeinstellungen lösen die Schleife.")
                         wrapMode: Text.Wrap
                     }
                 }
             }
             GroupBox {
                 Layout.fillWidth: true
-                title: "Gespeicherte Songstellen"
+                title: qsTr("Gespeicherte Songstellen")
 
                 ColumnLayout {
                     spacing: 12
@@ -250,7 +250,7 @@ Dialog {
 
                     Label {
                         color: secondary
-                        text: "Noch keine Songstellen für diesen Titel."
+                        text: qsTr("Noch keine Songstellen für diesen Titel.")
                         visible: !(moduleInfo.markers || []).length
                     }
                     Repeater {
@@ -278,7 +278,7 @@ Dialog {
                             }
                             RowLayout {
                                 FormButton {
-                                    text: "Springen"
+                                    text: qsTr("Springen")
 
                                     onClicked: dialog.commandRequested("seek", {
                                         index: modelData.address.position,
@@ -286,7 +286,7 @@ Dialog {
                                     })
                                 }
                                 FormButton {
-                                    text: "Löschen"
+                                    text: qsTr("Löschen")
 
                                     onClicked: dialog.commandRequested("markerDelete", {
                                         id: modelData.id

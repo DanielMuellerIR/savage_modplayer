@@ -41,7 +41,7 @@ Dialog {
     font.pixelSize: 13
     modal: true
     standardButtons: Dialog.Close
-    title: "Sample-Inspektor"
+    title: qsTr("Sample-Inspektor")
 
     ScrollView {
         id: sampleScroll
@@ -68,7 +68,7 @@ Dialog {
                     model: [
                         {
                             index: 0,
-                            name: "Alle Samples"
+                            name: qsTr("Alle Samples")
                         }
                     ].concat(inspection.instruments || [])
                     textRole: "name"
@@ -90,7 +90,7 @@ Dialog {
 
                     Layout.fillWidth: true
                     currentIndex: Math.max(0, model.findIndex(v => v.id === selectedSample))
-                    displayText: currentIndex >= 0 && model[currentIndex] ? model[currentIndex].number + " · " + (model[currentIndex].name || "—") : "Kein Sample vorhanden"
+                    displayText: currentIndex >= 0 && model[currentIndex] ? model[currentIndex].number + " · " + (model[currentIndex].name || "—") : qsTr("Kein Sample vorhanden")
                     model: (inspection.samples || []).filter(v => sampleInstrument === 0 || ids.indexOf(v.id) >= 0)
                     textRole: "name"
 
@@ -110,7 +110,7 @@ Dialog {
                 onRequest: requestSample()
             }
             Repeater {
-                model: [["Frames", sample.frames || 0], ["Kanäle", (sample.right || []).length ? "Stereo" : "Mono"], ["Lautstärke", (sample.volume || 0) + "/64"], ["Finetune", sample.finetune || 0]].concat(inspection.formatCode === "xm" ? [["Relative Note", sample.relativeNote || 0]] : []).concat(["it", "s3m"].indexOf(inspection.formatCode) >= 0 ? [[inspection.formatCode === "it" ? "Referenzrate bei C-5" : "Referenzrate bei C-4", ((sample.itProperties || {}).c5Speed || sample.c2spd || 0) + " Hz"]] : [])
+                model: [["Frames", sample.frames || 0], [qsTr("Kanäle"), (sample.right || []).length ? "Stereo" : "Mono"], [qsTr("Lautstärke"), (sample.volume || 0) + "/64"], ["Finetune", sample.finetune || 0]].concat(inspection.formatCode === "xm" ? [[qsTr("Relative Note"), sample.relativeNote || 0]] : []).concat(["it", "s3m"].indexOf(inspection.formatCode) >= 0 ? [[inspection.formatCode === "it" ? qsTr("Referenzrate bei C-5") : qsTr("Referenzrate bei C-4"), ((sample.itProperties || {}).c5Speed || sample.c2spd || 0) + " Hz"]] : [])
 
                 RowLayout {
                     required property var modelData
@@ -130,7 +130,7 @@ Dialog {
             }
             Label {
                 color: secondary
-                text: sampleInstrument ? "Tastenzuordnung" : "Instrument wählen, um die Tastenzuordnung zu sehen."
+                text: sampleInstrument ? qsTr("Tastenzuordnung") : qsTr("Instrument wählen, um die Tastenzuordnung zu sehen.")
             }
             Repeater {
                 model: sampleInstrument ? ((inspection.instruments || []).find(i => i.index === sampleInstrument) || {}).keyZones || [] : []
@@ -138,7 +138,7 @@ Dialog {
                 Label {
                     required property var modelData
 
-                    text: modelData.start + "–" + modelData.end + " → " + modelData.targetStart + "–" + modelData.targetEnd + " · " + modelData.sample
+                    text: modelData.start + "–" + modelData.end + " → " + modelData.targetStart + "–" + modelData.targetEnd + " · " + (modelData.sample === "Unbelegt" ? qsTr("Unbelegt") : modelData.sample)
                 }
             }
         }

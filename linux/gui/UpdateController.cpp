@@ -10,13 +10,13 @@
 UpdateController::UpdateController(const QString &dataPath, QObject *parent, const QString &bundlePath)
     : QObject(parent), bundle(bundlePath.isEmpty() ? QCoreApplication::applicationDirPath() : bundlePath),
       settings(dataPath + "/updates.ini", QSettings::IniFormat) {
-    message = "Installiert: " + QCoreApplication::applicationVersion();
+    message = tr("Installiert: %1").arg(QCoreApplication::applicationVersion());
     connect(&worker, &QProcess::readyReadStandardOutput, this, &UpdateController::consumeOutput);
     connect(&worker, &QProcess::readyReadStandardError, this, [this] { errorTail.read(worker); });
     connect(&worker, &QProcess::errorOccurred, this, [this](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart) {
             running = false;
-            message = "Die Updateprüfung benötigt Python 3 und OpenSSL 3.";
+            message = tr("Die Updateprüfung benötigt Python 3 und OpenSSL 3.");
             emit changed();
         }
     });
@@ -26,7 +26,7 @@ UpdateController::UpdateController(const QString &dataPath, QObject *parent, con
             if (status == QProcess::CrashExit || code != 0 || !receivedResult)
                 errorTail.report(worker, "Update-Prozess:");
             running = false;
-            if (!receivedResult) message = "Die Aktualisierung wurde abgebrochen oder konnte nicht abgeschlossen werden.";
+            if (!receivedResult) message = tr("Die Aktualisierung wurde abgebrochen oder konnte nicht abgeschlossen werden.");
             emit changed();
         });
     daily.setInterval(24 * 60 * 60 * 1000);
@@ -72,13 +72,13 @@ void UpdateController::install() {
 }
 
 void UpdateController::cancel() {
-    if (running) { message = "Aktualisierung wird abgebrochen …"; worker.terminate(); emit changed(); }
+    if (running) { message = tr("Aktualisierung wird abgebrochen …"); worker.terminate(); emit changed(); }
 }
 
 void UpdateController::start(const QString &action, bool isAutomatic) {
     const auto python = QStandardPaths::findExecutable("python3");
     if (python.isEmpty() || !QFileInfo::exists(bundle + "/update.py")) {
-        message = "Bitte diese Version zuerst mit install.sh installieren. Updates benötigen Python 3 und OpenSSL 3.";
+        message = tr("Bitte diese Version zuerst mit install.sh installieren. Updates benötigen Python 3 und OpenSSL 3.");
         emit changed(); return;
     }
     automatic = isAutomatic;
@@ -90,8 +90,8 @@ void UpdateController::start(const QString &action, bool isAutomatic) {
     if (action == "check") {
         offer = {};
         settings.setValue("lastCheck", QDateTime::currentSecsSinceEpoch());
-        message = "Signierte Updatebeschreibung wird geprüft …";
-    } else message = "Update wird geladen und geprüft. Die Wiedergabe läuft weiter …";
+        message = tr("Signierte Updatebeschreibung wird geprüft …");
+    } else message = tr("Update wird geladen und geprüft. Die Wiedergabe läuft weiter …");
     emit changed();
     auto environment = QProcessEnvironment::systemEnvironment();
     environment.insert("PYTHONDONTWRITEBYTECODE", "1");
@@ -115,15 +115,15 @@ void UpdateController::consumeOutput() {
         else if (event == "offer") {
             receivedResult = true;
             offer = value.value("offer").toObject();
-            message = offer.isEmpty() ? "Diese Version ist aktuell."
-                : "Version " + offeredVersion() + " ist verfügbar.";
-            if (!offer.isEmpty() && !canInstall()) message += " Bitte diese Version zunächst mit install.sh installieren.";
+            message = offer.isEmpty() ? tr("Diese Version ist aktuell.")
+                : tr("Version %1 ist verfügbar.").arg(offeredVersion());
+            if (!offer.isEmpty() && !canInstall()) message += QStringLiteral(" ") + tr("Bitte diese Version zunächst mit install.sh installieren.");
             if (automatic && !offer.isEmpty()) emit showDialog();
         } else if (event == "installed") {
             receivedResult = true;
             activated = true;
             fraction = 1;
-            message = "Version " + value.value("version").toString() + " ist installiert. Sie wird beim nächsten Start verwendet. Die Wiedergabe kann weiterlaufen.";
+            message = tr("Version %1 ist installiert. Sie wird beim nächsten Start verwendet. Die Wiedergabe kann weiterlaufen.").arg(value.value("version").toString());
         } else if (event == "error") {
             receivedResult = true;
             message = value.value("message").toString();

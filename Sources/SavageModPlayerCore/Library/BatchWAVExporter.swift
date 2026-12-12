@@ -64,10 +64,10 @@ public enum BatchWAVExportError: Error, LocalizedError {
     case invalidSelection, invalidDestination, invalidSettings, sourceUnavailable
     public var errorDescription: String? {
         switch self {
-        case .invalidSelection: "Bitte zwischen 1 und 10.000 Titel auswählen."
-        case .invalidDestination: "Das Exportziel muss ein vorhandener Ordner sein."
-        case .invalidSettings: "Die Stapel-Exporteinstellungen sind ungültig."
-        case .sourceUnavailable: "Die Quelldatei fehlt, ist nicht regulär oder überschreitet 64 MiB."
+        case .invalidSelection: PresentationLanguage.current.text("Bitte zwischen 1 und 10.000 Titel auswählen.", "Select between 1 and 10,000 tracks.")
+        case .invalidDestination: PresentationLanguage.current.text("Das Exportziel muss ein vorhandener Ordner sein.", "The export destination must be an existing folder.")
+        case .invalidSettings: PresentationLanguage.current.text("Die Stapel-Exporteinstellungen sind ungültig.", "The batch export settings are invalid.")
+        case .sourceUnavailable: PresentationLanguage.current.text("Die Quelldatei fehlt, ist nicht regulär oder überschreitet 64 MiB.", "The source file is missing, is not a regular file, or exceeds 64 MiB.")
         }
     }
 }
@@ -131,7 +131,9 @@ public enum BatchWAVExporter {
                     } catch ChannelStemExportError.destinationExists {
                         if settings.conflictPolicy == .skipExisting {
                             report.results[index].status = .skipped
-                            report.results[index].detail = "Ziel bereits vorhanden; unverändert übersprungen."
+                            report.results[index].detail = PresentationLanguage.current.text(
+                                "Das Ziel existiert bereits und wurde übersprungen.",
+                                "Skipped because the destination already exists.")
                             break
                         }
                         guard suffix < maximumItems else { throw ChannelStemExportError.destinationExists }
@@ -162,7 +164,9 @@ public enum BatchWAVExporter {
         do {
             try encoder.encode(report).write(to: destination.appendingPathComponent(report.reportFileName), options: .withoutOverwriting)
         } catch {
-            report.reportWriteError = "Ausgaben bleiben erhalten. Der Stapelbericht konnte nicht gespeichert werden: \(error.localizedDescription)"
+            report.reportWriteError = PresentationLanguage.current.text(
+                "Der Stapelbericht konnte nicht gespeichert werden: \(error.localizedDescription)",
+                "Could not save the batch report: \(error.localizedDescription)")
         }
         return report
     }

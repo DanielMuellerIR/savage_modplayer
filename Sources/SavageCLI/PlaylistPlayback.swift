@@ -37,13 +37,13 @@ enum RegularInputError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .openFailed(let detail):
-            return "Datei liess sich nicht oeffnen: \(detail)"
+            return PresentationLanguage.current.text("Datei liess sich nicht oeffnen: \(detail)", "Could not open file: \(detail)")
         case .inspectFailed(let detail):
-            return "Dateityp liess sich nicht bestimmen: \(detail)"
+            return PresentationLanguage.current.text("Dateityp liess sich nicht bestimmen: \(detail)", "Could not determine the file type: \(detail)")
         case .notRegular:
-            return "Quelle ist keine reguläre Datei."
+            return PresentationLanguage.current.text("Quelle ist keine reguläre Datei.", "The input is not a regular file.")
         case .configureFailed(let detail):
-            return "Dateizugriff liess sich nicht vorbereiten: \(detail)"
+            return PresentationLanguage.current.text("Dateizugriff liess sich nicht vorbereiten: \(detail)", "Could not prepare file access: \(detail)")
         }
     }
 }
@@ -129,7 +129,7 @@ func runRealtimePlayback(
             maxDurationSeconds: seconds > 0 ? seconds : 600.0
         )
     } catch {
-        reportError("Wiedergabe-Fehler: \(error.localizedDescription)")
+        reportError(PresentationLanguage.current.text("Wiedergabe-Fehler: \(error.localizedDescription)", "Playback error: \(error.localizedDescription)"))
         return 1
     }
 
@@ -141,7 +141,7 @@ func runRealtimePlayback(
     let keyboard = TerminalKeyboard.makeIfInteractive()
     defer { keyboard?.restore() }
     if keyboard != nil && !quiet {
-        reportError("Tasten: [Leertaste/p] Pause  [n/→] nächster  [b/←] vorheriger  [q] Ende")
+        reportError(PresentationLanguage.current.text("Tasten: [Leertaste/p] Pause  [n/→] nächster  [b/←] vorheriger  [q] Ende", "Keys: [Space/p] Pause  [n/→] Next  [b/←] Previous  [q] Quit"))
     }
 
     var index = 0
@@ -159,7 +159,7 @@ func runRealtimePlayback(
         let title = mod.name.isEmpty ? url.lastPathComponent : mod.name
         media?.setTrack(title: title, url: url.absoluteString, index: index, count: modules.count)
         report(
-            "\(position)Spiele '\(title)' (\(mod.format), \(mod.channelCount) ch) "
+            PresentationLanguage.current.text("\(position)Spiele '\(title)' (\(mod.format), \(mod.channelCount) ch) ", "\(position)Playing “\(title)” (\(mod.format), \(mod.channelCount) ch) ")
             + "@ \(Int(format.sampleRate)) Hz …",
             quiet: quiet
         )
@@ -183,13 +183,13 @@ func runRealtimePlayback(
         case .restartRequested:
             playedAnything = true
         case .quitRequested:
-            report("Wiedergabe beendet.", quiet: quiet)
+            report(PresentationLanguage.current.text("Wiedergabe beendet.", "Playback ended."), quiet: quiet)
             // Ein per Taste beendeter Lauf ist ein Erfolg; ein abgebrochener
             // meldet den ueblichen Signal-Exit-Code, damit Skripte den
             // Unterschied sehen.
             return InterruptWatch.wasRequested ? 130 : 0
         case .failed(let detail):
-            reportError("Wiedergabe abgebrochen: \(detail)")
+            reportError(PresentationLanguage.current.text("Wiedergabe abgebrochen: \(detail)", "Playback stopped: \(detail)"))
             return 1
         }
     }
@@ -197,10 +197,10 @@ func runRealtimePlayback(
     if !playedAnything {
         // Die einzelnen Gruende stehen schon oben; hier bleibt nur das Fazit,
         // damit der Exit-Code 1 nicht unerklaert dasteht.
-        reportError("Kein Modul konnte abgespielt werden.")
+        reportError(PresentationLanguage.current.text("Kein Modul konnte abgespielt werden.", "No modules could be played."))
         return 1
     }
-    report("Wiedergabe beendet.", quiet: quiet)
+    report(PresentationLanguage.current.text("Wiedergabe beendet.", "Playback ended."), quiet: quiet)
     return 0
 }
 
@@ -313,7 +313,7 @@ private func outcome(for reason: PCMSinkFinishReason) -> TrackOutcome {
     case .failed(let detail):
         return .failed(detail)
     case .notStarted:
-        return .failed("Die Audio-Ausgabe startete nicht.")
+        return .failed(PresentationLanguage.current.text("Die Audio-Ausgabe startete nicht.", "Audio output did not start."))
     }
 }
 
@@ -327,13 +327,13 @@ private func loadModule(at url: URL) -> Mod? {
     do {
         data = try readRegularInput(at: url)
     } catch {
-        reportError("Datei nicht lesbar: \(url.path): \(error.localizedDescription)")
+        reportError(PresentationLanguage.current.text("Datei nicht lesbar: \(url.path): \(error.localizedDescription)", "Could not read file \(url.path): \(error.localizedDescription)"))
         return nil
     }
     do {
         return try ModuleLoader.parse(data: data)
     } catch {
-        reportError("Parse-Fehler bei '\(url.lastPathComponent)': \(error.localizedDescription)")
+        reportError(PresentationLanguage.current.text("Parse-Fehler bei '\(url.lastPathComponent)': \(error.localizedDescription)", "Could not parse “\(url.lastPathComponent)”: \(error.localizedDescription)"))
         return nil
     }
 }

@@ -13,11 +13,11 @@ public enum ModuleRenderer {
         public var errorDescription: String? {
             switch self {
             case .invalidSampleRate(let value):
-                return "Ungültige Samplerate \(value); erlaubt sind \(Int(minSampleRate))...\(Int(maxSampleRate)) Hz."
+                return PresentationLanguage.current.text("Ungültige Samplerate \(value); erlaubt sind \(Int(minSampleRate))...\(Int(maxSampleRate)) Hz.", "Invalid sample rate \(value). Enter \(Int(minSampleRate))...\(Int(maxSampleRate)) Hz.")
             case .invalidDuration(let value):
-                return "Ungültige Renderdauer \(value); erlaubt sind mehr als 0 bis \(Int(maxDurationSeconds)) Sekunden."
+                return PresentationLanguage.current.text("Ungültige Renderdauer \(value); erlaubt sind mehr als 0 bis \(Int(maxDurationSeconds)) Sekunden.", "Invalid render duration \(value). Enter more than 0 and up to \(Int(maxDurationSeconds)) seconds.")
             case .frameLimitExceeded:
-                return "Die angeforderte Ausgabe überschreitet das maximale Frame-Budget."
+                return PresentationLanguage.current.text("Die angeforderte Ausgabe überschreitet das maximale Frame-Budget.", "The requested output exceeds the frame limit.")
             }
         }
     }

@@ -13,7 +13,7 @@ Dialog {
     font.pixelSize: 13
     modal: true
     standardButtons: Dialog.Cancel
-    title: "Sammlungsimport prüfen"
+    title: qsTr("Sammlungsimport prüfen")
 
     onRejected: send("collectionCancel")
 
@@ -23,11 +23,11 @@ Dialog {
 
         Label {
             font.bold: true
-            text: (exchange.playlists || 0) + " Playlists · " + (exchange.markers || 0) + " Songstellen"
+            text: qsTr("%1 Playlists · %2 Songstellen").arg(exchange.playlists || 0).arg(exchange.markers || 0)
         }
         Label {
             Layout.fillWidth: true
-            text: "Titel zuordnen oder ausdrücklich überspringen. Vorhandene Musik wird nicht verändert."
+            text: qsTr("Titel zuordnen oder ausdrücklich überspringen. Vorhandene Musik wird nicht verändert.")
             wrapMode: Text.Wrap
         }
         ScrollView {
@@ -61,11 +61,11 @@ Dialog {
                             model: [
                                 {
                                     id: "",
-                                    name: "Bitte zuordnen…"
+                                    name: qsTr("Bitte zuordnen…")
                                 },
                                 {
                                     id: "__skip__",
-                                    name: "Überspringen"
+                                    name: qsTr("Überspringen")
                                 }
                             ].concat(library.tracks || [])
                             textRole: "name"
@@ -95,10 +95,10 @@ Dialog {
                             property var choices: modelData.allowed
 
                             currentIndex: choices.indexOf(modelData.selected) + 1
-                            model: ["Konflikt entscheiden…"].concat(choices.map(c => ({
-                                        keepLocal: "Lokal behalten",
-                                        useIncoming: "Import übernehmen",
-                                        keepBoth: "Beide behalten"
+                            model: [qsTr("Konflikt entscheiden…")].concat(choices.map(c => ({
+                                        keepLocal: qsTr("Lokal behalten"),
+                                        useIncoming: qsTr("Import übernehmen"),
+                                        keepBoth: qsTr("Beide behalten")
                                     })[c]))
 
                             onActivated: {
@@ -115,7 +115,7 @@ Dialog {
         }
         FormButton {
             enabled: exchange.ready || false
-            text: "Geprüfte Sammlung importieren"
+            text: qsTr("Geprüfte Sammlung importieren")
 
             onClicked: send("collectionApply")
         }

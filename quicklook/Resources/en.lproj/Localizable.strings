@@ -1,0 +1,3 @@
+"%@ — %@, %lld Kanäle (Vorschau bis 60 s)" = "%@ — %@, %lld channels (up to 60 s)";
+"%@ — keine Wiedergabe möglich" = "%@ — Unable to play";
+"Savage Mod Player konnte dieses Modul nicht wiedergeben.\n\nDatei: %@\n\nGrund: %@\n\nBei neueren OpenMPT-IT-Dateien können proprietäre Erweiterungen außerhalb der nativen Impulse-Tracker-2.14-/2.15-Unterstützung liegen." = "Savage Mod Player could not play this module.\n\nFile: %@\n\nReason: %@\n\nSome newer OpenMPT IT files use extensions outside the native Impulse Tracker 2.14/2.15 feature set.";

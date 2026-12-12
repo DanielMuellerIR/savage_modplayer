@@ -189,13 +189,13 @@ public final class LibraryImporter: @unchecked Sendable {
                 guard !isSymbolicLink(source) else {
                     session.failures.append(ImportFailure(
                         path: source.lastPathComponent,
-                        reason: "Symbolische Verknuepfung in der Quelle wurde abgelehnt."))
+                        reason: PresentationLanguage.current.text("Symbolische Verknuepfung in der Quelle wurde abgelehnt.", "The source is a symbolic link and was rejected.")))
                     return
                 }
                 var isDirectory: ObjCBool = false
                 guard fileManager.fileExists(atPath: source.path, isDirectory: &isDirectory) else {
                     session.failures.append(ImportFailure(
-                        path: source.lastPathComponent, reason: "Quelle nicht gefunden."))
+                        path: source.lastPathComponent, reason: PresentationLanguage.current.text("Quelle nicht gefunden.", "Source not found.")))
                     return
                 }
                 if isDirectory.boolValue {
@@ -206,7 +206,7 @@ public final class LibraryImporter: @unchecked Sendable {
                     guard isRegularFile(source) else {
                         session.failures.append(ImportFailure(
                             path: source.lastPathComponent,
-                            reason: "Quelle ist keine reguläre Datei."))
+                            reason: PresentationLanguage.current.text("Quelle ist keine reguläre Datei.", "The source is not a regular file.")))
                         return
                     }
                     importFile(
@@ -260,7 +260,7 @@ public final class LibraryImporter: @unchecked Sendable {
                 } catch {
                     session.failures.append(ImportFailure(
                         path: relative,
-                        reason: "Quellarchiv konnte nicht entfernt werden: \(error.localizedDescription)"))
+                        reason: PresentationLanguage.current.text("Quellarchiv konnte nicht entfernt werden: \(error.localizedDescription)", "Could not remove the source archive: \(error.localizedDescription)")))
                 }
             }
         }
@@ -292,7 +292,7 @@ public final class LibraryImporter: @unchecked Sendable {
             // sonst saehe der Import erfolgreich aus, obwohl Teile fehlen.
             session.failures.append(ImportFailure(
                 path: Self.joined(targetFolder.isEmpty ? [directory.lastPathComponent] : targetFolder),
-                reason: "Ordner konnte nicht gelesen werden: \(Self.reason(for: error))"))
+                reason: PresentationLanguage.current.text("Ordner konnte nicht gelesen werden: \(Self.reason(for: error))", "Could not read folder: \(Self.reason(for: error))")))
             return
         }
         // Feste Reihenfolge: dasselbe Quellverzeichnis ergibt immer denselben
@@ -311,7 +311,7 @@ public final class LibraryImporter: @unchecked Sendable {
             } catch {
                 session.failures.append(ImportFailure(
                     path: relative,
-                    reason: "Dateityp konnte nicht bestimmt werden: \(Self.reason(for: error))"))
+                    reason: PresentationLanguage.current.text("Dateityp konnte nicht bestimmt werden: \(Self.reason(for: error))", "Could not identify the file type: \(Self.reason(for: error))")))
                 continue
             }
             guard let isSymbolicLink = values.isSymbolicLink,
@@ -319,13 +319,13 @@ public final class LibraryImporter: @unchecked Sendable {
                   let isRegularFile = values.isRegularFile else {
                 session.failures.append(ImportFailure(
                     path: relative,
-                    reason: "Dateityp konnte nicht vollständig bestimmt werden."))
+                    reason: PresentationLanguage.current.text("Dateityp konnte nicht vollständig bestimmt werden.", "Could not identify the file type.")))
                 continue
             }
             guard !isSymbolicLink else {
                 session.failures.append(ImportFailure(
                     path: relative,
-                    reason: "Symbolische Verknuepfung in der Quelle wurde abgelehnt."))
+                    reason: PresentationLanguage.current.text("Symbolische Verknuepfung in der Quelle wurde abgelehnt.", "The source is a symbolic link and was rejected.")))
                 continue
             }
             if isDirectory {
@@ -339,7 +339,7 @@ public final class LibraryImporter: @unchecked Sendable {
             } else {
                 session.failures.append(ImportFailure(
                     path: relative,
-                    reason: "Quelle ist weder Ordner noch reguläre Datei."))
+                    reason: PresentationLanguage.current.text("Quelle ist weder Ordner noch reguläre Datei.", "The source is neither a folder nor a regular file.")))
             }
         }
     }
@@ -391,7 +391,7 @@ public final class LibraryImporter: @unchecked Sendable {
             }
             session.failures.append(ImportFailure(
                 path: Self.joined(targetFolder + [name]),
-                reason: "Datei konnte nicht uebernommen werden: \(Self.reason(for: error))"))
+                reason: PresentationLanguage.current.text("Datei konnte nicht uebernommen werden: \(Self.reason(for: error))", "Could not import file: \(Self.reason(for: error))")))
         }
     }
 
@@ -450,13 +450,13 @@ public final class LibraryImporter: @unchecked Sendable {
             }
             session.failures.append(ImportFailure(
                 path: Self.joined(targetFolder + [name]),
-                reason: "Archiv konnte nicht entpackt werden: \(Self.reason(for: error))"))
+                reason: PresentationLanguage.current.text("Archiv konnte nicht entpackt werden: \(Self.reason(for: error))", "Could not extract the archive: \(Self.reason(for: error))")))
             return
         }
         guard let unpackResult else {
             session.failures.append(ImportFailure(
                 path: Self.joined(targetFolder + [name]),
-                reason: "Archiv lieferte kein Entpackergebnis."))
+                reason: PresentationLanguage.current.text("Archiv lieferte kein Entpackergebnis.", "The archive could not be extracted.")))
             return
         }
         session.archiveBudget.consume(unpackResult)
@@ -467,8 +467,8 @@ public final class LibraryImporter: @unchecked Sendable {
             session.failures.append(ImportFailure(
                 path: Self.joined(targetFolder + [name]),
                 reason: unpackResult.unsupportedEntries == 1
-                    ? "Ein Eintrag mit nicht unterstuetzter Kompressionsmethode wurde uebersprungen."
-                    : "\(unpackResult.unsupportedEntries) Eintraege mit nicht unterstuetzter Kompressionsmethode wurden uebersprungen."))
+                    ? PresentationLanguage.current.text("Ein Eintrag mit nicht unterstuetzter Kompressionsmethode wurde uebersprungen.", "One entry was skipped because its compression method is unsupported.")
+                    : PresentationLanguage.current.text("\(unpackResult.unsupportedEntries) Eintraege mit nicht unterstuetzter Kompressionsmethode wurden uebersprungen.", "Skipped \(unpackResult.unsupportedEntries) entries whose compression method is unsupported.")))
         }
         if isCancelled() { session.cancelled = true; return }
 
@@ -499,7 +499,7 @@ public final class LibraryImporter: @unchecked Sendable {
             // einen unvollstaendigen Import als Erfolg tarnen.
             session.failures.append(ImportFailure(
                 path: Self.joined(targetFolder),
-                reason: "Entpackter Ordner konnte nicht gelesen werden: \(Self.reason(for: error))"))
+                reason: PresentationLanguage.current.text("Entpackter Ordner konnte nicht gelesen werden: \(Self.reason(for: error))", "Could not read the extracted folder: \(Self.reason(for: error))")))
             return
         }
         let sorted = children.sorted {
@@ -516,7 +516,7 @@ public final class LibraryImporter: @unchecked Sendable {
             } catch {
                 session.failures.append(ImportFailure(
                     path: Self.joined(targetFolder + [child.lastPathComponent]),
-                    reason: "Entpackter Eintrag konnte nicht klassifiziert werden: \(Self.reason(for: error))"))
+                    reason: PresentationLanguage.current.text("Entpackter Eintrag konnte nicht klassifiziert werden: \(Self.reason(for: error))", "Could not identify the extracted entry: \(Self.reason(for: error))")))
                 continue
             }
             // bsdtar kann Links aus einem Archiv anlegen. Sie werden vor der
@@ -525,7 +525,7 @@ public final class LibraryImporter: @unchecked Sendable {
             if values.isSymbolicLink == true {
                 session.failures.append(ImportFailure(
                     path: Self.joined(targetFolder + [child.lastPathComponent]),
-                    reason: "Symbolischer Link im Archiv wurde abgelehnt."))
+                    reason: PresentationLanguage.current.text("Symbolischer Link im Archiv wurde abgelehnt.", "A symbolic link in the archive was rejected.")))
                 continue
             }
             let isDirectory = values.isDirectory ?? false
@@ -536,7 +536,7 @@ public final class LibraryImporter: @unchecked Sendable {
             } else if values.isRegularFile != true {
                 session.failures.append(ImportFailure(
                     path: Self.joined(targetFolder + [child.lastPathComponent]),
-                    reason: "Archiveintrag ist keine reguläre Datei."))
+                    reason: PresentationLanguage.current.text("Archiveintrag ist keine reguläre Datei.", "The archive entry is not a regular file.")))
             } else if PlaylistScanner.isArchive(child) {
                 // Archive ZUERST klassifizieren — genau wie in `importFile`:
                 // `mod.collection.zip` matcht sonst die Amiga-Namenskonvention
@@ -552,8 +552,9 @@ public final class LibraryImporter: @unchecked Sendable {
                 } else {
                     session.failures.append(ImportFailure(
                         path: Self.joined(targetFolder + [child.lastPathComponent]),
-                        reason: "Archiv liegt tiefer als \(Self.maxArchiveDepth) Archiv-Ebenen "
-                            + "und wurde nicht ausgepackt."))
+                        reason: PresentationLanguage.current.text(
+                            "Archiv liegt tiefer als \(Self.maxArchiveDepth) Archiv-Ebenen und wurde nicht ausgepackt.",
+                            "The archive is more than \(Self.maxArchiveDepth) levels deep and was not extracted.")))
                 }
             } else if PlaylistScanner.isModFile(child) {
                 let name = child.lastPathComponent
@@ -569,7 +570,7 @@ public final class LibraryImporter: @unchecked Sendable {
                     }
                     session.failures.append(ImportFailure(
                         path: Self.joined(targetFolder + [name]),
-                        reason: "Datei aus dem Archiv konnte nicht uebernommen werden: \(Self.reason(for: error))"))
+                        reason: PresentationLanguage.current.text("Datei aus dem Archiv konnte nicht uebernommen werden: \(Self.reason(for: error))", "Could not import the archived file: \(Self.reason(for: error))")))
                 }
             }
         }
@@ -850,11 +851,11 @@ public final class LibraryImporter: @unchecked Sendable {
         var errorDescription: String? {
             switch self {
             case .tooManyBytes:
-                return "Die gemeinsame Obergrenze fuer entpackte Archivdaten wurde erreicht."
+                return PresentationLanguage.current.text("Die gemeinsame Obergrenze fuer entpackte Archivdaten wurde erreicht.", "The total extracted size limit was reached.")
             case .tooManyEntries:
-                return "Die gemeinsame Obergrenze fuer Archiveintraege wurde erreicht."
+                return PresentationLanguage.current.text("Die gemeinsame Obergrenze fuer Archiveintraege wurde erreicht.", "The total archive entry limit was reached.")
             case .tooManyArchives:
-                return "Die gemeinsame Obergrenze fuer verschachtelte Archive wurde erreicht."
+                return PresentationLanguage.current.text("Die gemeinsame Obergrenze fuer verschachtelte Archive wurde erreicht.", "The limit for nested archives was reached.")
             }
         }
     }

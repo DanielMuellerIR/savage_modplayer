@@ -66,11 +66,11 @@ final class NoteRainVideoExportModel: NSObject, ObservableObject, NSOpenSavePane
                 guard let self, self.previewGeneration == token else { artifact.discard(); return }
                 self.previewArtifact = artifact
                 self.previewPlayer = AVPlayer(url: artifact.url)
-                self.previewMessage = "Vorschau bereit: bis zu 5 Sekunden ab Songanfang. Zum Anhören Wiedergabe in der Vorschau starten."
+                self.previewMessage = String(localized: "Vorschau bereit: bis zu 5 Sekunden ab Songanfang. Zum Anhören Wiedergabe in der Vorschau starten.")
                 self.isPreviewing = false; self.previewWorker = nil
             } catch {
                 guard let self, self.previewGeneration == token else { return }
-                self.previewMessage = error is CancellationError ? "Vorschau abgebrochen." : error.localizedDescription
+                self.previewMessage = error is CancellationError ? String(localized: "Vorschau abgebrochen.") : error.localizedDescription
                 self.isPreviewing = false; self.previewWorker = nil
             }
         }
@@ -85,9 +85,9 @@ final class NoteRainVideoExportModel: NSObject, ObservableObject, NSOpenSavePane
         panel.isExtensionHidden = false
         let name = request.title.components(separatedBy: CharacterSet(charactersIn: "/:\0")).joined(separator: "_")
         panel.nameFieldStringValue = (name.isEmpty ? "Notenregen" : name) + ".mov"
-        panel.title = "Notenregen als Video exportieren"
-        panel.message = "Neue MOV-Datei wählen. Vorhandene Dateien bleiben erhalten."
-        panel.prompt = "Exportieren"
+        panel.title = String(localized: "Notenregen als Video exportieren")
+        panel.message = String(localized: "Neue MOV-Datei wählen. Vorhandene Dateien bleiben erhalten.")
+        panel.prompt = String(localized: "Exportieren")
         panel.delegate = self
         savePanel = panel; isChoosingDestination = true
         panel.begin { [weak self] response in
@@ -128,12 +128,12 @@ final class NoteRainVideoExportModel: NSObject, ObservableObject, NSOpenSavePane
                 guard let self, self.generation == token else { return }
                 self.progress = 1; self.report = report; self.destination = destination
                 let duration = Double(report.audioFrameCount) / Double(NoteRainVideoOptions.sampleRate)
-                self.message = String(format: "Video gesichert: %.2f Sekunden, %llu Bilder.", duration, report.videoFrameCount)
-                    + (report.endedNaturally ? " Songende erreicht." : " Dauergrenze erreicht.")
+                self.message = String(format: String(localized: "Video gesichert: %.2f Sekunden, %llu Bilder."), duration, report.videoFrameCount)
+                    + (report.endedNaturally ? String(localized: " Songende erreicht.") : String(localized: " Dauergrenze erreicht."))
                 self.finish()
             } catch {
                 guard let self, self.generation == token else { return }
-                self.message = error is CancellationError ? "Export abgebrochen. Keine neue Zieldatei angelegt." : "Export-Fehler: \(error.localizedDescription)"
+                self.message = error is CancellationError ? String(localized: "Export abgebrochen. Keine neue Zieldatei angelegt.") : String(localized: "Export-Fehler: \(error.localizedDescription)")
                 self.finish()
             }
         }
@@ -141,7 +141,7 @@ final class NoteRainVideoExportModel: NSObject, ObservableObject, NSOpenSavePane
 
     func cancel() {
         if isRunning { isCancelling = true; worker?.cancel() }
-        if isPreviewing { invalidatePreview(); previewMessage = "Vorschau abgebrochen." }
+        if isPreviewing { invalidatePreview(); previewMessage = String(localized: "Vorschau abgebrochen.") }
     }
 
     func close() {

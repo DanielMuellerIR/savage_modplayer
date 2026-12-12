@@ -81,7 +81,10 @@ const clickSource = appSource.slice(appSource.indexOf("playBtn.addEventListener(
 const dropSource = appSource.slice(appSource.indexOf("window.addEventListener('drop'"), appSource.indexOf('// Sammelt alle Files'));
 const playingUISource = appSource.slice(appSource.indexOf('function setPlayingUI('), appSource.indexOf('// Verbindet die Worklet-Events'));
 const callbackSource = appSource.slice(appSource.indexOf('function setUpPlayerCallbacks()'), appSource.indexOf('function renderInstruments()'));
+const localizationSource = readFileSync(new URL('../../src/localization.js', import.meta.url), 'utf8');
 const createUI = new Function('parseModBuffer', `
+  ${localizationSource}
+  const messages = webMessages(['en-US']);
   let currentMod = null, currentFile = null, currentPosition = 0, currentRow = 0;
   let loadRevision = 0, playRequested = false;
   const modList = [], WORKLET_BLOB_URL = 'test';
@@ -297,8 +300,8 @@ console.log('UI-Songende: Auto-Next bleibt nach erfolgreichem Start aktiv.');
 const setUI = appSource.slice(appSource.indexOf('function setPlayingUI('),
   appSource.indexOf('// Verbindet die Worklet-Events', appSource.indexOf('function setPlayingUI(')));
 const levels = [0.8, 0.4, 0.2, 1];
-new Function('currentMod', 'vuTargets', 'playBtn', 'statusState', 'footerState', 'statusBpm', 'statusSpeed',
-  setUI + '\nsetPlayingUI(false);')(null, levels, {}, {style:{}}, {style:{}}, {}, {});
+new Function('messages', 'currentMod', 'vuTargets', 'playBtn', 'statusState', 'footerState', 'statusBpm', 'statusSpeed',
+  setUI + '\nsetPlayingUI(false);')(new Function(localizationSource + "\nreturn webMessages(['en']);")(), null, levels, {}, {style:{}}, {style:{}}, {}, {});
 assert.deepEqual(levels, [0, 0, 0, 0], 'Stop muss VU-Zielpegel zurücksetzen');
 
 // URL-Wechsel entwertet auch den Aufbau des Graphen, nicht nur play().

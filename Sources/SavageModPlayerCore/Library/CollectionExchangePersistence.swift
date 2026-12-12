@@ -21,13 +21,13 @@ public enum CollectionExchangePersistenceError: Error, LocalizedError, Sendable 
     case busy, recoveryRequired, staleState, invalidJournal, invalidLocations, oversized, unreadable
     public var errorDescription: String? {
         switch self {
-        case .busy: "Die Sammlung wird gerade von einem anderen Vorgang verwendet."
-        case .recoveryRequired: "Die letzte Sammlungsübernahme muss zuerst wiederhergestellt werden."
-        case .staleState: "Die Sammlungsdaten wurden inzwischen geändert. Bitte erneut prüfen."
-        case .invalidJournal: "Die Sicherung der letzten Sammlungsübernahme konnte nicht vollständig gelesen werden."
-        case .invalidLocations: "Die lokalen Sammlungsdateien sind nicht korrekt konfiguriert."
-        case .oversized: "Die lokalen Sammlungsdaten überschreiten die Größenbegrenzung."
-        case .unreadable: "Die lokalen Sammlungsdateien konnten nicht gelesen werden."
+        case .busy: PresentationLanguage.current.text("Die Sammlung wird gerade von einem anderen Vorgang verwendet.", "Another operation is using the collection.")
+        case .recoveryRequired: PresentationLanguage.current.text("Die letzte Sammlungsübernahme muss zuerst wiederhergestellt werden.", "The last collection update must be recovered first.")
+        case .staleState: PresentationLanguage.current.text("Die Sammlungsdaten wurden inzwischen geändert. Bitte erneut prüfen.", "The collection data has changed. Check again.")
+        case .invalidJournal: PresentationLanguage.current.text("Die Sicherung der letzten Sammlungsübernahme konnte nicht vollständig gelesen werden.", "The recovery data for the last collection update could not be read completely.")
+        case .invalidLocations: PresentationLanguage.current.text("Die lokalen Sammlungsdateien sind nicht korrekt konfiguriert.", "The local collection files are not configured correctly.")
+        case .oversized: PresentationLanguage.current.text("Die lokalen Sammlungsdaten überschreiten die Größenbegrenzung.", "The local collection data exceeds the size limit.")
+        case .unreadable: PresentationLanguage.current.text("Die lokalen Sammlungsdateien konnten nicht gelesen werden.", "The local collection files could not be read.")
         }
     }
 }

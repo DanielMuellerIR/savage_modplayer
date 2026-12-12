@@ -206,18 +206,18 @@ public enum CollectionSyncError: Error, LocalizedError, Equatable, Sendable {
     case incompleteSnapshot, stalePreview, unresolvedConflicts, invalidDecision, invalidCheckpoint, staleAccount, unappliedDecisions
     public var errorDescription: String? {
         switch self {
-        case .unsupportedVersion(let version): "Die Abgleichdaten verwenden eine nicht unterstützte Version (\(version))."
-        case .oversized: "Die Abgleichdaten überschreiten die Größenbegrenzung."
-        case .invalidSnapshot: "Die Abgleichdaten enthalten ungültige Werte oder Referenzen."
-        case .mismatchedCollection: "Die Abgleichdaten gehören zu einer anderen Sammlung."
-        case .staleGeneration: "Die Sammlung wurde für eine neue Abgleichgeneration eingerichtet."
-        case .incompleteSnapshot: "Im Abgleichstand fehlen bekannte Einträge. Löschungen müssen ausdrücklich vermerkt sein."
-        case .stalePreview: "Die Sammlung hat sich seit der Abgleichvorschau geändert."
-        case .unresolvedConflicts: "Die Abgleichkonflikte sind noch nicht vollständig entschieden."
-        case .invalidDecision: "Eine Konfliktentscheidung passt nicht zu diesem Abgleich."
-        case .invalidCheckpoint: "Der lokale Abgleichstand konnte nicht sicher gelesen werden."
-        case .staleAccount: "Das iCloud-Konto hat sich seit Beginn des Vorgangs geändert."
-        case .unappliedDecisions: "Vorgemerkte Abgleichentscheidungen müssen zuerst im bisherigen iCloud-Konto übernommen werden."
+        case .unsupportedVersion(let version): PresentationLanguage.current.text("Die Abgleichdaten verwenden eine nicht unterstützte Version (\(version)).", "The sync data uses an unsupported version (\(version)).")
+        case .oversized: PresentationLanguage.current.text("Die Abgleichdaten überschreiten die Größenbegrenzung.", "Sync data exceeds the size limit.")
+        case .invalidSnapshot: PresentationLanguage.current.text("Die Abgleichdaten enthalten ungültige Werte oder Referenzen.", "Sync data contains invalid values or references.")
+        case .mismatchedCollection: PresentationLanguage.current.text("Die Abgleichdaten gehören zu einer anderen Sammlung.", "Sync data belongs to a different collection.")
+        case .staleGeneration: PresentationLanguage.current.text("Die Sammlung wurde für eine neue Abgleichgeneration eingerichtet.", "The collection has been set up with a new sync generation.")
+        case .incompleteSnapshot: PresentationLanguage.current.text("Im Abgleichstand fehlen bekannte Einträge. Löschungen müssen ausdrücklich vermerkt sein.", "Known entries are missing from the sync snapshot. Deletions must be explicit.")
+        case .stalePreview: PresentationLanguage.current.text("Die Sammlung hat sich seit der Abgleichvorschau geändert.", "The collection has changed since the sync preview.")
+        case .unresolvedConflicts: PresentationLanguage.current.text("Die Abgleichkonflikte sind noch nicht vollständig entschieden.", "Some sync conflicts still need a decision.")
+        case .invalidDecision: PresentationLanguage.current.text("Eine Konfliktentscheidung passt nicht zu diesem Abgleich.", "A conflict decision is not valid for this sync.")
+        case .invalidCheckpoint: PresentationLanguage.current.text("Der lokale Abgleichstand konnte nicht sicher gelesen werden.", "The local sync state could not be read safely.")
+        case .staleAccount: PresentationLanguage.current.text("Das iCloud-Konto hat sich seit Beginn des Vorgangs geändert.", "The iCloud account has changed since the operation started.")
+        case .unappliedDecisions: PresentationLanguage.current.text("Vorgemerkte Abgleichentscheidungen müssen zuerst im bisherigen iCloud-Konto übernommen werden.", "Pending sync decisions must first be applied using the previous iCloud account.")
         }
     }
 }

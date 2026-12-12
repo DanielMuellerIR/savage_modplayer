@@ -178,11 +178,11 @@ public enum SavedPlaylistError: Error, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .unsupportedVersion(let version):
-            return "Die Playlist-Datei verwendet eine nicht unterstützte Version (\(version))."
+            return PresentationLanguage.current.text("Die Playlist-Datei verwendet eine nicht unterstützte Version (\(version)).", "The playlist file uses an unsupported version (\(version)).")
         case .invalidDocument:
-            return "Die Playlist-Datei enthält ungültige oder doppelte Einträge."
+            return PresentationLanguage.current.text("Die Playlist-Datei enthält ungültige oder doppelte Einträge.", "The playlist file contains invalid or duplicate entries.")
         case .oversizedDocument:
-            return "Die Playlist-Datei überschreitet die Größenbegrenzung."
+            return PresentationLanguage.current.text("Die Playlist-Datei überschreitet die Größenbegrenzung.", "The playlist file exceeds the size limit.")
         }
     }
 }

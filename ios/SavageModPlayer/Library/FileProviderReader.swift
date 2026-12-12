@@ -75,9 +75,9 @@ struct FileProviderReader: Sendable {
         var errorDescription: String? {
             switch self {
             case .stalled:
-                return "Die Datei wurde nicht aus der Cloud geladen (Zeitlimit erreicht)."
+                return String(localized: "Die Datei wurde nicht aus der Cloud geladen (Zeitlimit erreicht).")
             case .coordinationFailed(let description):
-                return "Die Datei liess sich nicht oeffnen: \(description)"
+                return String(localized: "Die Datei liess sich nicht oeffnen: \(description)")
             }
         }
     }

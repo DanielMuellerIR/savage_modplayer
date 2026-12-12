@@ -131,7 +131,7 @@ struct LibraryIndexProgressView: View {
 }
 
 extension LibrarySort {
-    var title: String {
+    var title: LocalizedStringKey {
         switch self {
         case .sourceOrder: return "Ordnerreihenfolge"
         case .filename: return "Dateiname"
@@ -145,7 +145,7 @@ extension LibrarySort {
 }
 
 extension ModuleMetadataFailure {
-    var title: String {
+    var title: LocalizedStringKey {
         switch self {
         case .unavailable: return "Datei nicht erreichbar"
         case .invalidModule: return "Ungültiges Modul"

@@ -243,10 +243,10 @@ ApplicationWindow {
         font.pixelSize: 13
 
         Menu {
-            title: "Datei"
+            title: qsTr("Datei")
 
             MenuItem {
-                text: "Öffnen…"
+                text: qsTr("Öffnen…")
 
                 onTriggered: desktop.open()
 
@@ -257,63 +257,63 @@ ApplicationWindow {
                 }
             }
             MenuItem {
-                text: "Ordner öffnen…"
+                text: qsTr("Ordner öffnen…")
 
                 onTriggered: desktop.open(true)
             }
             MenuSeparator {}
             MenuItem {
-                text: "Einstellungen…"
+                text: qsTr("Einstellungen…")
 
                 onTriggered: settings.open()
             }
             MenuItem {
-                text: "Beenden"
+                text: qsTr("Beenden")
 
                 onTriggered: window.close()
             }
         }
         Menu {
-            title: "Wiedergabe"
+            title: qsTr("Wiedergabe")
 
             MenuItem {
-                text: "Abspielen / Pause"
+                text: qsTr("Abspielen/Pause")
 
                 onTriggered: send("play")
             }
             MenuItem {
-                text: "Stopp"
+                text: qsTr("Stopp")
 
                 onTriggered: send("stop")
             }
             MenuItem {
-                text: "Vorheriger Titel"
+                text: qsTr("Vorheriger Titel")
 
                 onTriggered: send("previous")
             }
             MenuItem {
-                text: "Nächster Titel"
+                text: qsTr("Nächster Titel")
 
                 onTriggered: send("next")
             }
             MenuSeparator {}
             MenuItem {
                 enabled: hasModule
-                text: "Songstellen und A/B…"
+                text: qsTr("Songstellen und A/B…")
 
                 onTriggered: markers.open()
             }
             MenuItem {
-                text: "Einschlaftimer…"
+                text: qsTr("Einschlaftimer…")
 
                 onTriggered: timerDialog.open()
             }
         }
         Menu {
-            title: "Darstellung"
+            title: qsTr("Darstellung")
 
             MenuItem {
-                text: "Notenregen öffnen"
+                text: qsTr("Notenregen öffnen")
 
                 onTriggered: {
                     noteWindow.show();
@@ -323,23 +323,23 @@ ApplicationWindow {
                 }
             }
             MenuItem {
-                text: "Größere Schrift"
+                text: qsTr("Größere Schrift")
 
                 onTriggered: option("zoom", Math.min(5, (prefs.zoom || 0) + 1))
             }
             MenuItem {
-                text: "Kleinere Schrift"
+                text: qsTr("Kleinere Schrift")
 
                 onTriggered: option("zoom", Math.max(-3, (prefs.zoom || 0) - 1))
             }
             MenuItem {
-                text: "Standard-Schriftgröße"
+                text: qsTr("Standard-Schriftgröße")
 
                 onTriggered: option("zoom", 0)
             }
         }
         Menu {
-            title: "Sammlung"
+            title: qsTr("Sammlung")
 
             MenuItem {
                 text: "Playlists…"
@@ -347,17 +347,17 @@ ApplicationWindow {
                 onTriggered: playlists.open()
             }
             MenuItem {
-                text: "Als Nächstes…"
+                text: qsTr("Als Nächstes…")
 
                 onTriggered: queueDialog.open()
             }
             MenuItem {
-                text: "Sammlung übertragen…"
+                text: qsTr("Sammlung übertragen…")
 
                 onTriggered: collection.open()
             }
             MenuItem {
-                text: "Sammlung abgleichen…"
+                text: qsTr("Sammlung abgleichen…")
 
                 onTriggered: syncDialog.open()
             }
@@ -367,38 +367,38 @@ ApplicationWindow {
 
             MenuItem {
                 enabled: hasModule
-                text: "Stereo-Mix oder Kanalspuren…"
+                text: qsTr("Stereo-Mix oder Kanalspuren…")
 
                 onTriggered: exportDialog.open()
             }
             MenuItem {
                 enabled: (library.tracks || []).length > 0
-                text: "WAV-Stapelexport…"
+                text: qsTr("WAV-Stapelexport…")
 
                 onTriggered: batchDialog.open()
             }
             MenuItem {
                 enabled: hasModule
-                text: "Notenregen als Video…"
+                text: qsTr("Notenregen als Video…")
 
                 onTriggered: videoDialog.open()
             }
         }
         Menu {
-            title: "Hilfe"
+            title: qsTr("Hilfe")
 
             MenuItem {
-                text: "Tastenkürzel"
+                text: qsTr("Tastenkürzel")
 
                 onTriggered: keyboardDialog.open()
             }
             MenuItem {
-                text: "Nach Updates suchen…"
+                text: qsTr("Nach Updates suchen…")
                 onTriggered: desktopUpdates.check()
             }
             MenuSeparator {}
             MenuItem {
-                text: "Über Savage Mod Player"
+                text: qsTr("Über Savage Mod Player")
 
                 onTriggered: aboutDialog.open()
             }
@@ -447,7 +447,7 @@ ApplicationWindow {
             } else if (event === "instrument")
                 instrumentDetails = values;
             else if (event === "sampleExportPrepared") {
-                let path = desktop.saveFile("Instrumenten-Sample als WAV sichern", values.name.replace(/[\/: ]/g, "_") + ".wav", "WAV (*.wav)", true);
+                let path = desktop.saveFile(qsTr("Instrumenten-Sample als WAV sichern"), values.name.replace(/[\/: ]/g, "_") + ".wav", "WAV (*.wav)", true);
                 if (path)
                     send("sampleExport", {
                         path: path,
@@ -615,7 +615,7 @@ ApplicationWindow {
                                 accent: window.accent
                                 active: sidebarTab === 1
                                 dark: window.dark
-                                text: "INSTRUMENTE"
+                                text: qsTr("INSTRUMENTE")
                                 textScale: window.fontScale
 
                                 onClicked: sidebarTab = 1
@@ -641,7 +641,7 @@ ApplicationWindow {
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
                             dark: window.dark
-                            text: "Als Nächstes (" + (library.queue || []).length + ")"
+                            text: qsTr("Als Nächstes (%1)").arg((library.queue || []).length)
                             textScale: window.fontScale
 
                             onClicked: queueDialog.open()
@@ -657,7 +657,7 @@ ApplicationWindow {
                         Layout.rightMargin: 8
                         color: primary
                         font.pixelSize: 12 * window.fontScale
-                        placeholderText: "⌕  Datei oder Metadaten…"
+                        placeholderText: qsTr("⌕  Datei oder Metadaten…")
                         selectByMouse: true
                         text: (library.query || {}).search || ""
                         visible: sidebarTab === 0
@@ -682,7 +682,7 @@ ApplicationWindow {
                             font.pixelSize: 11 * window.fontScale
                             implicitHeight: 14
                             padding: 0
-                            text: "Anzeige und Filter…"
+                            text: qsTr("Anzeige und Filter…")
 
                             onClicked: filters.open()
                         }
@@ -694,10 +694,10 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 color: secondary
                                 font.pixelSize: 10 * window.fontScale
-                                text: (indexStatus.completed || 0) + " / " + (indexStatus.total || 0) + " indiziert"
+                                text: qsTr("%1 von %2 indiziert").arg(indexStatus.completed || 0).arg(indexStatus.total || 0)
                             }
                             FormButton {
-                                text: "Abbrechen"
+                                text: qsTr("Abbrechen")
 
                                 onClicked: send("indexCancel")
                             }
@@ -708,7 +708,7 @@ ApplicationWindow {
                             font.pixelSize: 11 * window.fontScale
                             implicitHeight: 14
                             padding: 0
-                            text: "♧  Songstellen…"
+                            text: qsTr("♧  Songstellen…")
 
                             onClicked: markers.open()
                         }
@@ -718,7 +718,7 @@ ApplicationWindow {
                             font.pixelSize: 11 * window.fontScale
                             implicitHeight: 14
                             padding: 0
-                            text: "Stapel-Export … (" + (library.visible || []).length + ")"
+                            text: qsTr("Stapel-Export… (%1)").arg((library.visible || []).length)
 
                             onClicked: batchDialog.open()
                         }
@@ -734,7 +734,7 @@ ApplicationWindow {
                         Text {
                             Layout.fillWidth: true
                             color: secondary
-                            text: "TITEL (" + (library.visible || []).length + ")"
+                            text: qsTr("TITEL (%1)").arg((library.visible || []).length)
 
                             font {
                                 bold: true
@@ -744,14 +744,14 @@ ApplicationWindow {
                         PlayerButton {
                             active: (library.query || {}).favoritesOnly || false
                             dark: window.dark
-                            hint: "Nur Favoriten"
+                            hint: qsTr("Nur Favoriten")
                             text: "★"
 
                             onClicked: changeQuery("favoritesOnly", !((library.query || {}).favoritesOnly))
                         }
                         PlayerButton {
                             dark: window.dark
-                            text: "Leeren"
+                            text: qsTr("Leeren")
                             textScale: window.fontScale
 
                             onClicked: send("clear")
@@ -765,7 +765,7 @@ ApplicationWindow {
 
                         PlayerButton {
                             dark: window.dark
-                            text: "Diese Ergebnisse abspielen"
+                            text: qsTr("Diese Ergebnisse abspielen")
 
                             onClicked: send("selection", {
                                 ids: library.visible || []
@@ -773,7 +773,7 @@ ApplicationWindow {
                         }
                         PlayerButton {
                             dark: window.dark
-                            text: "Alle"
+                            text: qsTr("Alle")
 
                             onClicked: send("selection")
                         }
@@ -844,7 +844,7 @@ ApplicationWindow {
                                 }
                                 PlayerButton {
                                     dark: window.dark
-                                    hint: "Sammlung übertragen"
+                                    hint: qsTr("Sammlung übertragen")
                                     implicitWidth: 28
                                     text: "↕"
 
@@ -894,21 +894,21 @@ ApplicationWindow {
                         PlayerButton {
                             dark: window.dark
                             enabled: hasModule
-                            text: "Modul-Inspektor…"
+                            text: qsTr("Modul-Inspektor…")
 
                             onClicked: showInspector()
                         }
                         PlayerButton {
                             dark: window.dark
                             enabled: hasModule
-                            text: "Sample-Inspektor…"
+                            text: qsTr("Sample-Inspektor…")
 
                             onClicked: showSamples()
                         }
                         PlayerButton {
                             dark: window.dark
                             enabled: !!m.sourceID
-                            text: "Songstellen…"
+                            text: qsTr("Songstellen…")
 
                             onClicked: markers.open()
                         }
@@ -978,7 +978,7 @@ ApplicationWindow {
                                 }
                                 PlayerButton {
                                     dark: window.dark
-                                    hint: "Sample als WAV exportieren"
+                                    hint: qsTr("Sample als WAV exportieren")
                                     iconName: "download"
                                     text: "↓"
 
@@ -997,7 +997,7 @@ ApplicationWindow {
                         Label {
                             anchors.centerIn: parent
                             color: secondary
-                            text: hasModule ? "Keine spielbaren Instrumente" : "Kein Modul geladen"
+                            text: hasModule ? qsTr("Keine spielbaren Instrumente") : qsTr("Kein Modul geladen")
                             visible: instruments.count === 0
                         }
                     }
@@ -1045,7 +1045,7 @@ ApplicationWindow {
 
                         Text {
                             color: secondary
-                            text: "ZULETZT GESPIELT"
+                            text: qsTr("ZULETZT GESPIELT")
 
                             font {
                                 bold: true
@@ -1144,11 +1144,11 @@ ApplicationWindow {
                                     bold: !dark || compact
                                     ink: dark ? "white" : accent
                                     pointSize: (compact ? 16 : (dark ? 17 : 20)) * window.fontScale
-                                    text: m.title || "Kein Song geladen"
+                                    text: m.title || qsTr("Kein Song geladen")
                                 }
                                 PlayerButton {
                                     dark: window.dark
-                                    hint: "Einschlaftimer"
+                                    hint: qsTr("Einschlaftimer")
                                     text: s.timerActive ? time(s.timerSeconds) : "◷ Timer"
                                     textScale: window.fontScale
 
@@ -1156,8 +1156,8 @@ ApplicationWindow {
                                 }
                                 PlayerButton {
                                     dark: window.dark
-                                    hint: "Klang für diesen Titel"
-                                    text: "☷ Klang"
+                                    hint: qsTr("Klang für diesen Titel")
+                                    text: qsTr("☷ Klang")
 
                                     onClicked: trackSettings.open()
                                 }
@@ -1167,7 +1167,7 @@ ApplicationWindow {
                                     PlayerButton {
                                         active: !dark
                                         dark: window.dark
-                                        text: "LIGHT"
+                                        text: qsTr("HELL")
                                         textScale: window.fontScale
                                         visible: !compact || dark
 
@@ -1176,7 +1176,7 @@ ApplicationWindow {
                                     PlayerButton {
                                         active: dark
                                         dark: window.dark
-                                        text: "DARK"
+                                        text: qsTr("DUNKEL")
                                         textScale: window.fontScale
                                         visible: !compact || !dark
 
@@ -1186,8 +1186,8 @@ ApplicationWindow {
                                 PlayerButton {
                                     accentFill: true
                                     dark: window.dark
-                                    hint: "Module, Ordner oder Archive öffnen"
-                                    text: "♧ ÖFFNEN"
+                                    hint: qsTr("Module, Ordner oder Archive öffnen")
+                                    text: qsTr("♧ ÖFFNEN")
                                     textScale: window.fontScale
 
                                     onClicked: desktop.open()
@@ -1461,7 +1461,7 @@ ApplicationWindow {
                                         checked: sound.ledFilterActive || false
                                         dark: window.dark
                                         font.pixelSize: 9 * window.fontScale
-                                        text: "LED FILTER"
+                                        text: qsTr("LED-FILTER")
                                         textScale: window.fontScale
 
                                         onClicked: option("ledFilterActive", checked)
@@ -1478,7 +1478,7 @@ ApplicationWindow {
                                     Text {
                                         color: secondary
                                         font.pixelSize: 9 * window.fontScale
-                                        text: "LOOP:"
+                                        text: qsTr("WIEDERHOLEN:")
                                     }
                                     FormCombo {
                                         currentIndex: ({
@@ -1489,7 +1489,7 @@ ApplicationWindow {
                                         font.pixelSize: 11 * window.fontScale
                                         implicitContentWidthPolicy: ComboBox.WidestText
                                         implicitHeight: 24
-                                        model: ["Wiederhole Playlist", "Wiederhole Song", "Einmal abspielen"]
+                                        model: [qsTr("Playlist wiederholen"), qsTr("Titel wiederholen"), qsTr("Einmal abspielen")]
 
                                         onActivated: option("loop", ["playlist", "track", "none"][currentIndex])
                                     }
@@ -1561,7 +1561,7 @@ ApplicationWindow {
                                 Layout.alignment: Qt.AlignHCenter
                                 color: secondary
                                 font.pixelSize: 13
-                                text: "Ziehe Modul-Dateien oder Ordner direkt in dieses Fenster"
+                                text: qsTr("Ziehe Modul-Dateien oder Ordner direkt in dieses Fenster")
                             }
                             RowLayout {
                                 Layout.alignment: Qt.AlignHCenter
@@ -1571,7 +1571,7 @@ ApplicationWindow {
                                     accentFill: true
                                     dark: window.dark
                                     implicitHeight: 36
-                                    text: "DATEIEN AUSWÄHLEN"
+                                    text: qsTr("DATEIEN AUSWÄHLEN")
 
                                     onClicked: desktop.open()
                                 }
@@ -1580,7 +1580,7 @@ ApplicationWindow {
                                     accentFill: true
                                     dark: window.dark
                                     implicitHeight: 36
-                                    text: "DEMO ABSPIELEN"
+                                    text: qsTr("DEMO ABSPIELEN")
 
                                     onClicked: send("demo")
                                 }
@@ -1620,7 +1620,7 @@ ApplicationWindow {
                             Text {
                                 Layout.preferredWidth: 140
                                 color: secondary
-                                text: "MASTER OSCILLOSCOPE"
+                                text: qsTr("MASTER-OSZILLOSKOP")
                                 wrapMode: Text.Wrap
 
                                 font {
@@ -1727,7 +1727,7 @@ ApplicationWindow {
                                 PlayerButton {
                                     dark: window.dark
                                     enabled: hasModule
-                                    hint: "Abspielen / Pause (Leertaste)"
+                                    hint: qsTr("Abspielen/Pause (Leertaste)")
                                     iconName: s.playing && !s.paused ? "discPause" : "discPlay"
                                     implicitHeight: 40
                                     implicitWidth: 40
@@ -1740,7 +1740,7 @@ ApplicationWindow {
                                 PlayerButton {
                                     dark: window.dark
                                     enabled: s.playing || false
-                                    hint: "Stopp"
+                                    hint: qsTr("Stopp")
                                     iconName: "stop"
                                     round: true
 
@@ -1788,7 +1788,7 @@ ApplicationWindow {
                                 }
                                 PlayerButton {
                                     dark: window.dark
-                                    hint: "Vorheriger Titel"
+                                    hint: qsTr("Vorheriger Titel")
                                     iconName: "previous"
                                     round: true
 
@@ -1796,7 +1796,7 @@ ApplicationWindow {
                                 }
                                 PlayerButton {
                                     dark: window.dark
-                                    hint: "Nächster Titel"
+                                    hint: qsTr("Nächster Titel")
                                     iconName: "next"
                                     round: true
 
@@ -1805,7 +1805,7 @@ ApplicationWindow {
                                 PlayerButton {
                                     active: prefs.shuffle || false
                                     dark: window.dark
-                                    hint: "Zufallswiedergabe"
+                                    hint: qsTr("Zufallswiedergabe")
                                     iconName: "shuffle"
                                     round: true
 
@@ -1857,7 +1857,7 @@ ApplicationWindow {
                                 }
                                 PlayerButton {
                                     dark: window.dark
-                                    hint: "WAV exportieren"
+                                    hint: qsTr("WAV exportieren")
                                     text: "⇧"
                                     visible: !compact && hasModule
 
@@ -1865,7 +1865,7 @@ ApplicationWindow {
                                 }
                                 PlayerButton {
                                     dark: window.dark
-                                    hint: "Notenregen als Video"
+                                    hint: qsTr("Notenregen als Video")
                                     text: "▣"
                                     visible: !compact && hasModule
 
@@ -1902,14 +1902,14 @@ ApplicationWindow {
         id: trackMenu
 
         MenuItem {
-            text: "Favorit umschalten"
+            text: qsTr("Favorit umschalten")
 
             onTriggered: send("favorite", {
                 text: contextTrack
             })
         }
         MenuItem {
-            text: "Als Nächstes abspielen"
+            text: qsTr("Als Nächstes abspielen")
 
             onTriggered: send("enqueue", {
                 text: contextTrack,
@@ -1917,7 +1917,7 @@ ApplicationWindow {
             })
         }
         MenuItem {
-            text: "An Warteschlange anhängen"
+            text: qsTr("An Warteschlange anhängen")
 
             onTriggered: send("enqueue", {
                 text: contextTrack
@@ -1925,14 +1925,14 @@ ApplicationWindow {
         }
         MenuItem {
             enabled: !!((library.tracks || []).find(t => t.id === contextTrack) || {}).heard
-            text: "Als ungehört markieren"
+            text: qsTr("Als ungehört markieren")
 
             onTriggered: send("markUnheard", {
                 text: contextTrack
             })
         }
         Menu {
-            title: "Zu Playlist hinzufügen"
+            title: qsTr("Zu Playlist hinzufügen")
 
             Repeater {
                 model: library.playlists || []
@@ -2165,11 +2165,11 @@ ApplicationWindow {
         font.pixelSize: 13
         modal: true
         standardButtons: Dialog.Close
-        title: "Sammlung abgleichen"
+        title: qsTr("Sammlung abgleichen")
         width: 580
 
         Label {
-            text: "CloudKit setzt Apples iCloud-Framework und eine von Apple signierte App voraus. Diese Schnittstelle steht unter Linux nicht zur Verfügung. Sammlungen lassen sich über ‚Sammlung übertragen…‘ mit Mac und iPhone austauschen."
+            text: qsTr("CloudKit setzt Apples iCloud-Framework und eine von Apple signierte App voraus. Diese Schnittstelle steht unter Linux nicht zur Verfügung. Sammlungen lassen sich über ‚Sammlung übertragen…‘ mit Mac und iPhone austauschen.")
             width: parent.width
             wrapMode: Text.Wrap
         }
@@ -2181,13 +2181,13 @@ ApplicationWindow {
         font.pixelSize: 13
         modal: true
         standardButtons: Dialog.Close
-        title: "Tastenkürzel"
+        title: qsTr("Tastenkürzel")
         width: 500
 
         Label {
             font.family: "monospace"
             lineHeight: 1.7
-            text: "Leertaste                 Abspielen / Pause\nPfeile                    Vorheriger / nächster Titel\nCtrl+O                    Öffnen\nCtrl+,                    Einstellungen\nCtrl+F                    Titel filtern\nCtrl+Shift+N              Notenregen\nCtrl+Plus / Minus / 0     Schriftgröße\nEsc                       Suche verlassen"
+            text: qsTr("Leertaste                 Abspielen/Pause\nPfeile                    Vorheriger / nächster Titel\nCtrl+O                    Öffnen\nCtrl+,                    Einstellungen\nCtrl+F                    Titel filtern\nCtrl+Shift+N              Notenregen\nCtrl+Plus / Minus / 0     Schriftgröße\nEsc                       Suche verlassen")
             width: parent.width
         }
     }

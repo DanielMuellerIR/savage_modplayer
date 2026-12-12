@@ -197,7 +197,7 @@ extension MainView {
         }
     }
 
-    private func compactStat(value: String, label: String) -> some View {
+    private func compactStat(value: String, label: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(value)
                 .scaledFont(16, weight: .bold)
@@ -274,7 +274,7 @@ extension MainView {
                 .foregroundColor(theme == .workbench ? .lightTextSecondary : .spaceTextSecondary)
             Picker("", selection: $loopMode) {
                 ForEach(LoopMode.allCases) { mode in
-                    Text(mode.rawValue).tag(mode)
+                    Text(mode.title).tag(mode)
                 }
             }
             .pickerStyle(DefaultPickerStyle())

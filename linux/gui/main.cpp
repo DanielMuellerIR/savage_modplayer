@@ -21,6 +21,9 @@
 #include <QLockFile>
 #include <QMessageBox>
 #include <QIcon>
+#include <QLibraryInfo>
+#include <QLocale>
+#include <QTranslator>
 #include <QSettings>
 #include <QScreen>
 #include <csignal>
@@ -58,7 +61,7 @@ public:
             buffered += process.readAllStandardOutput();
             if (buffered.size() > 32 * 1024 * 1024) {
                 process.kill();
-                emit message("error", {{"message", "Desktop-Antwort überschreitet die Größenbegrenzung."}});
+                emit message("error", {{"message", tr("Desktop-Antwort überschreitet die Größenbegrenzung.")}});
                 return;
             }
             while (true) {
@@ -113,13 +116,13 @@ public:
             }
         });
         connect(&process, &QProcess::errorOccurred, this, [this](QProcess::ProcessError) {
-            emit message("error", {{"message", "Die Wiedergabe-Engine konnte nicht gestartet werden: " + process.errorString()}});
+            emit message("error", {{"message", tr("Die Wiedergabe-Engine konnte nicht gestartet werden: %1").arg(process.errorString())}});
         });
         connect(&process, &QProcess::readyReadStandardError, this, [this] { errorTail.read(process); });
         connect(&process, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this, [this](int code, QProcess::ExitStatus status) {
             if (status == QProcess::CrashExit || code != 0 || !closing)
                 errorTail.report(process, "Wiedergabe-Engine:");
-            if (!closing) emit message("error", {{"message", QString("Die Wiedergabe-Engine wurde beendet (%1). Bitte die App neu starten.").arg(code)}, {"crash", status == QProcess::CrashExit}});
+            if (!closing) emit message("error", {{"message", tr("Die Wiedergabe-Engine wurde beendet (%1). Bitte die App neu starten.").arg(code)}, {"crash", status == QProcess::CrashExit}});
         });
     }
     void start(const QString &executable) {
@@ -138,9 +141,9 @@ public:
     Q_INVOKABLE void open(bool folder = false) {
         QStringList paths;
         if (folder) {
-            auto path = QFileDialog::getExistingDirectory(nullptr, "Musikordner öffnen");
+            auto path = QFileDialog::getExistingDirectory(nullptr, tr("Musikordner öffnen"));
             if (!path.isEmpty()) paths << path;
-        } else paths = QFileDialog::getOpenFileNames(nullptr, "Module oder Archive öffnen", {}, "Tracker-Module und Archive (*.mod *.MOD *.s3m *.S3M *.xm *.XM *.it *.IT *.zip *.7z *.savagecollection);;Alle Dateien (*)");
+        } else paths = QFileDialog::getOpenFileNames(nullptr, tr("Module oder Archive öffnen"), {}, tr("Tracker-Module und Archive (*.mod *.MOD *.s3m *.S3M *.xm *.XM *.it *.IT *.zip *.7z *.savagecollection);;Alle Dateien (*)"));
         if (!paths.isEmpty()) command("open", {{"paths", paths}, {"autoPlay",false}});
     }
     Q_INVOKABLE void drop(const QVariantList &urls) {
@@ -150,7 +153,8 @@ public:
     }
     Q_INVOKABLE QString chooseFolder(const QString &title) { return QFileDialog::getExistingDirectory(nullptr, title); }
     Q_INVOKABLE void importCollection() {
-        auto path = QFileDialog::getOpenFileName(nullptr, "Sammlung importieren", {}, "Savage-Sammlung (*.savagecollection)");
+        auto path = QFileDialog::getOpenFileName(nullptr, tr("Sammlung importieren"), {},
+                                               tr("Savage-Sammlung (*.savagecollection)"));
         if (!path.isEmpty()) command("collectionImport", {{"path", path}});
     }
     Q_INVOKABLE QString saveFile(const QString &title, const QString &name, const QString &filter, bool allowOverwrite = false) {
@@ -183,6 +187,28 @@ private:
 
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
+    QTranslator qtTranslations;
+    QTranslator playerTranslations;
+    const auto systemLocale = QLocale::system();
+    // Deutsch ist die Quellsprache. Wähle die erste unterstützte Sprache
+    // aus der Desktop-Reihenfolge und nutze Englisch als Rückfall.
+    bool german = false;
+    for (const auto &name : systemLocale.uiLanguages()) {
+        const auto language = QLocale(name).language();
+        if (language == QLocale::English || language == QLocale::German) {
+            german = language == QLocale::German;
+            break;
+        }
+    }
+
+    // Der Bezeichner ist auch für Kindprozesse ohne Qt-Übersetzer eindeutig.
+    qputenv("SAVAGE_DESKTOP_LANGUAGE", german ? "de" : "en");
+    const QLocale language(QLocale::German);
+    if (german && qtTranslations.load(language, "qtbase", "_",
+                                      QLibraryInfo::path(QLibraryInfo::TranslationsPath)))
+        app.installTranslator(&qtTranslations);
+    if (!german && playerTranslations.load(":/i18n/savage_en.qm"))
+        app.installTranslator(&playerTranslations);
     if (argc == 3 && QString::fromLocal8Bit(argv[1]) == "--render-video") return renderVideo(QString::fromLocal8Bit(argv[2]));
     std::signal(SIGTERM, requestTermination); std::signal(SIGINT, requestTermination);
     QTimer terminationTimer;
@@ -194,15 +220,15 @@ int main(int argc, char **argv) {
     QQuickStyle::setStyle("Basic");
     QCommandLineParser parser; parser.addHelpOption();
     parser.addVersionOption();
-    parser.addOption({"engine", "Pfad zur Swift-Engine", "path"});
-    parser.addOption({"screenshot", "Headless-Prüfbild speichern und beenden", "path"});
-    parser.addOption({"capture-delay", "Prüfaufnahme nach Millisekunden", "milliseconds", "2000"});
-    parser.addOption({"review-view", "Ansicht für eine Headless-Prüfaufnahme", "name"});
-    parser.addPositionalArgument("files", "Moduldateien, Ordner oder Archive", "[files…]");
+    parser.addOption({"engine", QCoreApplication::translate("DesktopMain", "Pfad zur Swift-Engine"), "path"});
+    parser.addOption({"screenshot", QCoreApplication::translate("DesktopMain", "Headless-Prüfbild speichern und beenden"), "path"});
+    parser.addOption({"capture-delay", QCoreApplication::translate("DesktopMain", "Prüfaufnahme nach Millisekunden"), "milliseconds", "2000"});
+    parser.addOption({"review-view", QCoreApplication::translate("DesktopMain", "Ansicht für eine Headless-Prüfaufnahme"), "name"});
+    parser.addPositionalArgument("files", QCoreApplication::translate("DesktopMain", "Moduldateien, Ordner oder Archive"), "[files…]");
     parser.process(app);
     QString dataPath = qEnvironmentVariable("SAVAGE_DESKTOP_DATA");
     if (dataPath.isEmpty()) dataPath = qEnvironmentVariable("XDG_DATA_HOME", QDir::homePath()+"/.local/share")+"/savage-mod-player";
-    if (!QDir().mkpath(dataPath)) { QMessageBox::critical(nullptr,"Savage Mod Player","Das Datenverzeichnis lässt sich nicht anlegen."); return 2; }
+    if (!QDir().mkpath(dataPath)) { QMessageBox::critical(nullptr,"Savage Mod Player",QCoreApplication::translate("DesktopMain", "Das Datenverzeichnis lässt sich nicht anlegen.")); return 2; }
     const auto instanceName = "savage-mod-player-" + QString::fromLatin1(QCryptographicHash::hash(QFileInfo(dataPath).canonicalFilePath().toUtf8(),QCryptographicHash::Sha256).toHex().left(20));
     QStringList paths;
     for (auto path : parser.positionalArguments()) paths << QFileInfo(path).absoluteFilePath();
@@ -216,7 +242,7 @@ int main(int argc, char **argv) {
     QLockFile instanceLock(dataPath+"/desktop.lock");
     if (!instanceLock.tryLock(1500)) {
         if (notifyExisting()) return 0;
-        QMessageBox::critical(nullptr,"Savage Mod Player","Eine andere Instanz verwendet bereits diese Sammlung."); return 2;
+        QMessageBox::critical(nullptr,"Savage Mod Player",QCoreApplication::translate("DesktopMain", "Eine andere Instanz verwendet bereits diese Sammlung.")); return 2;
     }
     QLocalServer::removeServer(instanceName);
     QLocalServer server; server.setSocketOptions(QLocalServer::UserAccessOption);
@@ -238,7 +264,7 @@ int main(int argc, char **argv) {
     interface.load(QUrl("qrc:/Main.qml"));
     if (interface.rootObjects().isEmpty()) {
         if (!parser.isSet("screenshot")) QMessageBox::critical(nullptr,"Savage Mod Player",
-            "Die Oberfläche konnte nicht geladen werden. Bitte die Qt-QML-Laufzeitmodule prüfen.\n\n"+interfaceErrors.join('\n'));
+            QCoreApplication::translate("DesktopMain", "Die Oberfläche konnte nicht geladen werden. Bitte die Qt-QML-Laufzeitmodule prüfen.\n\n%1").arg(interfaceErrors.join('\n')));
         return 1;
     }
     auto mainWindow = qobject_cast<QQuickWindow *>(interface.rootObjects().first());

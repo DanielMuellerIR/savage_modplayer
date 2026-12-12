@@ -77,7 +77,9 @@ enum ITOpenMPTExtensionParser {
         guard tablesEnd >= 0, tablesEnd <= data.count,
               firstPayloadOffset >= tablesEnd, firstPayloadOffset <= data.count,
               payloadEnd >= firstPayloadOffset, payloadEnd <= data.count else {
-            throw ITParser.ParserError.invalidExtension("ungueltige Bereichsgrenze")
+            throw ITParser.ParserError.invalidExtension(PresentationLanguage.current.text(
+                "ungueltige Bereichsgrenze",
+                "invalid range boundary"))
         }
 
         var builder = Builder()
@@ -123,7 +125,9 @@ enum ITOpenMPTExtensionParser {
             if marker == "XTPM" || marker == "MPTX" {
                 guard cursor <= data.count - 120 else {
                     throw ITParser.ParserError.invalidExtension(
-                        "abgeschnittene erweiterte Sample-Map von Instrument \(index + 1)"
+                        PresentationLanguage.current.text(
+                            "abgeschnittene erweiterte Sample-Map von Instrument \(index + 1)",
+                            "truncated extended sample map for instrument \(index + 1)")
                     )
                 }
                 let highBytes = data[cursor..<(cursor + 120)]
@@ -139,7 +143,9 @@ enum ITOpenMPTExtensionParser {
             let size = unsigned(data, cursor + 4, 4)
             guard size <= data.count - cursor - 8 else {
                 throw ITParser.ParserError.invalidExtension(
-                    "abgeschnittener MSNI-Block von Instrument \(index + 1)"
+                    PresentationLanguage.current.text(
+                        "abgeschnittener MSNI-Block von Instrument \(index + 1)",
+                        "truncated MSNI block for instrument \(index + 1)")
                 )
             }
             let payloadStart = cursor + 8
@@ -218,7 +224,9 @@ enum ITOpenMPTExtensionParser {
             guard isASCIIChunkID(id) else { break }
             let size = unsigned(data, cursor + 4, 4)
             guard size <= end - cursor - 8 else {
-                throw ITParser.ParserError.invalidExtension("abgeschnittener ModPlug-Chunk \(id)")
+                throw ITParser.ParserError.invalidExtension(PresentationLanguage.current.text(
+                    "abgeschnittener ModPlug-Chunk \(id)",
+                    "truncated ModPlug chunk \(id)"))
             }
             let payloadStart = cursor + 8
             let payloadEnd = payloadStart + size
@@ -240,7 +248,9 @@ enum ITOpenMPTExtensionParser {
             builder.chunks.append(chunk(id, .legacyModPlug, payload.count, .metadata, "Kanalnamen"))
         case "CHFX":
             guard payload.count % 4 == 0 else {
-                throw ITParser.ParserError.invalidExtension("ungueltige CHFX-Groesse")
+                throw ITParser.ParserError.invalidExtension(PresentationLanguage.current.text(
+                    "ungueltige CHFX-Groesse",
+                    "invalid CHFX size"))
             }
             builder.channelPluginAssignments = stride(from: 0, to: payload.count, by: 4).map {
                 unsigned(payload, $0, 4)
@@ -248,7 +258,9 @@ enum ITOpenMPTExtensionParser {
             builder.chunks.append(chunk(id, .legacyModPlug, payload.count, .routing, "Kanal-Plugin-Routing"))
         case let value where pluginSlot(from: value) != nil:
             guard payload.count >= 9, let slot = pluginSlot(from: value) else {
-                throw ITParser.ParserError.invalidExtension("abgeschnittener Plugin-Chunk \(id)")
+                throw ITParser.ParserError.invalidExtension(PresentationLanguage.current.text(
+                    "abgeschnittener Plugin-Chunk \(id)",
+                    "truncated plug-in chunk \(id)"))
             }
             builder.plugins.append(ITPluginDefinition(
                 slot: slot,
@@ -300,17 +312,23 @@ enum ITOpenMPTExtensionParser {
                 return
             }
             guard cursor <= data.count - 6 else {
-                throw ITParser.ParserError.invalidExtension("abgeschnittener XTPM-Chunk-Header")
+                throw ITParser.ParserError.invalidExtension(PresentationLanguage.current.text(
+                    "abgeschnittener XTPM-Chunk-Header",
+                    "truncated XTPM chunk header"))
             }
             let id = fourCC(data, cursor)
             guard isASCIIChunkID(id) else {
-                throw ITParser.ParserError.invalidExtension("ungueltige XTPM-Chunk-ID")
+                throw ITParser.ParserError.invalidExtension(PresentationLanguage.current.text(
+                    "ungueltige XTPM-Chunk-ID",
+                    "invalid XTPM chunk ID"))
             }
             let entrySize = unsigned(data, cursor + 4, 2)
             let total = entrySize.multipliedReportingOverflow(by: instrumentCount)
             guard entrySize > 0, !total.overflow,
                   total.partialValue <= data.count - cursor - 6 else {
-                throw ITParser.ParserError.invalidExtension("ungueltiger XTPM-Chunk \(id)")
+                throw ITParser.ParserError.invalidExtension(PresentationLanguage.current.text(
+                    "ungueltiger XTPM-Chunk \(id)",
+                    "invalid XTPM chunk \(id)"))
             }
             let payloadStart = cursor + 6
             let values = (0..<instrumentCount).map { instrument in
@@ -344,15 +362,21 @@ enum ITOpenMPTExtensionParser {
         while cursor < data.count {
             if matches228(data, cursor) { return }
             guard cursor <= data.count - 6 else {
-                throw ITParser.ParserError.invalidExtension("abgeschnittener STPM-Chunk-Header")
+                throw ITParser.ParserError.invalidExtension(PresentationLanguage.current.text(
+                    "abgeschnittener STPM-Chunk-Header",
+                    "truncated STPM chunk header"))
             }
             let id = fourCC(data, cursor)
             guard isASCIIChunkID(id) else {
-                throw ITParser.ParserError.invalidExtension("ungueltige STPM-Chunk-ID")
+                throw ITParser.ParserError.invalidExtension(PresentationLanguage.current.text(
+                    "ungueltige STPM-Chunk-ID",
+                    "invalid STPM chunk ID"))
             }
             let size = unsigned(data, cursor + 4, 2)
             guard size <= data.count - cursor - 6 else {
-                throw ITParser.ParserError.invalidExtension("abgeschnittener STPM-Chunk \(id)")
+                throw ITParser.ParserError.invalidExtension(PresentationLanguage.current.text(
+                    "abgeschnittener STPM-Chunk \(id)",
+                    "truncated STPM chunk \(id)"))
             }
             let payloadStart = cursor + 6
             let payload = data.subdata(in: payloadStart..<(payloadStart + size))
@@ -371,7 +395,9 @@ enum ITOpenMPTExtensionParser {
         switch id {
         case "..TD", "DTFR", ".BPR", ".MPR", "...C", ".APS", "VTSV", "..PR":
             guard (1...4).contains(payload.count) else {
-                throw ITParser.ParserError.invalidExtension("ungueltige Zahlgroesse fuer \(id)")
+                throw ITParser.ParserError.invalidExtension(PresentationLanguage.current.text(
+                    "ungueltige Zahlgroesse fuer \(id)",
+                    "invalid numeric width for \(id)"))
             }
         default: break
         }
@@ -393,7 +419,9 @@ enum ITOpenMPTExtensionParser {
             builder.chunks.append(chunk(id, .song, payload.count, .playback, "\(value) Kanaele"))
         case "SnhC":
             guard payload.count % 2 == 0 else {
-                throw ITParser.ParserError.invalidExtension("ungueltige SnhC-Groesse")
+                throw ITParser.ParserError.invalidExtension(PresentationLanguage.current.text(
+                    "ungueltige SnhC-Groesse",
+                    "invalid SnhC size"))
             }
             builder.extraChannelSettings = stride(from: 0, to: payload.count, by: 2).map { offset in
                 let rawPan = unsigned(payload, offset, 1)
@@ -457,7 +485,9 @@ enum ITOpenMPTExtensionParser {
             builder.chunks.append(chunk(id, .song, payload.count, .metadata, "MIDI-Mapping"))
         case "CCOL":
             guard payload.count % 4 == 0 else {
-                throw ITParser.ParserError.invalidExtension("ungueltige CCOL-Groesse")
+                throw ITParser.ParserError.invalidExtension(PresentationLanguage.current.text(
+                    "ungueltige CCOL-Groesse",
+                    "invalid CCOL size"))
             }
             builder.channelColors = stride(from: 0, to: payload.count, by: 4).map { offset in
                 guard unsigned(payload, offset + 3, 1) == 0 else { return nil }
@@ -794,9 +824,9 @@ enum ITCapabilityAnalyzer {
             // ist daher immer verwendet, nicht erst im Fehlerfall.
             used: true,
             support: supportedFormat ? .supported : .unsupported,
-            detail: supportedFormat ? "IT-2.14-/2.15-/2.16-Struktur" : "Neuere IT-Struktursemantik",
+            detail: supportedFormat ? PresentationLanguage.current.text("IT-2.14-/2.15-/2.16-Struktur", "IT 2.14/2.15/2.16 structure") : PresentationLanguage.current.text("Neuere IT-Struktursemantik", "Newer IT structure"),
             warning: supportedFormat ? nil : String(
-                format: "Die Datei benoetigt IT %X.%02X; Savage unterstuetzt IT 2.14/2.15/2.16.",
+                format: PresentationLanguage.current.text("Die Datei benoetigt IT %X.%02X; Savage unterstuetzt IT 2.14/2.15/2.16.", "This file requires IT %X.%02X. Savage supports IT 2.14/2.15/2.16."),
                 compatibleWithVersion >> 8,
                 compatibleWithVersion & 0xFF
             )
@@ -810,8 +840,8 @@ enum ITCapabilityAnalyzer {
             detected: extensions.rawTempoMode != nil,
             used: extensions.rawTempoMode != nil,
             support: tempoModeKnown ? .supported : .unsupported,
-            detail: tempoModeKnown ? String(describing: extensions.tempoMode) : "Unbekannter Modus \(extensions.rawTempoMode!)",
-            warning: tempoModeKnown ? nil : "Der Song verwendet den unbekannten OpenMPT-Tempo-Modus \(extensions.rawTempoMode!); das Timing kann abweichen."
+            detail: tempoModeKnown ? String(describing: extensions.tempoMode) : PresentationLanguage.current.text("Unbekannter Modus \(extensions.rawTempoMode!)", "Unknown mode \(extensions.rawTempoMode!)"),
+            warning: tempoModeKnown ? nil : PresentationLanguage.current.text("Der Song verwendet den unbekannten OpenMPT-Tempo-Modus \(extensions.rawTempoMode!); das Timing kann abweichen.", "This song uses an unknown OpenMPT tempo mode (\(extensions.rawTempoMode!)). Timing may differ.")
         ))
 
         if let rawMix = extensions.rawMixLevel {
@@ -823,8 +853,8 @@ enum ITCapabilityAnalyzer {
                 detected: true,
                 used: true,
                 support: supported ? .supported : .differentPlayback,
-                detail: extensions.mixLevel.map { String(describing: $0) } ?? "Unbekannt",
-                warning: supported ? nil : "Der Song verwendet OpenMPT-Mix-Level \(rawMix); Savage mischt diesen Modus noch nicht exakt nach."
+                detail: extensions.mixLevel.map { String(describing: $0) } ?? PresentationLanguage.current.text("Unbekannt", "Unknown"),
+                warning: supported ? nil : PresentationLanguage.current.text("Der Song verwendet OpenMPT-Mix-Level \(rawMix); Savage mischt diesen Modus noch nicht exakt nach.", "This song uses OpenMPT mix level \(rawMix). Savage does not yet reproduce this mix mode exactly.")
             ))
         }
 
@@ -856,8 +886,8 @@ enum ITCapabilityAnalyzer {
                 detected: true,
                 used: true,
                 support: supported ? .supported : .unsupported,
-                detail: "\(channels) deklarierte Kanaele",
-                warning: supported ? nil : "Der Song deklariert \(channels) Kanaele; Savage kann hoechstens 64 IT-Kanaele wiedergeben."
+                detail: PresentationLanguage.current.text("\(channels) deklarierte Kanaele", "\(channels) declared channels"),
+                warning: supported ? nil : PresentationLanguage.current.text("Der Song deklariert \(channels) Kanaele; Savage kann hoechstens 64 IT-Kanaele wiedergeben.", "The song declares \(channels) channels. Savage can play up to 64 IT channels.")
             ))
         }
 
@@ -868,8 +898,8 @@ enum ITCapabilityAnalyzer {
                 detected: true,
                 used: true,
                 support: .unsupported,
-                detail: "MPTM-spezifischer Container",
-                warning: "Die Datei verwendet MPTM-Containerdaten; MPTM ist kein unterstuetztes Wiedergabeformat."
+                detail: PresentationLanguage.current.text("MPTM-spezifischer Container", "MPTM-specific container"),
+                warning: PresentationLanguage.current.text("Die Datei verwendet MPTM-Containerdaten; MPTM ist kein unterstuetztes Wiedergabeformat.", "The file uses an MPTM container, which is unsupported for playback.")
             ))
         }
 
@@ -901,8 +931,8 @@ enum ITCapabilityAnalyzer {
                     detected: true,
                     used: true,
                     support: .unsupported,
-                    detail: "MIDI-Kanal \(properties.midiChannel)",
-                    warning: "Instrument \(instrumentIndex) sendet Noten an MIDI-Kanal \(properties.midiChannel); externe MIDI-Ausgabe wird nicht wiedergegeben."
+                    detail: PresentationLanguage.current.text("MIDI-Kanal \(properties.midiChannel)", "MIDI channel \(properties.midiChannel)"),
+                    warning: PresentationLanguage.current.text("Instrument \(instrumentIndex) sendet Noten an MIDI-Kanal \(properties.midiChannel); externe MIDI-Ausgabe wird nicht wiedergegeben.", "Instrument \(instrumentIndex) sends notes on MIDI channel \(properties.midiChannel). External MIDI is not played.")
                 ))
             }
             if let slot = properties.pluginSlot, slot > 0 {
@@ -912,8 +942,8 @@ enum ITCapabilityAnalyzer {
                     detected: true,
                     used: true,
                     support: .unsupported,
-                    detail: "Plugin-Slot \(slot)",
-                    warning: "Instrument \(instrumentIndex) verwendet Plugin-Slot \(slot); Plugin-Audio wird nicht wiedergegeben."
+                    detail: PresentationLanguage.current.text("Plugin-Slot \(slot)", "Plug-in slot \(slot)"),
+                    warning: PresentationLanguage.current.text("Instrument \(instrumentIndex) verwendet Plugin-Slot \(slot); Plugin-Audio wird nicht wiedergegeben.", "Instrument \(instrumentIndex) uses plug-in slot \(slot). Plug-in audio is not played.")
                 ))
             }
         }
@@ -925,8 +955,8 @@ enum ITCapabilityAnalyzer {
                 detected: true,
                 used: true,
                 support: .unsupported,
-                detail: "MIDI-Pitchsteuerung",
-                warning: "Der verwendete MIDI-Instrumentpfad nutzt externe Pitchsteuerung; diese MIDI-Daten werden nicht ausgegeben."
+                detail: PresentationLanguage.current.text("MIDI-Pitchsteuerung", "MIDI pitch control"),
+                warning: PresentationLanguage.current.text("Der verwendete MIDI-Instrumentpfad nutzt externe Pitchsteuerung; diese MIDI-Daten werden nicht ausgegeben.", "A MIDI instrument uses external pitch control. This MIDI data is not sent.")
             ))
         }
 
@@ -939,8 +969,8 @@ enum ITCapabilityAnalyzer {
                 detected: true,
                 used: true,
                 support: .unsupported,
-                detail: "Kanal \(channel + 1) -> Plugin-Slot \(slot)",
-                warning: "Kanal \(channel + 1) routet hoerbares Material an Plugin-Slot \(slot); der Plugin-Effekt wird nicht wiedergegeben."
+                detail: PresentationLanguage.current.text("Kanal \(channel + 1) -> Plugin-Slot \(slot)", "Channel \(channel + 1) -> plug-in slot \(slot)"),
+                warning: PresentationLanguage.current.text("Kanal \(channel + 1) routet hoerbares Material an Plugin-Slot \(slot); der Plugin-Effekt wird nicht wiedergegeben.", "Channel \(channel + 1) routes audio to plug-in slot \(slot). The plug-in effect is not played.")
             ))
         }
         for plugin in extensions.plugins
@@ -951,8 +981,8 @@ enum ITCapabilityAnalyzer {
                 detected: true,
                 used: true,
                 support: .unsupported,
-                detail: "Plugin-Slot \(plugin.slot) liegt auf dem Mastermix",
-                warning: "Plugin-Slot \(plugin.slot) bearbeitet den Mastermix; dieser Plugin-Effekt wird nicht wiedergegeben."
+                detail: PresentationLanguage.current.text("Plugin-Slot \(plugin.slot) liegt auf dem Mastermix", "Plug-in slot \(plugin.slot) is on the master mix"),
+                warning: PresentationLanguage.current.text("Plugin-Slot \(plugin.slot) bearbeitet den Mastermix; dieser Plugin-Effekt wird nicht wiedergegeben.", "Plug-in slot \(plugin.slot) processes the master mix. The plug-in effect is not played.")
             ))
         }
 
@@ -964,7 +994,7 @@ enum ITCapabilityAnalyzer {
                 used: true,
                 support: .unsupported,
                 detail: detail,
-                warning: "Der Song verwendet das nicht unterstuetzte MIDI-/Plugin-Makro \(detail)."
+                warning: PresentationLanguage.current.text("Der Song verwendet das nicht unterstuetzte MIDI-/Plugin-Makro \(detail).", "This song uses an unsupported MIDI or plug-in macro (\(detail)).")
             ))
         }
 
@@ -979,7 +1009,7 @@ enum ITCapabilityAnalyzer {
                 used: used,
                 support: .unsupported,
                 detail: extensionChunk.summary,
-                warning: "Unbekannter klangrelevanter \(extensionChunk.context.rawValue)-Chunk \(extensionChunk.id) wird ignoriert."
+                warning: PresentationLanguage.current.text("Unbekannter klangrelevanter \(extensionChunk.context.rawValue)-Chunk \(extensionChunk.id) wird ignoriert.", "Ignoring unknown \(extensionChunk.context.rawValue) chunk \(extensionChunk.id), which affects sound.")
             ))
         }
         if unknownHeaderFlags != 0 {
@@ -989,8 +1019,8 @@ enum ITCapabilityAnalyzer {
                 detected: true,
                 used: true,
                 support: .unsupported,
-                detail: "Unbekannte IT-Headerflags",
-                warning: String(format: "Unbekannte klangrelevante IT-Headerflags 0x%04X werden ignoriert.", unknownHeaderFlags)
+                detail: PresentationLanguage.current.text("Unbekannte IT-Headerflags", "Unknown IT header flags"),
+                warning: String(format: PresentationLanguage.current.text("Unbekannte klangrelevante IT-Headerflags 0x%04X werden ignoriert.", "Ignoring unknown IT header flags 0x%04X, which affect sound."), unknownHeaderFlags)
             ))
         }
         if unknownSpecialFlags != 0 {
@@ -1000,8 +1030,8 @@ enum ITCapabilityAnalyzer {
                 detected: true,
                 used: true,
                 support: .unsupported,
-                detail: "Unbekannte IT-Specialflags",
-                warning: String(format: "Unbekannte klangrelevante IT-Specialflags 0x%04X werden ignoriert.", unknownSpecialFlags)
+                detail: PresentationLanguage.current.text("Unbekannte IT-Specialflags", "Unknown IT special flags"),
+                warning: String(format: PresentationLanguage.current.text("Unbekannte klangrelevante IT-Specialflags 0x%04X werden ignoriert.", "Ignoring unknown IT special flags 0x%04X, which affect sound."), unknownSpecialFlags)
             ))
         }
         return ITCapabilityReport(findings: findings)
@@ -1036,35 +1066,35 @@ enum ITCapabilityAnalyzer {
                     appendUnsupportedInstrumentProperty(
                         field: field, instrument: instrument, value: value,
                         active: value > 0,
-                        detail: "individuelle Lautstaerkerampe",
+                        detail: PresentationLanguage.current.text("individuelle Lautstaerkerampe", "custom volume ramp"),
                         findings: &findings
                     )
                 case .resamplingMode:
                     appendUnsupportedInstrumentProperty(
                         field: field, instrument: instrument, value: value,
                         active: value >= 0 && value < 5,
-                        detail: "individueller Resampling-Modus",
+                        detail: PresentationLanguage.current.text("individueller Resampling-Modus", "custom resampling mode"),
                         findings: &findings
                     )
                 case .cutoffSwing:
                     appendUnsupportedInstrumentProperty(
                         field: field, instrument: instrument, value: value,
                         active: value > 0,
-                        detail: "zufaellige Filter-Cutoff-Abweichung",
+                        detail: PresentationLanguage.current.text("zufaellige Filter-Cutoff-Abweichung", "random filter cutoff variation"),
                         findings: &findings
                     )
                 case .resonanceSwing:
                     appendUnsupportedInstrumentProperty(
                         field: field, instrument: instrument, value: value,
                         active: value > 0,
-                        detail: "zufaellige Filter-Resonanz-Abweichung",
+                        detail: PresentationLanguage.current.text("zufaellige Filter-Resonanz-Abweichung", "random filter resonance variation"),
                         findings: &findings
                     )
                 case .filterMode:
                     appendUnsupportedInstrumentProperty(
                         field: field, instrument: instrument, value: value,
                         active: value == 1,
-                        detail: "Hochpass-Filtermodus",
+                        detail: PresentationLanguage.current.text("Hochpass-Filtermodus", "high-pass filter mode"),
                         findings: &findings
                     )
                 case .volumeEnvelopeReleaseNode, .panningEnvelopeReleaseNode,
@@ -1072,28 +1102,28 @@ enum ITCapabilityAnalyzer {
                     appendUnsupportedInstrumentProperty(
                         field: field, instrument: instrument, value: value,
                         active: value != 0xFF,
-                        detail: "Envelope-Release-Knoten",
+                        detail: PresentationLanguage.current.text("Envelope-Release-Knoten", "envelope release node"),
                         findings: &findings
                     )
                 case .pitchTempoLockInteger, .pitchTempoLockFraction:
                     appendUnsupportedInstrumentProperty(
                         field: field, instrument: instrument, value: value,
                         active: value != 0,
-                        detail: "Pitch-/Tempo-Lock",
+                        detail: PresentationLanguage.current.text("Pitch-/Tempo-Lock", "pitch/tempo lock"),
                         findings: &findings
                     )
                 case .extendedSampleMap:
                     appendUnsupportedInstrumentProperty(
                         field: field, instrument: instrument, value: value,
                         active: value != 0,
-                        detail: "erweiterte Sample-Map ueber 255 Samples",
+                        detail: PresentationLanguage.current.text("erweiterte Sample-Map ueber 255 Samples", "extended sample map with more than 255 samples"),
                         findings: &findings
                     )
                 case .otherKnown:
                     appendUnsupportedInstrumentProperty(
                         field: field, instrument: instrument, value: value,
                         active: true,
-                        detail: "weitere bekannte OpenMPT-Instrumenteigenschaft",
+                        detail: PresentationLanguage.current.text("weitere bekannte OpenMPT-Instrumenteigenschaft", "another known OpenMPT instrument property"),
                         findings: &findings
                     )
                 }
@@ -1117,7 +1147,7 @@ enum ITCapabilityAnalyzer {
             used: true,
             support: .differentPlayback,
             detail: "Instrument \(instrument): \(detail) (\(field.id)=\(value))",
-            warning: "Instrument \(instrument) verwendet \(detail) (\(field.id)=\(value)); Savage bildet diese Klangeigenschaft noch nicht exakt nach."
+            warning: PresentationLanguage.current.text("Instrument \(instrument) verwendet \(detail) (\(field.id)=\(value)); Savage bildet diese Klangeigenschaft noch nicht exakt nach.", "Instrument \(instrument) uses \(detail) (\(field.id)=\(value)). Savage does not yet reproduce this feature exactly.")
         ))
     }
 
@@ -1278,7 +1308,7 @@ enum ITCapabilityAnalyzer {
                         ) {
                             let command = String(format: "%02X", note.effectData)
                             usage.customMIDIMacroDetails.append(
-                                "Kanal \(channel + 1), Z\(command): \(detail)"
+                                PresentationLanguage.current.text("Kanal \(channel + 1), Z\(command): \(detail)", "Channel \(channel + 1), Z\(command): \(detail)")
                             )
                         }
                     }
@@ -1330,12 +1360,12 @@ enum ITCapabilityAnalyzer {
         guard let configuration else { return nil }
         let macro: String
         if parameter < 0x80 {
-            guard configuration.parameterizedMacros.indices.contains(selection) else { return "ungueltige Makrobank" }
+            guard configuration.parameterizedMacros.indices.contains(selection) else { return PresentationLanguage.current.text("ungueltige Makrobank", "invalid macro bank") }
             macro = configuration.parameterizedMacros[selection]
             if macro.lowercased() == "f0f000z" { return nil }
         } else {
             let index = parameter - 0x80
-            guard configuration.fixedMacros.indices.contains(index) else { return "ungueltiges Festmakro" }
+            guard configuration.fixedMacros.indices.contains(index) else { return PresentationLanguage.current.text("ungueltiges Festmakro", "invalid fixed macro") }
             macro = configuration.fixedMacros[index]
             if index < 16, macro.lowercased() == String(format: "F0F001%02X", index * 8).lowercased() {
                 return nil
@@ -1359,13 +1389,13 @@ enum ITCapabilityAnalyzer {
             samples: samples,
             instruments: instruments
         )
-        let name = state.behaviour?.displayName ?? "unbekanntes Bit \(state.bit)"
+        let name = state.behaviour?.displayName ?? PresentationLanguage.current.text("unbekanntes Bit \(state.bit)", "unknown bit \(state.bit)")
         let needsGenericWarning = support == .unsupported || support == .differentPlayback
         // Bits 94/97 werden durch das konkrete NREV/NREA/NREP-Instrumentfeld
         // bereits mit Instrumentnummer und Wert gemeldet. Eine zweite generische
         // Warnung wuerde denselben fehlenden Release-Knoten doppelt anzeigen.
         let warning = needsGenericWarning && ![94, 97].contains(state.bit)
-            ? "OpenMPT-Wiedergabeverhalten \(name) (Bit \(state.bit)) wird fuer diesen Song noch nicht unterstuetzt."
+            ? PresentationLanguage.current.text("OpenMPT-Wiedergabeverhalten \(name) (Bit \(state.bit)) wird fuer diesen Song noch nicht unterstuetzt.", "OpenMPT playback behavior \(name) (bit \(state.bit)) is not yet supported for this song.")
             : nil
         return ITCapabilityFinding(
             feature: .playBehaviour,

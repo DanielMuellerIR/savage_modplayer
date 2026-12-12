@@ -18,7 +18,7 @@ Dialog {
     font.pixelSize: 13
     modal: true
     standardButtons: Dialog.Close
-    title: "Gespeicherte Playlists"
+    title: qsTr("Gespeicherte Playlists")
 
     ColumnLayout {
         anchors.fill: parent
@@ -27,7 +27,7 @@ Dialog {
         Label {
             Layout.fillWidth: true
             color: secondary
-            text: "Die Listen verweisen auf Originaldateien und Archive. Musikdateien werden nicht dauerhaft kopiert."
+            text: qsTr("Die Listen verweisen auf Originaldateien und Archive. Musikdateien werden nicht dauerhaft kopiert.")
             wrapMode: Text.Wrap
         }
         SplitView {
@@ -43,7 +43,7 @@ Dialog {
                     required property var modelData
 
                     highlighted: playlistID === modelData.id
-                    text: modelData.name + "\n" + modelData.tracks.length + " Titel"
+                    text: modelData.name + "\n" + modelData.tracks.length + qsTr(" Titel")
                     width: ListView.view.width
 
                     onClicked: {
@@ -58,7 +58,7 @@ Dialog {
 
                 Label {
                     font.bold: true
-                    text: selectedPlaylist.name || "Eine Playlist auswählen."
+                    text: selectedPlaylist.name || qsTr("Eine Playlist auswählen.")
                 }
                 ListView {
                     Layout.fillHeight: true
@@ -111,7 +111,7 @@ Dialog {
                 RowLayout {
                     FormButton {
                         enabled: selectedPlaylist.tracks.length > 0
-                        text: "Playlist öffnen"
+                        text: qsTr("Playlist öffnen")
 
                         onClicked: {
                             send("playlistOpen", {
@@ -125,7 +125,7 @@ Dialog {
                     }
                     FormButton {
                         enabled: !!playlistID
-                        text: "Löschen…"
+                        text: qsTr("Löschen…")
 
                         onClicked: deletePlaylist.open()
                     }
@@ -137,11 +137,11 @@ Dialog {
                 id: newPlaylistName
 
                 Layout.fillWidth: true
-                placeholderText: "Name der Playlist"
+                placeholderText: qsTr("Name der Playlist")
             }
             FormButton {
                 enabled: !!playlistID && newPlaylistName.text.trim().length > 0
-                text: "Umbenennen"
+                text: qsTr("Umbenennen")
 
                 onClicked: send("playlistRename", {
                     playlist: playlistID,
@@ -150,7 +150,7 @@ Dialog {
             }
             FormButton {
                 enabled: newPlaylistName.text.trim().length > 0 && (library.visible || []).length > 0
-                text: "Aktuelle Titel speichern (" + (library.visible || []).length + ")"
+                text: qsTr("Aktuelle Titel speichern (") + (library.visible || []).length + ")"
 
                 onClicked: {
                     send("playlistSave", {
@@ -163,7 +163,7 @@ Dialog {
         Label {
             color: secondary
             font.pixelSize: 11 * dialog.fontScale
-            text: "Weitere Titel: Rechtsklick auf einen Titel → Zu Playlist hinzufügen."
+            text: qsTr("Weitere Titel: Rechtsklick auf einen Titel → Zu Playlist hinzufügen.")
         }
     }
     Dialog {
@@ -173,7 +173,7 @@ Dialog {
         anchors.centerIn: parent
         modal: true
         standardButtons: Dialog.Ok | Dialog.Cancel
-        title: "Playlist löschen?"
+        title: qsTr("Playlist löschen?")
         width: dialog.confirmationWidth
 
         onAccepted: {
@@ -185,7 +185,7 @@ Dialog {
         }
 
         Label {
-            text: "Nur die gespeicherte Liste wird entfernt. Musikdateien bleiben erhalten."
+            text: qsTr("Nur die gespeicherte Liste wird entfernt. Musikdateien bleiben erhalten.")
             width: parent.width
             wrapMode: Text.Wrap
         }

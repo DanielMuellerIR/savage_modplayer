@@ -25,7 +25,7 @@ zusätzlich `bsdtar` aus libarchive.
 ```
 
 Auf Debian/Ubuntu heißen die Qt-Baupakete typischerweise `qt6-base-dev`,
-`qt6-declarative-dev`, `qt6-multimedia-dev`; die QML-Laufzeitmodule müssen ebenfalls
+`qt6-declarative-dev`, `qt6-multimedia-dev` und `qt6-tools-dev`; die QML-Laufzeitmodule müssen ebenfalls
 installiert sein. Auf Arch sind dies `qt6-base`, `qt6-declarative` und
 `qt6-multimedia`. Der CMake-Bau meldet fehlende Entwicklungskomponenten.
 

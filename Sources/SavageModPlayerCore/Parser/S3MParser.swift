@@ -26,23 +26,41 @@ public class S3MParser {
         public var errorDescription: String? {
             switch self {
             case .fileTooSmall:
-                return "Datei zu klein für ein gültiges S3M-Modul."
+                return PresentationLanguage.current.text(
+                    "Datei zu klein für ein gültiges S3M-Modul.",
+                    "File is too small to be a valid S3M module.")
             case .invalidSignature:
-                return "Keine SCRM-Signatur — kein ScreamTracker-3-Modul."
+                return PresentationLanguage.current.text(
+                    "Keine SCRM-Signatur — kein ScreamTracker-3-Modul.",
+                    "Missing SCRM signature. This is not a Scream Tracker 3 module.")
             case .emptySong:
-                return "Leeres S3M-Modul: keine abspielbaren Songpositionen."
+                return PresentationLanguage.current.text(
+                    "Leeres S3M-Modul: keine abspielbaren Songpositionen.",
+                    "Empty S3M module: no playable song positions.")
             case .noChannels:
-                return "S3M-Modul ohne aktive PCM-Kanäle."
+                return PresentationLanguage.current.text(
+                    "S3M-Modul ohne aktive PCM-Kanäle.",
+                    "S3M module has no active PCM channels.")
             case .unsupportedDimensions(let detail):
-                return "Nicht unterstützte S3M-Abmessungen: \(detail)."
+                return PresentationLanguage.current.text(
+                    "Nicht unterstützte S3M-Abmessungen: \(detail).",
+                    "Unsupported S3M dimensions: \(detail).")
             case .resourceLimit(let detail):
-                return "S3M-Modul überschreitet das sichere Ressourcenlimit: \(detail)."
+                return PresentationLanguage.current.text(
+                    "S3M-Modul überschreitet das sichere Ressourcenlimit: \(detail).",
+                    "S3M module exceeds the resource limit: \(detail).")
             case .corruptInstrument(let detail):
-                return "Beschädigtes S3M-Instrument: \(detail)."
+                return PresentationLanguage.current.text(
+                    "Beschädigtes S3M-Instrument: \(detail).",
+                    "Invalid S3M instrument: \(detail).")
             case .corruptPattern(let detail):
-                return "Beschädigtes S3M-Pattern: \(detail)."
+                return PresentationLanguage.current.text(
+                    "Beschädigtes S3M-Pattern: \(detail).",
+                    "Invalid S3M pattern: \(detail).")
             case .truncatedSample(let instrument):
-                return "Abgeschnittenes S3M-Sample in Instrument \(instrument)."
+                return PresentationLanguage.current.text(
+                    "Abgeschnittenes S3M-Sample in Instrument \(instrument).",
+                    "Truncated S3M sample in instrument \(instrument).")
             }
         }
     }
@@ -97,7 +115,9 @@ public class S3MParser {
             throw ParserError.unsupportedDimensions("\(ordNum) Orders (Maximum \(maxOrders))")
         }
         guard insNum <= maxInstruments else {
-            throw ParserError.unsupportedDimensions("\(insNum) Instrumente (Maximum \(maxInstruments))")
+            throw ParserError.unsupportedDimensions(PresentationLanguage.current.text(
+                "\(insNum) Instrumente (Maximum \(maxInstruments))",
+                "\(insNum) instruments (maximum \(maxInstruments))"))
         }
         guard patNum <= maxPatterns else {
             throw ParserError.unsupportedDimensions("\(patNum) Patterns (Maximum \(maxPatterns))")
@@ -182,7 +202,9 @@ public class S3MParser {
             // abgeschnittenen Pointer still ein leeres Instrument.
             guard off >= payloadFloor, off <= data.count - 0x50 else {
                 throw ParserError.corruptInstrument(
-                    "Instrument \(i + 1): Header-Pointer liegt ausserhalb der Datei")
+                    PresentationLanguage.current.text(
+                        "Instrument \(i + 1): Header-Pointer liegt ausserhalb der Datei",
+                        "instrument \(i + 1): header pointer is outside the file"))
             }
             let type = byte(off)
             let hasSCRS = byte(off + 0x4C) == 0x53 && byte(off + 0x4D) == 0x43
@@ -193,7 +215,9 @@ public class S3MParser {
                 .trimmingCharacters(in: .whitespacesAndNewlines)
 
             if type == 1, !hasSCRS {
-                throw ParserError.corruptInstrument("Instrument \(i + 1): SCRS-Signatur fehlt")
+                throw ParserError.corruptInstrument(PresentationLanguage.current.text(
+                    "Instrument \(i + 1): SCRS-Signatur fehlt",
+                    "instrument \(i + 1): SCRS signature is missing"))
             }
             guard type == 1 else {
                 // Leer-/AdLib-Instrument: Platzhalter, damit die Indizes stimmen.
@@ -226,7 +250,9 @@ public class S3MParser {
                 .addingReportingOverflow(sampleByteCount)
             guard length == 0 || sampleOffset >= payloadFloor else {
                 throw ParserError.corruptInstrument(
-                    "Instrument \(i + 1): Sample-Pointer liegt im Dateikopf")
+                    PresentationLanguage.current.text(
+                        "Instrument \(i + 1): Sample-Pointer liegt im Dateikopf",
+                        "instrument \(i + 1): sample pointer is inside the file header"))
             }
             guard length == 0 || (
                     !frameSizeOverflow && !sampleSizeOverflow && !sampleEndOverflow
@@ -237,7 +263,9 @@ public class S3MParser {
 
             let (newTotalPCMFrames, pcmOverflow) = totalPCMFrames.addingReportingOverflow(length)
             guard !pcmOverflow, newTotalPCMFrames <= maxPCMFrames else {
-                throw ParserError.resourceLimit("mehr als \(maxPCMFrames) dekodierte PCM-Frames")
+                throw ParserError.resourceLimit(PresentationLanguage.current.text(
+                    "mehr als \(maxPCMFrames) dekodierte PCM-Frames",
+                    "more than \(maxPCMFrames) decoded PCM frames"))
             }
             totalPCMFrames = newTotalPCMFrames
 
@@ -280,7 +308,9 @@ public class S3MParser {
         let emptyNote = Note(instrument: 0, period: 0, effectId: 0, effectData: 0)
         let (patternCells, patternCellOverflow) = patNum.multipliedReportingOverflow(by: 64 * channelCount)
         guard !patternCellOverflow, patternCells <= maxPatternCells else {
-            throw ParserError.resourceLimit("zu viele Pattern-Zellen")
+            throw ParserError.resourceLimit(PresentationLanguage.current.text(
+                "zu viele Pattern-Zellen",
+                "too many pattern cells"))
         }
         var patterns = [Pattern]()
         patterns.reserveCapacity(patNum)
@@ -292,7 +322,9 @@ public class S3MParser {
                 let packedStart = para * 16
                 guard packedStart >= payloadFloor else {
                     throw ParserError.corruptPattern(
-                        "Pattern \(p): Pointer liegt im Dateikopf")
+                        PresentationLanguage.current.text(
+                            "Pattern \(p): Pointer liegt im Dateikopf",
+                            "pattern \(p): pointer is inside the file header"))
                 }
                 // Das Zwei-Byte-Längenfeld deklariert die Gesamtlänge des
                 // gepackten Patterns INKLUSIVE der beiden Längenbytes. Diese
@@ -305,7 +337,9 @@ public class S3MParser {
                 // Längenfeld; weniger kann strukturell kein volles Pattern sein.
                 guard declaredLength >= 2 + 64, packedStart + declaredLength <= data.count else {
                     throw ParserError.corruptPattern(
-                        "Pattern \(p): deklarierte Länge \(declaredLength) passt nicht zur Datei")
+                        PresentationLanguage.current.text(
+                            "Pattern \(p): deklarierte Länge \(declaredLength) passt nicht zur Datei",
+                            "pattern \(p): declared length \(declaredLength) does not fit the file"))
                 }
                 let dataEnd = packedStart + declaredLength
                 var pos = packedStart + 2
@@ -315,7 +349,9 @@ public class S3MParser {
                     // kein stilles "Rest bleibt leer".
                     guard pos < dataEnd else {
                         throw ParserError.corruptPattern(
-                            "Pattern \(p): endet nach Zeile \(row) statt 64")
+                            PresentationLanguage.current.text(
+                                "Pattern \(p): endet nach Zeile \(row) statt 64",
+                                "pattern \(p): ends after row \(row) instead of row 64"))
                     }
                     let what = byte(pos); pos += 1
                     if what == 0 {
@@ -330,7 +366,9 @@ public class S3MParser {
                     if what & 128 != 0 { needed += 2 }
                     guard pos + needed <= dataEnd else {
                         throw ParserError.corruptPattern(
-                            "Pattern \(p): Event in Zeile \(row) überschreitet die Pattern-Grenze")
+                            PresentationLanguage.current.text(
+                                "Pattern \(p): Event in Zeile \(row) überschreitet die Pattern-Grenze",
+                                "pattern \(p): event at row \(row) exceeds the pattern boundary"))
                     }
                     var noteByte = 255
                     var instByte = 0
@@ -501,7 +539,9 @@ public class S3MParser {
                 // als 64 Zeilen Stille weitergereicht werden.
                 guard v < patNum else {
                     throw ParserError.corruptPattern(
-                        "Order \(i) verweist auf nicht deklariertes Pattern \(v)")
+                        PresentationLanguage.current.text(
+                            "Order \(i) verweist auf nicht deklariertes Pattern \(v)",
+                            "order \(i) references undeclared pattern \(v)"))
                 }
                 patternTable.append(v)
             }

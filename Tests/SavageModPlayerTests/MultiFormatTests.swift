@@ -378,7 +378,8 @@ final class MultiFormatTests: XCTestCase {
     func testS3MRejectsOversizedHeaderTablesBeforeAllocating() {
         let cases: [(offset: Int, expected: S3MParser.ParserError)] = [
             (0x20, .unsupportedDimensions("65535 Orders (Maximum 256)")),
-            (0x22, .unsupportedDimensions("65535 Instrumente (Maximum 99)")),
+            (0x22, .unsupportedDimensions(PresentationLanguage.current.text(
+                    "65535 Instrumente (Maximum 99)", "65535 instruments (maximum 99)"))),
             (0x24, .unsupportedDimensions("65535 Patterns (Maximum 100)"))
         ]
 

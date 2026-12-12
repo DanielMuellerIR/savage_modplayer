@@ -83,15 +83,18 @@ class CLIContractTests(unittest.TestCase):
     def _run_raw(self, *args):
         return subprocess.run(
             [str(self.binary), str(self.module), *args],
-            capture_output=True, text=True, timeout=120)
+            capture_output=True, text=True, timeout=120, env=dict(os.environ, LC_ALL="de_DE.UTF-8"))
 
     def test_explicit_help_succeeds_without_input(self):
-        for option in ["--help", "-h"]:
-            result = subprocess.run([str(self.binary), option],
-                                    capture_output=True, text=True, timeout=5)
-            self.assertEqual(result.returncode, EXIT_OK)
-            self.assertIn("savage-cli", result.stdout)
-            self.assertEqual(result.stderr, "")
+        for locale, usage in [("de_DE.UTF-8", "<datei>"), ("en_US.UTF-8", "<file>")]:
+            for option in ["--help", "-h"]:
+                with self.subTest(locale=locale, option=option):
+                    result = subprocess.run([str(self.binary), option],
+                                            capture_output=True, text=True, timeout=5,
+                                            env=dict(os.environ, LC_ALL=locale))
+                    self.assertEqual(result.returncode, EXIT_OK)
+                    self.assertIn(f"savage-cli {usage}", result.stdout)
+                    self.assertEqual(result.stderr, "")
         missing = subprocess.run([str(self.binary)], capture_output=True, timeout=5)
         self.assertEqual(missing.returncode, EXIT_ARGUMENT)
 
@@ -210,7 +213,7 @@ class CLIContractTests(unittest.TestCase):
             with self.subTest(arguments=arguments):
                 result = subprocess.run(
                     [str(self.binary), str(fifo), *arguments],
-                    capture_output=True, text=True, timeout=5)
+                    capture_output=True, text=True, timeout=5, env=dict(os.environ, LC_ALL="de_DE.UTF-8"))
                 self.assertEqual(result.returncode, EXIT_RUNTIME)
                 self.assertIn("reguläre Datei", result.stderr)
 

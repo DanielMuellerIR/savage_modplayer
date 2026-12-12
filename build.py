@@ -93,14 +93,15 @@ def build(minify: bool = True, debug: bool = False) -> Path:
         css_src = minify_css(css_src)
         body_src = minify_html(body_src)
 
-    inline_src = modplayer_src + "\n" + app_src
+    localization_src = (SRC_DIR / 'localization.js').read_text()
+    inline_src = "\n".join((modplayer_src, localization_src, app_src))
     if minify:
         inline_src = minify_js(inline_src)
 
     worklet_literal = json.dumps(worklet_src).replace("<", r"\u003c")
     html = (
         '<!doctype html>'
-        '<html lang="de">'
+        '<html lang="en">'
         '<head>'
         '<meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'

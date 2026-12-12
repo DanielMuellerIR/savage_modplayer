@@ -100,7 +100,7 @@ Canvas {
         c.fill();
     }
 
-    Accessible.name: "Fallende Tracker-Noten über einer Klaviatur"
+    Accessible.name: qsTr("Fallende Tracker-Noten über einer Klaviatur")
     ToolTip.text: hoverText
     ToolTip.visible: hoverText !== ""
 

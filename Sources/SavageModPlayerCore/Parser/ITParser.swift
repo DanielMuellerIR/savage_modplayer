@@ -28,43 +28,81 @@ public enum ITParser {
         public var errorDescription: String? {
             switch self {
             case .fileTooSmall:
-                return "Datei zu klein für ein gültiges Impulse-Tracker-Modul."
+                return PresentationLanguage.current.text(
+                    "Datei zu klein für ein gültiges Impulse-Tracker-Modul.",
+                    "File is too small to be a valid Impulse Tracker module.")
             case .invalidSignature:
-                return "Keine IMPM-Signatur — kein Impulse-Tracker-Modul."
+                return PresentationLanguage.current.text(
+                    "Keine IMPM-Signatur — kein Impulse-Tracker-Modul.",
+                    "Missing IMPM signature. This is not an Impulse Tracker module.")
             case let .unsupportedCounts(orders, instruments, samples, patterns):
-                return "IT-Anzahlen außerhalb der sicheren Grenzen (Orders \(orders), Instrumente \(instruments), Samples \(samples), Patterns \(patterns))."
+                return PresentationLanguage.current.text(
+                    "IT-Anzahlen außerhalb der sicheren Grenzen (Orders \(orders), Instrumente \(instruments), Samples \(samples), Patterns \(patterns)).",
+                    "IT counts exceed safe limits (orders \(orders), instruments \(instruments), samples \(samples), patterns \(patterns)).")
             case let .invalidHeaderValue(field, value):
-                return "Ungültiger IT-Headerwert \(field)=\(value)."
+                return PresentationLanguage.current.text(
+                    "Ungültiger IT-Headerwert \(field)=\(value).",
+                    "Invalid IT header value \(field)=\(value).")
             case let .resourceLimitExceeded(resource):
-                return "IT-Modul überschreitet das sichere \(resource)-Budget."
+                return PresentationLanguage.current.text(
+                    "IT-Modul überschreitet das sichere \(resource)-Budget.",
+                    "IT module exceeds the safe allocation for \(resource).")
             case .emptySong:
-                return "Leeres IT-Modul: keine abspielbaren Songpositionen."
+                return PresentationLanguage.current.text(
+                    "Leeres IT-Modul: keine abspielbaren Songpositionen.",
+                    "Empty IT module: no playable song positions.")
             case let .invalidOrder(order):
-                return "Ungültiger IT-Orderwert \(order)."
+                return PresentationLanguage.current.text(
+                    "Ungültiger IT-Orderwert \(order).",
+                    "Invalid IT order value \(order).")
             case let .invalidOffset(kind, index, offset):
-                return "Ungültiger IT-Offset für \(kind) \(index): \(offset)."
+                return PresentationLanguage.current.text(
+                    "Ungültiger IT-Offset für \(kind) \(index): \(offset).",
+                    "Invalid IT offset for \(kind) \(index): \(offset).")
             case let .invalidPatternRows(pattern, rows):
-                return "IT-Pattern \(pattern) hat ungültige Zeilenzahl \(rows)."
+                return PresentationLanguage.current.text(
+                    "IT-Pattern \(pattern) hat ungültige Zeilenzahl \(rows).",
+                    "IT pattern \(pattern) has an invalid row count (\(rows)).")
             case let .invalidPatternValue(pattern, row, channel, field, value):
-                return "IT-Pattern \(pattern), Zeile \(row), Kanal \(channel): ungültiges Feld \(field)=\(value)."
+                return PresentationLanguage.current.text(
+                    "IT-Pattern \(pattern), Zeile \(row), Kanal \(channel): ungültiges Feld \(field)=\(value).",
+                    "IT pattern \(pattern), row \(row), channel \(channel): invalid field \(field)=\(value).")
             case let .truncatedPattern(pattern):
-                return "IT-Pattern \(pattern) ist abgeschnitten."
+                return PresentationLanguage.current.text(
+                    "IT-Pattern \(pattern) ist abgeschnitten.",
+                    "IT pattern \(pattern) is truncated.")
             case let .invalidInstrumentHeader(instrument):
-                return "IT-Instrument \(instrument) besitzt keinen gültigen IMPI-Header."
+                return PresentationLanguage.current.text(
+                    "IT-Instrument \(instrument) besitzt keinen gültigen IMPI-Header.",
+                    "IT instrument \(instrument) is missing a valid IMPI header.")
             case let .invalidInstrumentValue(instrument, field, value):
-                return "IT-Instrument \(instrument) hat einen ungültigen Wert \(field)=\(value)."
+                return PresentationLanguage.current.text(
+                    "IT-Instrument \(instrument) hat einen ungültigen Wert \(field)=\(value).",
+                    "IT instrument \(instrument) has an invalid value \(field)=\(value).")
             case let .invalidInstrumentEnvelope(instrument, envelope, reason):
-                return "IT-Instrument \(instrument) hat eine ungültige \(envelope)-Hüllkurve: \(reason)."
+                return PresentationLanguage.current.text(
+                    "IT-Instrument \(instrument) hat eine ungültige \(envelope)-Hüllkurve: \(reason).",
+                    "IT instrument \(instrument) has an invalid \(envelope) envelope: \(reason).")
             case let .invalidSampleHeader(sample):
-                return "IT-Sample \(sample) besitzt keinen gültigen IMPS-Header."
+                return PresentationLanguage.current.text(
+                    "IT-Sample \(sample) besitzt keinen gültigen IMPS-Header.",
+                    "IT sample \(sample) is missing a valid IMPS header.")
             case let .unsupportedSampleEncoding(sample, convertFlags):
-                return "IT-Sample \(sample) verwendet nicht unterstützte Convert-Flags 0x\(String(convertFlags, radix: 16))."
+                return PresentationLanguage.current.text(
+                    "IT-Sample \(sample) verwendet nicht unterstützte Convert-Flags 0x\(String(convertFlags, radix: 16)).",
+                    "IT sample \(sample) uses unsupported conversion flags 0x\(String(convertFlags, radix: 16)).")
             case let .invalidSampleLoop(sample, kind, start, end, length):
-                return "IT-Sample \(sample) hat einen ungültigen \(kind)-Loop \(start)..<\(end) bei Länge \(length)."
+                return PresentationLanguage.current.text(
+                    "IT-Sample \(sample) hat einen ungültigen \(kind)-Loop \(start)..<\(end) bei Länge \(length).",
+                    "IT sample \(sample) has an invalid \(kind) loop \(start)..<\(end) for a sample of length \(length).")
             case let .truncatedSample(sample):
-                return "IT-Sample \(sample) ist abgeschnitten."
+                return PresentationLanguage.current.text(
+                    "IT-Sample \(sample) ist abgeschnitten.",
+                    "IT sample \(sample) is truncated.")
             case let .invalidExtension(reason):
-                return "Ungueltige IT-/OpenMPT-Erweiterung: \(reason)."
+                return PresentationLanguage.current.text(
+                    "Ungueltige IT-/OpenMPT-Erweiterung: \(reason).",
+                    "Invalid IT/OpenMPT extension: \(reason).")
             }
         }
     }
@@ -466,7 +504,9 @@ public enum ITParser {
         if marker == "XTPM" || marker == "MPTX" {
             guard end <= reader.data.count - 120 else {
                 throw ParserError.invalidExtension(
-                    "abgeschnittene erweiterte Sample-Map von Instrument \(index)"
+                    PresentationLanguage.current.text(
+                        "abgeschnittene erweiterte Sample-Map von Instrument \(index)",
+                        "truncated extended sample map for instrument \(index)")
                 )
             }
             end += 120
@@ -475,7 +515,9 @@ public enum ITParser {
               try reader.string(end, length: 4) == "MSNI" else { return end }
         let size = try reader.dword(end + 4)
         guard size <= reader.data.count - end - 8 else {
-            throw ParserError.invalidExtension("abgeschnittener MSNI-Block von Instrument \(index)")
+            throw ParserError.invalidExtension(PresentationLanguage.current.text(
+                "abgeschnittener MSNI-Block von Instrument \(index)",
+                "truncated MSNI block for instrument \(index)"))
         }
         return end + 8 + size
     }
@@ -661,7 +703,9 @@ public enum ITParser {
             let value = try reader.byte(offset + 0x1F9 + node * 2)
             guard value <= 64, points.last.map({ tick >= $0.frame }) ?? true else {
                 throw ParserError.invalidInstrumentEnvelope(
-                    instrument: index, envelope: "Volume", reason: "ungültiger Knoten \(node)"
+                    instrument: index, envelope: "Volume", reason: PresentationLanguage.current.text(
+                        "ungültiger Knoten \(node)",
+                        "invalid node \(node)")
                 )
             }
             points.append(EnvelopePoint(frame: tick, value: value))
@@ -740,13 +784,17 @@ public enum ITParser {
         guard flags & ~allowedFlags == 0 else {
             throw ParserError.invalidInstrumentEnvelope(
                 instrument: instrument, envelope: name,
-                reason: "unbekannte Flags 0x\(String(flags, radix: 16))"
+                reason: PresentationLanguage.current.text(
+                    "unbekannte Flags 0x\(String(flags, radix: 16))",
+                    "unknown flags 0x\(String(flags, radix: 16))")
             )
         }
         let count = try reader.byte(offset + 1)
         guard count <= 25 else {
             throw ParserError.invalidInstrumentEnvelope(
-                instrument: instrument, envelope: name, reason: "\(count) Knoten"
+                instrument: instrument, envelope: name, reason: PresentationLanguage.current.text(
+                    "\(count) Knoten",
+                    "\(count) nodes")
             )
         }
         var points = [EnvelopePoint]()
@@ -757,7 +805,9 @@ public enum ITParser {
             let tick = try reader.word(offset + 7 + node * 3)
             guard value >= 0, value <= 64, points.last.map({ tick >= $0.frame }) ?? true else {
                 throw ParserError.invalidInstrumentEnvelope(
-                    instrument: instrument, envelope: name, reason: "ungültiger Knoten \(node)"
+                    instrument: instrument, envelope: name, reason: PresentationLanguage.current.text(
+                        "ungültiger Knoten \(node)",
+                        "invalid node \(node)")
                 )
             }
             points.append(EnvelopePoint(frame: tick, value: value))
@@ -791,20 +841,26 @@ public enum ITParser {
         guard flags & 0x01 != 0 else { return nil }
         guard !points.isEmpty else {
             throw ParserError.invalidInstrumentEnvelope(
-                instrument: instrument, envelope: name, reason: "aktiv, aber ohne Knoten"
+                instrument: instrument, envelope: name, reason: PresentationLanguage.current.text(
+                    "aktiv, aber ohne Knoten",
+                    "active but contains no nodes")
             )
         }
         if flags & 0x02 != 0 {
             guard loopStart <= loopEnd, loopEnd < points.count else {
                 throw ParserError.invalidInstrumentEnvelope(
-                    instrument: instrument, envelope: name, reason: "ungültiger Loop"
+                    instrument: instrument, envelope: name, reason: PresentationLanguage.current.text(
+                        "ungültiger Loop",
+                        "invalid loop")
                 )
             }
         }
         if flags & 0x04 != 0 {
             guard sustainStart <= sustainEnd, sustainEnd < points.count else {
                 throw ParserError.invalidInstrumentEnvelope(
-                    instrument: instrument, envelope: name, reason: "ungültiger Sustain-Bereich"
+                    instrument: instrument, envelope: name, reason: PresentationLanguage.current.text(
+                        "ungültiger Sustain-Bereich",
+                        "invalid sustain range")
                 )
             }
         }

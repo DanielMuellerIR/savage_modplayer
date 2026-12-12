@@ -11,7 +11,7 @@ Dialog {
     font.pixelSize: 13
     modal: true
     standardButtons: Dialog.Close
-    title: "Über Savage Mod Player"
+    title: qsTr("Über Savage Mod Player")
     width: 600
 
     Rectangle {
@@ -27,7 +27,7 @@ Dialog {
 
             Text {
                 color: "#e5503a"
-                text: "Software Failure. Press left mouse button to continue."
+                text: qsTr("Software Failure. Press left mouse button to continue.")
 
                 font {
                     family: "monospace"
@@ -45,7 +45,7 @@ Dialog {
             }
             Text {
                 color: "#e5503a"
-                text: "Savage Mod Player " + dialog.version + " · Daniel Müller\nEigenständige Swift-Replay-Engine · WTFPL"
+                text: "Savage Mod Player " + dialog.version + qsTr(" · Daniel Müller\nEigenständige Swift-Replay-Engine · WTFPL")
 
                 font {
                     family: "monospace"

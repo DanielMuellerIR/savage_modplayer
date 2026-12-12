@@ -10,15 +10,15 @@ extension MainView {
         savePanel.allowedContentTypes = [UTType.wav]
         let name = inst.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "sample_\(index)" : inst.name
         savePanel.nameFieldStringValue = name.replacingOccurrences(of: " ", with: "_") + ".wav"
-        savePanel.title = "Instrumenten-Sample als WAV sichern..."
+        savePanel.title = String(localized: "Instrumenten-Sample als WAV sichern...")
         
         savePanel.begin { response in
             if response == .OK, let destURL = savePanel.url {
                 do {
                     try coordinator.exportInstrumentToWav(mod: mod, index: index, destinationURL: destURL)
-                    self.errorMessage = "Sample \(index) exportiert!"
+                    self.errorMessage = String(localized: "Sample \(index) exportiert!")
                 } catch {
-                    self.errorMessage = "Fehler: \(error.localizedDescription)"
+                    self.errorMessage = String(localized: "Fehler: \(error.localizedDescription)")
                 }
             }
         }

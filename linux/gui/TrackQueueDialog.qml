@@ -13,7 +13,7 @@ Dialog {
     font.pixelSize: 13
     modal: true
     standardButtons: Dialog.Close
-    title: "Als Nächstes"
+    title: qsTr("Als Nächstes")
     width: 650
 
     ColumnLayout {
@@ -22,7 +22,7 @@ Dialog {
         Label {
             Layout.fillWidth: true
             color: secondary
-            text: "Eingereihte Titel haben Vorrang. Danach setzt sich die bisherige Playlist fort."
+            text: qsTr("Eingereihte Titel haben Vorrang. Danach setzt sich die bisherige Playlist fort.")
             wrapMode: Text.Wrap
         }
         ListView {
@@ -59,7 +59,7 @@ Dialog {
                     })
                 }
                 FormButton {
-                    text: "Entfernen"
+                    text: qsTr("Entfernen")
 
                     onClicked: send("queueRemove", {
                         text: modelData.id
@@ -68,7 +68,7 @@ Dialog {
             }
         }
         FormButton {
-            text: "Warteschlange leeren"
+            text: qsTr("Warteschlange leeren")
 
             onClicked: send("queueClear")
         }

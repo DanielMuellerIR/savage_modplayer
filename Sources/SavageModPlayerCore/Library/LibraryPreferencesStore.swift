@@ -21,10 +21,10 @@ public enum LibraryPreferencesError: Error, LocalizedError, Sendable {
     case unsupportedVersion(Int), invalidDocument, oversizedDocument, unreadable
     public var errorDescription: String? {
         switch self {
-        case .unsupportedVersion(let version): return "Die Bibliotheksdaten verwenden eine nicht unterstützte Version (\(version))."
-        case .invalidDocument: return "Die Bibliotheksdaten enthalten ungültige Einträge."
-        case .oversizedDocument: return "Die Bibliotheksdaten überschreiten die Größenbegrenzung."
-        case .unreadable: return "Die Bibliotheksdaten konnten nicht gelesen werden."
+        case .unsupportedVersion(let version): return PresentationLanguage.current.text("Die Bibliotheksdaten verwenden eine nicht unterstützte Version (\(version)).", "The library data uses an unsupported version (\(version)).")
+        case .invalidDocument: return PresentationLanguage.current.text("Die Bibliotheksdaten enthalten ungültige Einträge.", "The library data contains invalid entries.")
+        case .oversizedDocument: return PresentationLanguage.current.text("Die Bibliotheksdaten überschreiten die Größenbegrenzung.", "The library data exceeds the size limit.")
+        case .unreadable: return PresentationLanguage.current.text("Die Bibliotheksdaten konnten nicht gelesen werden.", "Could not read the library data.")
         }
     }
 }

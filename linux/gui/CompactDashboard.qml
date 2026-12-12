@@ -78,7 +78,7 @@ Flickable {
 
                     Text {
                         color: accent
-                        text: "JETZT LÄUFT"
+                        text: qsTr("JETZT LÄUFT")
 
                         font {
                             bold: true
@@ -110,7 +110,7 @@ Flickable {
                         Layout.fillWidth: true
                         color: secondary
                         font.pixelSize: 8 * textScale
-                        text: "♧  CPU-SPARMODUS  Pattern und Oszilloskope pausiert"
+                        text: qsTr("♧  CPU-SPARMODUS  Pattern und Oszilloskope pausiert")
                         wrapMode: Text.Wrap
                     }
                 }
@@ -122,7 +122,7 @@ Flickable {
                 rowSpacing: 10
 
                 Repeater {
-                    model: [[module.usedChannels || 0, "KANÄLE"], [(module.instruments || []).length, "INSTRUMENTE"], [module.patterns || 0, "PATTERN"], [(module.orders || []).length, "POSITIONEN"]]
+                    model: [[module.usedChannels || 0, qsTr("KANÄLE")], [(module.instruments || []).length, qsTr("INSTRUMENTE")], [module.patterns || 0, "PATTERN"], [(module.orders || []).length, qsTr("POSITIONEN")]]
 
                     Rectangle {
                         required property var modelData
@@ -177,7 +177,7 @@ Flickable {
 
                     Text {
                         color: secondary
-                        text: "KANALSTEUERUNG"
+                        text: qsTr("KANALSTEUERUNG")
 
                         font {
                             bold: true
@@ -255,7 +255,7 @@ Flickable {
                     PlayerCheckBox {
                         checked: sound.ledFilterActive || false
                         dark: dashboard.dark
-                        text: "LED FILTER"
+                        text: qsTr("LED-FILTER")
                         textScale: dashboard.textScale
 
                         onClicked: dashboard.setting("ledFilterActive", checked)
@@ -277,7 +277,7 @@ Flickable {
                         anchors.verticalCenter: parent.verticalCenter
                         color: secondary
                         font.pixelSize: 9 * textScale
-                        text: "LOOP:"
+                        text: qsTr("WIEDERHOLEN:")
                     }
                     FormCombo {
                         currentIndex: ({
@@ -286,7 +286,7 @@ Flickable {
                                 none: 2
                             })[loopMode] || 0
                         font.pixelSize: 11
-                        model: ["Wiederhole Playlist", "Wiederhole Song", "Einmal abspielen"]
+                        model: [qsTr("Playlist wiederholen"), qsTr("Titel wiederholen"), qsTr("Einmal abspielen")]
                         width: 167
 
                         onActivated: dashboard.setting("loop", ["playlist", "track", "none"][currentIndex])

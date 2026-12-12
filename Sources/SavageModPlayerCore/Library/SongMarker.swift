@@ -54,10 +54,10 @@ public enum SongMarkerStoreError: Error, LocalizedError, Sendable {
     case unsupportedVersion, invalidDocument, oversized, unreadable
     public var errorDescription: String? {
         switch self {
-        case .unsupportedVersion: "Die Songstellen verwenden eine nicht unterstützte Speicherversion."
-        case .invalidDocument: "Die Songstellen enthalten ungültige Daten."
-        case .oversized: "Die Songstellen überschreiten die Speichergrenze."
-        case .unreadable: "Die Songstellen konnten nicht gelesen werden."
+        case .unsupportedVersion: PresentationLanguage.current.text("Die Songstellen verwenden eine nicht unterstützte Speicherversion.", "The song markers use an unsupported storage version.")
+        case .invalidDocument: PresentationLanguage.current.text("Die Songstellen enthalten ungültige Daten.", "The song markers contain invalid data.")
+        case .oversized: PresentationLanguage.current.text("Die Songstellen überschreiten die Speichergrenze.", "The song markers exceed the storage limit.")
+        case .unreadable: PresentationLanguage.current.text("Die Songstellen konnten nicht gelesen werden.", "Could not read the song markers.")
         }
     }
 }

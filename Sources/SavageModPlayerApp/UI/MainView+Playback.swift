@@ -38,7 +38,7 @@ extension MainView {
             coordinator.play()
             return coordinator.isPlaying
         } missing: { track in
-            errorMessage = "Der nächste Titel ist nicht mehr erreichbar: \(track.displayName)"
+            errorMessage = String(localized: "Der nächste Titel ist nicht mehr erreichbar: \(track.displayName)")
         }
         playlistPlayback = navigation
         return advanced

@@ -4,8 +4,9 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_
 file(STRINGS "../../VERSION" SAVAGE_VERSION LIMIT_COUNT 1)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_AUTOMOC ON)
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 DBus Network Multimedia)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Qml Quick QuickControls2 DBus Network Multimedia LinguistTools)
 qt_add_executable(savage-mod-player main.cpp VideoRenderer.cpp MediaControls.cpp UpdateController.cpp)
+qt_add_translations(savage-mod-player TS_FILES translations/savage_en.ts RESOURCE_PREFIX "/i18n")
 target_compile_definitions(savage-mod-player PRIVATE SAVAGE_VERSION="${SAVAGE_VERSION}")
 target_link_libraries(savage-mod-player PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::DBus Qt6::Network)
 qt_add_resources(savage-mod-player interface PREFIX "/" FILES

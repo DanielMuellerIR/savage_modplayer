@@ -467,7 +467,7 @@ class DesktopEngineTests(unittest.TestCase):
         output = self.root / "missing.mov"
         engine.send("videoExport", path=str(output), width=320, height=180, fps=30, seconds=0.05)
         error = engine.wait("error", timeout=15)
-        self.assertIn("FFmpeg fehlt", error["message"])
+        self.assertIn("FFmpeg", error["message"])
         self.assertFalse(output.exists())
 
 

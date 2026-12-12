@@ -35,16 +35,16 @@ public enum CollectionSyncTransportError: Error, Equatable, LocalizedError, Send
     case invalidResponse, serviceFailure
     public var errorDescription: String? {
         switch self {
-        case .missingRecord: "Für diese Sammlung wurde noch kein Cloud-Stand gefunden."
+        case .missingRecord: PresentationLanguage.current.text("Für diese Sammlung wurde noch kein Cloud-Stand gefunden.", "No cloud snapshot was found for this collection.")
         case .configurationRequired:
-            "Der Cloud-Abgleich ist für diese Anwendung noch nicht vollständig eingerichtet."
-        case .conflict: "Der Cloud-Stand wurde inzwischen geändert. Bitte erneut abgleichen."
-        case .accountUnavailable: "Das iCloud-Konto ist momentan nicht verfügbar."
-        case .quotaExceeded: "Der verfügbare iCloud-Speicher reicht für den Abgleich nicht aus."
+            PresentationLanguage.current.text("Der Cloud-Abgleich ist für diese Anwendung noch nicht vollständig eingerichtet.", "Cloud sync has not been fully configured for this app.")
+        case .conflict: PresentationLanguage.current.text("Der Cloud-Stand wurde inzwischen geändert. Bitte erneut abgleichen.", "The cloud snapshot has changed. Please sync again.")
+        case .accountUnavailable: PresentationLanguage.current.text("Das iCloud-Konto ist momentan nicht verfügbar.", "The iCloud account is currently unavailable.")
+        case .quotaExceeded: PresentationLanguage.current.text("Der verfügbare iCloud-Speicher reicht für den Abgleich nicht aus.", "There is not enough available iCloud storage to sync.")
         case .temporarilyUnavailable:
-            "Der Cloud-Dienst ist momentan nicht erreichbar. Bitte später erneut versuchen."
-        case .invalidResponse: "Der Cloud-Dienst hat keinen gültigen Abgleichstand geliefert."
-        case .serviceFailure: "Der Cloud-Abgleich konnte nicht abgeschlossen werden."
+            PresentationLanguage.current.text("Der Cloud-Dienst ist momentan nicht erreichbar. Bitte später erneut versuchen.", "The cloud service is currently unreachable. Please try again later.")
+        case .invalidResponse: PresentationLanguage.current.text("Der Cloud-Dienst hat keinen gültigen Abgleichstand geliefert.", "The cloud service returned an invalid sync snapshot.")
+        case .serviceFailure: PresentationLanguage.current.text("Der Cloud-Abgleich konnte nicht abgeschlossen werden.", "Cloud sync could not be completed.")
         }
     }
 }

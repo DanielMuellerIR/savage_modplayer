@@ -23,11 +23,11 @@ public enum SectionLoopError: Error, LocalizedError, Sendable, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .invalidSection: "Der A/B-Bereich oder die Samplerate ist ungültig."
-        case .unreachableStart: "Der Song erreicht den gewählten Anfang A nicht."
-        case .unreachableEnd: "Der Song erreicht das gewählte Ende B nach A nicht."
-        case .budgetExceeded: "Der A/B-Bereich wurde innerhalb der Vorbereitungsgrenze nicht erreicht."
-        case .sampleRateChanged: "Die Audioausgabe hat sich geändert. Bitte A/B erneut vorbereiten."
+        case .invalidSection: PresentationLanguage.current.text("Der A/B-Bereich oder die Samplerate ist ungültig.", "The A/B range or sample rate is invalid.")
+        case .unreachableStart: PresentationLanguage.current.text("Der Song erreicht den gewählten Anfang A nicht.", "The song does not reach the selected start A.")
+        case .unreachableEnd: PresentationLanguage.current.text("Der Song erreicht das gewählte Ende B nach A nicht.", "The song does not reach the selected end B after A.")
+        case .budgetExceeded: PresentationLanguage.current.text("Der A/B-Bereich wurde innerhalb der Vorbereitungsgrenze nicht erreicht.", "The A/B range was not reached within the preparation limit.")
+        case .sampleRateChanged: PresentationLanguage.current.text("Die Audioausgabe hat sich geändert. Bitte A/B erneut vorbereiten.", "The audio output has changed. Please prepare A/B again.")
         }
     }
 }

@@ -36,7 +36,7 @@ Dialog {
     height: 560
     modal: true
     standardButtons: Dialog.Close
-    title: "Klang"
+    title: qsTr("Klang")
     width: 440
 
     ColumnLayout {
@@ -45,7 +45,7 @@ Dialog {
 
         Label {
             Layout.fillWidth: true
-            text: dialog.editingDefaults ? "Globale Klangvorgaben" : moduleInfo.title || "Kein Song geladen"
+            text: dialog.editingDefaults ? qsTr("Globale Klangvorgaben") : moduleInfo.title || qsTr("Kein Song geladen")
             wrapMode: Text.Wrap
 
             font {
@@ -58,12 +58,12 @@ Dialog {
             currentIndex: dialog.editingDefaults ? 1 : 0
 
             TabButton {
-                text: "Dieser Titel"
+                text: qsTr("Dieser Titel")
 
                 onClicked: dialog.editingDefaults = false
             }
             TabButton {
-                text: "Globale Vorgaben"
+                text: qsTr("Globale Vorgaben")
 
                 onClicked: dialog.editingDefaults = true
             }
@@ -83,25 +83,25 @@ Dialog {
                 Label {
                     Layout.fillWidth: true
                     color: secondary
-                    text: dialog.editingDefaults ? "Diese Vorgaben gelten für alle Titel ohne passenden Override." : "Jeder Titelwert ersetzt nur seine passende globale Vorgabe."
+                    text: dialog.editingDefaults ? qsTr("Diese Vorgaben gelten für alle Titel ohne passenden Override.") : qsTr("Jeder Titelwert ersetzt nur seine passende globale Vorgabe.")
                     wrapMode: Text.Wrap
                 }
                 Repeater {
                     model: [
                         {
                             key: "palClock",
-                            label: "MOD-Clock",
+                            label: qsTr("MOD-Clock"),
                             choices: ["PAL", "NTSC"]
                         },
                         {
                             key: "useInterpolation",
-                            label: "Lineare Interpolation",
-                            choices: ["Ein", "Aus"]
+                            label: qsTr("Lineare Interpolation"),
+                            choices: [qsTr("Ein"), qsTr("Aus")]
                         },
                         {
                             key: "ledFilterActive",
-                            label: "LED-Ausgabefilter",
-                            choices: ["Ein", "Aus"]
+                            label: qsTr("LED-Ausgabefilter"),
+                            choices: [qsTr("Ein"), qsTr("Aus")]
                         }
                     ]
 
@@ -119,7 +119,7 @@ Dialog {
                             Layout.fillWidth: true
                             currentIndex: dialog.editingDefaults ? (preferences[modelData.key] === false ? 1 : 0) : (moduleInfo.trackSettings || {})[modelData.key] === undefined ? 0 : ((moduleInfo.trackSettings || {})[modelData.key] ? 1 : 2)
                             enabled: dialog.editingDefaults || !!moduleInfo.sourceID
-                            model: dialog.editingDefaults ? modelData.choices : ["Globale Vorgabe"].concat(modelData.choices)
+                            model: dialog.editingDefaults ? modelData.choices : [qsTr("Globale Vorgabe")].concat(modelData.choices)
 
                             onActivated: dialog.update(modelData.key, dialog.editingDefaults ? currentIndex === 0 : currentIndex === 0 ? null : currentIndex === 1)
                         }
@@ -128,7 +128,7 @@ Dialog {
                 Label {
                     Layout.fillWidth: true
                     color: secondary
-                    text: "Dieses Format verwendet ein festes Frequenzmodell; PAL/NTSC ist nicht anwendbar."
+                    text: qsTr("Dieses Format verwendet ein festes Frequenzmodell; PAL/NTSC ist nicht anwendbar.")
                     visible: !dialog.editingDefaults && !moduleInfo.amigaClock
                     wrapMode: Text.Wrap
                 }
@@ -137,13 +137,13 @@ Dialog {
                     checked: (moduleInfo.trackSettings || {}).stereoSeparation !== undefined
                     dark: dialog.darkTheme
                     enabled: !!moduleInfo.sourceID
-                    text: "Stereoabstand für diesen Titel"
+                    text: qsTr("Stereoabstand für diesen Titel")
                     visible: !dialog.editingDefaults
 
                     onClicked: dialog.update("stereoSeparation", checked ? (sound.stereoSeparation === undefined ? .8 : sound.stereoSeparation) : null)
                 }
                 Label {
-                    text: "Separation: " + Math.round((dialog.editingDefaults ? (preferences.stereoSeparation === undefined ? .8 : preferences.stereoSeparation) : (sound.stereoSeparation || 0)) * 100) + " %"
+                    text: qsTr("Separation: ") + Math.round((dialog.editingDefaults ? (preferences.stereoSeparation === undefined ? .8 : preferences.stereoSeparation) : (sound.stereoSeparation || 0)) * 100) + " %"
                 }
                 PlayerSlider {
                     Layout.fillWidth: true
@@ -159,7 +159,7 @@ Dialog {
         }
         FormButton {
             enabled: !!moduleInfo.sourceID
-            text: "Titel zurücksetzen"
+            text: qsTr("Titel zurücksetzen")
             visible: !dialog.editingDefaults
 
             onClicked: send("trackSettings", {

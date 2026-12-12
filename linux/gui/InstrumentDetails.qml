@@ -24,11 +24,11 @@ ColumnLayout {
     }
     Label {
         color: secondary
-        text: "Fadeout: " + (details.fadeout || 0)
+        text: qsTr("Fadeout: ") + (details.fadeout || 0)
     }
     Label {
         color: secondary
-        text: "Keine aktivierten Hüllkurven gespeichert."
+        text: qsTr("Keine aktivierten Hüllkurven gespeichert.")
         visible: !details.volumeEnvelope && !details.panningEnvelope && !details.pitchEnvelope
     }
     Repeater {
@@ -44,9 +44,9 @@ ColumnLayout {
             Label {
                 font.bold: true
                 text: ({
-                        volumeEnvelope: "Lautstärke-Hüllkurve",
-                        panningEnvelope: "Panning-Hüllkurve",
-                        pitchEnvelope: "Tonhöhe / Filter"
+                        volumeEnvelope: qsTr("Lautstärke-Hüllkurve"),
+                        panningEnvelope: qsTr("Panning-Hüllkurve"),
+                        pitchEnvelope: qsTr("Tonhöhe / Filter")
                     })[modelData]
             }
             Canvas {
@@ -109,7 +109,7 @@ ColumnLayout {
                 onWidthChanged: requestPaint()
             }
             FormButton {
-                text: pointList.visible ? "Hüllkurvenpunkte ▴" : "Hüllkurvenpunkte ▾"
+                text: pointList.visible ? qsTr("Hüllkurvenpunkte ▴") : qsTr("Hüllkurvenpunkte ▾")
 
                 onClicked: pointList.visible = !pointList.visible
             }
@@ -126,7 +126,7 @@ ColumnLayout {
                         required property var modelData
 
                         font.family: "monospace"
-                        text: "Tick " + modelData.frame + " · Wert " + modelData.value
+                        text: "Tick " + modelData.frame + qsTr(" · Wert ") + modelData.value
                     }
                 }
             }
@@ -138,18 +138,18 @@ ColumnLayout {
     }
     Label {
         font.bold: true
-        text: "Auto-Vibrato"
+        text: qsTr("Auto-Vibrato")
         visible: !!details.autoVibrato
     }
     Label {
         Layout.fillWidth: true
-        text: "Wellenform: " + ["Sinus", "Rechteck", "Rampe", "Umgekehrte Rampe"][(details.autoVibrato || {}).type || 0] + " · Anlauf: " + ((details.autoVibrato || {}).sweep || 0) + " · Tiefe / Rate: " + ((details.autoVibrato || {}).depth || 0) + " / " + ((details.autoVibrato || {}).rate || 0)
+        text: qsTr("Wellenform: ") + [qsTr("Sinus"), qsTr("Rechteck"), qsTr("Rampe"), qsTr("Umgekehrte Rampe")][(details.autoVibrato || {}).type || 0] + qsTr(" · Anlauf: ") + ((details.autoVibrato || {}).sweep || 0) + qsTr(" · Tiefe / Rate: ") + ((details.autoVibrato || {}).depth || 0) + " / " + ((details.autoVibrato || {}).rate || 0)
         visible: !!details.autoVibrato
         wrapMode: Text.Wrap
     }
     Label {
         font.bold: true
-        text: "Tastenzuordnung"
+        text: qsTr("Tastenzuordnung")
     }
     Repeater {
         model: details.keyZones || []
@@ -157,7 +157,7 @@ ColumnLayout {
         Label {
             required property var modelData
 
-            text: modelData.start + "–" + modelData.end + " → " + modelData.targetStart + "–" + modelData.targetEnd + " · " + (modelData.sample || "kein Sample")
+            text: modelData.start + "–" + modelData.end + " → " + modelData.targetStart + "–" + modelData.targetEnd + " · " + (modelData.sample || qsTr("kein Sample"))
         }
     }
     Repeater {
@@ -172,22 +172,22 @@ ColumnLayout {
                 Layout.fillWidth: true
                 color: secondary
                 text: ({
-                        newNoteAction: "Neue Note (NNA)",
-                        duplicateCheckType: "Duplikatprüfung",
-                        duplicateCheckAction: "Duplikataktion",
-                        globalVolume: "Globale Instrumentlautstärke",
-                        defaultPanning: "Standard-Panning",
-                        pitchPanSeparation: "Pitch-Pan-Separation",
-                        pitchPanCenter: "Pitch-Pan-Zentrum",
-                        randomVolumeVariation: "Zufalls-Lautstärke",
-                        randomPanningVariation: "Zufalls-Panning",
-                        initialFilterCutoff: "Filter-Cutoff",
-                        initialFilterResonance: "Filterresonanz",
-                        midiChannel: "MIDI-Kanal",
-                        midiProgram: "MIDI-Programm",
-                        midiBank: "MIDI-Bank",
-                        pluginSlot: "Plugin-Slot",
-                        midiPitchWheelDepth: "MIDI-Pitchwheel-Tiefe"
+                        newNoteAction: qsTr("Neue Note (NNA)"),
+                        duplicateCheckType: qsTr("Duplikatprüfung"),
+                        duplicateCheckAction: qsTr("Duplikataktion"),
+                        globalVolume: qsTr("Globale Instrumentlautstärke"),
+                        defaultPanning: qsTr("Standard-Panning"),
+                        pitchPanSeparation: qsTr("Pitch-Pan-Separation"),
+                        pitchPanCenter: qsTr("Pitch-Pan-Zentrum"),
+                        randomVolumeVariation: qsTr("Zufalls-Lautstärke"),
+                        randomPanningVariation: qsTr("Zufalls-Panning"),
+                        initialFilterCutoff: qsTr("Filter-Cutoff"),
+                        initialFilterResonance: qsTr("Filterresonanz"),
+                        midiChannel: qsTr("MIDI-Kanal"),
+                        midiProgram: qsTr("MIDI-Programm"),
+                        midiBank: qsTr("MIDI-Bank"),
+                        pluginSlot: qsTr("Plugin-Slot"),
+                        midiPitchWheelDepth: qsTr("MIDI-Pitchwheel-Tiefe")
                     })[modelData] || modelData
             }
             Label {

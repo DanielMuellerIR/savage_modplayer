@@ -85,14 +85,14 @@ public enum NoteRainVideoError: Error, LocalizedError, Equatable, Sendable {
     case encodingFailed(String)
     public var errorDescription: String? {
         switch self {
-        case .invalidOptions: "Die Einstellungen für den Videoexport sind ungültig."
-        case .invalidDestination: "Das Ziel muss eine neue MOV-Datei in einem vorhandenen Ordner sein."
-        case .destinationExists: "Die Zieldatei existiert bereits. Bitte einen neuen Namen wählen."
-        case .emptyOutput: "Das Modul hat keine exportierbaren Audioframes geliefert."
-        case .encoderStalled: "Der Videoencoder verarbeitet keine weiteren Daten."
-        case .tooManyNotes: "Die Notendarstellung überschreitet die begrenzte Ereignismenge."
-        case .nonFiniteAudio: "Der Renderer hat einen ungültigen Audiopegel geliefert."
-        case .encodingFailed(let detail): "Das Video konnte nicht geschrieben werden: \(detail)"
+        case .invalidOptions: PresentationLanguage.current.text("Die Einstellungen für den Videoexport sind ungültig.", "The video export settings are invalid.")
+        case .invalidDestination: PresentationLanguage.current.text("Das Ziel muss eine neue MOV-Datei in einem vorhandenen Ordner sein.", "The destination must be a new MOV file in an existing folder.")
+        case .destinationExists: PresentationLanguage.current.text("Die Zieldatei existiert bereits. Bitte einen neuen Namen wählen.", "The output file already exists. Choose a new name.")
+        case .emptyOutput: PresentationLanguage.current.text("Das Modul hat keine exportierbaren Audioframes geliefert.", "The module produced no audio frames to export.")
+        case .encoderStalled: PresentationLanguage.current.text("Der Videoencoder verarbeitet keine weiteren Daten.", "The video encoder stopped accepting data.")
+        case .tooManyNotes: PresentationLanguage.current.text("Die Notendarstellung überschreitet die begrenzte Ereignismenge.", "The note visualization exceeds the event limit.")
+        case .nonFiniteAudio: PresentationLanguage.current.text("Der Renderer hat einen ungültigen Audiopegel geliefert.", "The renderer produced an invalid audio level.")
+        case .encodingFailed(let detail): PresentationLanguage.current.text("Das Video konnte nicht geschrieben werden: \(detail)", "Could not write the video: \(detail)")
         }
     }
 }

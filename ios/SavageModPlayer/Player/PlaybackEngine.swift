@@ -426,16 +426,16 @@ final class PlaybackEngine: ObservableObject {
         currentIndex = -1
         activeFormat = nil
         playbackSettings.setContext(sourceID: nil, format: nil)
-        errorMessage = "Kein Titel der Liste liess sich laden."
+        errorMessage = String(localized: "Kein Titel der Liste liess sich laden.")
         updateNowPlaying(force: true)
     }
 
     private static func skipMessage(for skipped: [String]) -> String? {
         guard !skipped.isEmpty else { return nil }
         if skipped.count == 1 {
-            return "„\(skipped[0])“ liess sich nicht laden und wurde übersprungen."
+            return String(localized: "„\(skipped[0])“ liess sich nicht laden und wurde übersprungen.")
         }
-        return "\(skipped.count) Titel liessen sich nicht laden und wurden übersprungen."
+        return String(localized: "\(skipped.count) Titel liessen sich nicht laden und wurden übersprungen.")
     }
 
     // Wie ein Ladeversuch ausging.
@@ -477,7 +477,7 @@ final class PlaybackEngine: ObservableObject {
         case .cancelled:
             return .cancelled
         case .failed(let reason):
-            return .failed("„\(track.displayName)“ konnte nicht geladen werden: \(reason)")
+            return .failed(String(localized: "„\(track.displayName)“ konnte nicht geladen werden: \(reason)"))
         case .ready(let mod, let duration):
             let fallbackName = (track.displayName as NSString).deletingPathExtension
             // Die Dauer ist schon gemessen; setMod muss den Sequencer dafuer

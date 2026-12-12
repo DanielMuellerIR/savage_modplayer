@@ -173,7 +173,7 @@ final class ITOpenMPTCompatibilityTests: XCTestCase {
         ))
         XCTAssertEqual(used.compatibilityWarnings.count, 1)
         XCTAssertTrue(used.compatibilityWarnings[0].contains("Instrument 1"))
-        XCTAssertTrue(used.compatibilityWarnings[0].contains("Resampling"))
+        XCTAssertTrue(used.compatibilityWarnings[0].localizedCaseInsensitiveContains("Resampling"))
     }
 
     func testMIDIRoutingAndPluginWarningsRequireActualPatternUse() throws {
@@ -191,8 +191,8 @@ final class ITOpenMPTCompatibilityTests: XCTestCase {
             instruments: [midiInstrument],
             patternRows: [[0x81, 0x03, 60, 1]]
         ))
-        XCTAssertEqual(used.compatibilityWarnings.filter { $0.contains("MIDI-Kanal 7") }.count, 1)
-        XCTAssertEqual(used.compatibilityWarnings.filter { $0.contains("Pitchsteuerung") }.count, 1)
+        XCTAssertEqual(used.compatibilityWarnings.filter { $0.contains(PresentationLanguage.current.text("MIDI-Kanal 7", "MIDI channel 7")) }.count, 1)
+        XCTAssertEqual(used.compatibilityWarnings.filter { $0.contains(PresentationLanguage.current.text("Pitchsteuerung", "pitch control")) }.count, 1)
 
         let plugin = try ITParser.parse(data: makeIT(
             flags: 0x0005,
@@ -201,7 +201,7 @@ final class ITOpenMPTCompatibilityTests: XCTestCase {
             endExtensions: instrumentExtensions([(".PiM", 1, [3])])
         ))
         XCTAssertEqual(plugin.compatibilityWarnings.count, 1)
-        XCTAssertTrue(plugin.compatibilityWarnings[0].contains("Plugin-Slot 3"))
+        XCTAssertTrue(plugin.compatibilityWarnings[0].contains(PresentationLanguage.current.text("Plugin-Slot 3", "plug-in slot 3")))
     }
 
     func testLegacyEmbeddedXTPMAndMSNIAreBoundToInstrumentOffset() throws {
@@ -219,7 +219,7 @@ final class ITOpenMPTCompatibilityTests: XCTestCase {
         ))
         XCTAssertEqual(module.instruments[1]?.itProperties?.pluginSlot, 4)
         XCTAssertEqual(module.compatibilityWarnings.count, 1)
-        XCTAssertTrue(module.compatibilityWarnings[0].contains("Plugin-Slot 4"))
+        XCTAssertTrue(module.compatibilityWarnings[0].contains(PresentationLanguage.current.text("Plugin-Slot 4", "plug-in slot 4")))
         XCTAssertTrue(module.itProperties?.openMPTExtensions?.chunks.contains {
             $0.id == "MSNI" && $0.context == .instrument
         } == true)
@@ -230,7 +230,7 @@ final class ITOpenMPTCompatibilityTests: XCTestCase {
             endExtensions: songExtensions([("ABCD", [1, 2, 3])])
         ))
         XCTAssertEqual(module.compatibilityWarnings.count, 1)
-        XCTAssertTrue(module.compatibilityWarnings[0].contains("song-Chunk ABCD"))
+        XCTAssertTrue(module.compatibilityWarnings[0].contains(PresentationLanguage.current.text("song-Chunk ABCD", "song chunk ABCD")))
     }
 
     func testKnownLegacyModPlugMetadataAndEmptyRoutingStayQuiet() throws {
@@ -261,7 +261,7 @@ final class ITOpenMPTCompatibilityTests: XCTestCase {
             endExtensions: extensions
         ))
         XCTAssertEqual(used.compatibilityWarnings.count, 1)
-        XCTAssertTrue(used.compatibilityWarnings[0].contains("Bit 49"))
+        XCTAssertTrue(used.compatibilityWarnings[0].contains(PresentationLanguage.current.text("Bit 49", "bit 49")))
         XCTAssertTrue(used.compatibilityWarnings[0].contains("itPatternLoopWithJumpsOld"))
     }
 
@@ -301,7 +301,7 @@ final class ITOpenMPTCompatibilityTests: XCTestCase {
         XCTAssertTrue(finding.used)
         XCTAssertEqual(module.compatibilityWarnings.count, 1)
         XCTAssertTrue(module.compatibilityWarnings[0].contains("Instrument 1"))
-        XCTAssertTrue(module.compatibilityWarnings[0].contains("Release-Knoten"))
+        XCTAssertTrue(module.compatibilityWarnings[0].contains(PresentationLanguage.current.text("Release-Knoten", "release node")))
     }
 
     func testTruncatedStructuredExtensionChunksFailDeterministically() {

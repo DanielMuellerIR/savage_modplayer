@@ -94,7 +94,8 @@ struct BatchWAVExportView: View {
             if model.isRunning {
                 let progress = model.progress
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Titel \((progress?.itemIndex ?? 0) + 1) von \(progress?.itemCount ?? chosenItems.count): \(progress?.sourceName ?? "Vorbereitung …")")
+                    let sourceName = progress?.sourceName ?? String(localized: "Vorbereitung …")
+                    Text("Titel \((progress?.itemIndex ?? 0) + 1) von \(progress?.itemCount ?? chosenItems.count): \(sourceName)")
                         .lineLimit(2)
                     ProgressView(value: progress?.fraction ?? 0).accessibilityIdentifier("batchExportProgress")
                     Text("\(Int((progress?.fraction ?? 0) * 100)) % insgesamt · \(Int((progress?.itemProgress ?? 0) * 100)) % im Titel")
@@ -122,9 +123,11 @@ struct BatchWAVExportView: View {
         let skipped = report.results.filter { $0.status == .skipped }.count
         let failed = report.results.filter { $0.status == .failed }.count
         return VStack(alignment: .leading, spacing: 6) {
-            Text("\(report.wasCancelled ? "Abgebrochen" : "Stapel beendet"): \(exported) exportiert, \(skipped) übersprungen, \(failed) fehlgeschlagen.")
+            let status = report.wasCancelled ? String(localized: "Abgebrochen") : String(localized: "Stapel beendet")
+            Text("\(status): \(exported) exportiert, \(skipped) übersprungen, \(failed) fehlgeschlagen.")
                 .fontWeight(.semibold).accessibilityIdentifier("batchExportSummary")
-            Text("Fertige Ausgaben bleiben erhalten. \(report.reportWriteError ?? "Details und Einstellungen stehen im Stapelbericht.")")
+            let detail = report.reportWriteError ?? String(localized: "Details und Einstellungen stehen im Stapelbericht.")
+            Text("Fertige Ausgaben bleiben erhalten. \(detail)")
                 .font(.caption).foregroundStyle(report.reportWriteError == nil ? Color.secondary : Color.red)
                 .fixedSize(horizontal: false, vertical: true)
             if let destination = model.destination {
@@ -145,11 +148,11 @@ struct BatchWAVExportView: View {
 
     private func statusText(_ status: BatchWAVExportResult.Status) -> String {
         switch status {
-        case .exported: "exportiert"
-        case .skipped: "übersprungen"
-        case .failed: "fehlgeschlagen"
-        case .cancelled: "abgebrochen"
-        case .notStarted: "nicht begonnen"
+        case .exported: String(localized: "exportiert")
+        case .skipped: String(localized: "übersprungen")
+        case .failed: String(localized: "fehlgeschlagen")
+        case .cancelled: String(localized: "abgebrochen")
+        case .notStarted: String(localized: "nicht begonnen")
         }
     }
 
@@ -159,9 +162,9 @@ struct BatchWAVExportView: View {
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
-        panel.title = "Stapel-Export: Zielordner"
-        panel.prompt = "Hier exportieren"
-        panel.message = "Jeder Titel erhält einen eigenen Ordner. Vorhandene Ausgaben werden niemals überschrieben."
+        panel.title = String(localized: "Stapel-Export: Zielordner")
+        panel.prompt = String(localized: "Hier exportieren")
+        panel.message = String(localized: "Jeder Titel erhält einen eigenen Ordner. Vorhandene Ausgaben werden niemals überschrieben.")
         panel.begin { response in
             guard response == .OK, let destination = panel.url else { return }
             if let data = try? JSONEncoder().encode(settings), let value = String(data: data, encoding: .utf8) { savedSettings = value }

@@ -13,6 +13,7 @@ dieser eine Test; die inhaltlichen Pruefungen laufen ueberall.
 
 from pathlib import Path
 import configparser
+import os
 import shutil
 import subprocess
 import tempfile
@@ -164,14 +165,16 @@ class DesktopEntryTests(unittest.TestCase):
                 ([], "\n", []),
                 ([], "", []),
             ]
-            for args, user_input, expected in cases:
-                with self.subTest(args=args, user_input=user_input):
-                    result = subprocess.run([str(launcher), *args], input=user_input,
-                                            capture_output=True, text=True, timeout=3)
-                    self.assertEqual(result.returncode, 0, result.stderr)
-                    self.assertIn("File or folder", result.stdout)
-                    self.assertEqual([line[4:] for line in result.stdout.splitlines()
-                                      if line.startswith("ARG:")], expected)
+            for locale, prompt in [("en_US.UTF-8", "File or folder"), ("de_DE.UTF-8", "Datei oder Ordner")]:
+                for args, user_input, expected in cases:
+                    with self.subTest(locale=locale, args=args, user_input=user_input):
+                        result = subprocess.run([str(launcher), *args], input=user_input,
+                                                capture_output=True, text=True, timeout=3,
+                                                env=dict(os.environ, LC_ALL=locale))
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertIn(prompt, result.stdout)
+                        self.assertEqual([line[4:] for line in result.stdout.splitlines()
+                                          if line.startswith("ARG:")], expected)
             result = subprocess.run([str(launcher), str(target), "--play"],
                                     capture_output=True, text=True, timeout=3)
             self.assertEqual(result.stdout.splitlines(),
@@ -188,7 +191,7 @@ class DesktopEntryTests(unittest.TestCase):
             target.touch()
             result = subprocess.run(["sh", str(root / "savage-desktop")],
                                     input=f"{target}\n\n", capture_output=True,
-                                    text=True, timeout=3)
+                                    text=True, timeout=3, env=dict(os.environ, LC_ALL="en_US.UTF-8"))
             self.assertEqual(result.returncode, 0)
             self.assertIn("Invalid module", result.stderr)
             self.assertIn("Playback failed", result.stdout)

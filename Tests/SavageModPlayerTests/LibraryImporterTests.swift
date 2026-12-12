@@ -171,7 +171,7 @@ final class LibraryImporterTests: XCTestCase {
 
         XCTAssertTrue(report.imported.isEmpty)
         XCTAssertEqual(report.failures.count, 2)
-        XCTAssertTrue(report.failures.allSatisfy { $0.reason.contains("Verknuepfung") })
+        XCTAssertTrue(report.failures.allSatisfy { $0.reason.contains(PresentationLanguage.current.text("Verknuepfung", "symbolic link")) })
         XCTAssertTrue(library.index.items.isEmpty)
         XCTAssertTrue(modulesOnDisk().isEmpty)
     }
@@ -184,7 +184,7 @@ final class LibraryImporterTests: XCTestCase {
 
         XCTAssertTrue(report.imported.isEmpty)
         XCTAssertEqual(report.failures.count, 1)
-        XCTAssertTrue(report.failures[0].reason.contains("reguläre Datei"))
+        XCTAssertTrue(report.failures[0].reason.contains(PresentationLanguage.current.text("reguläre Datei", "regular file")))
         XCTAssertTrue(library.index.items.isEmpty)
     }
 
@@ -523,7 +523,7 @@ final class LibraryImporterTests: XCTestCase {
                 maxArchives: 2))
         let report = try importer.unpackPendingArchives()
 
-        XCTAssertTrue(report.failures.contains { $0.reason.contains("verschachtelte Archive") })
+        XCTAssertTrue(report.failures.contains { $0.reason.contains(PresentationLanguage.current.text("verschachtelte Archive", "nested archives")) })
         XCTAssertTrue(FileManager.default.fileExists(atPath: outer.path))
     }
 
@@ -557,7 +557,7 @@ final class LibraryImporterTests: XCTestCase {
         let report = try LibraryImporter(library: library).unpackPendingArchives()
 
         XCTAssertTrue(report.failures.contains {
-            $0.reason.contains("Symbolischer Link") || $0.reason.contains("symbolischer Link")
+            $0.reason.localizedCaseInsensitiveContains(PresentationLanguage.current.text("symbolischer Link", "symbolic link"))
         }, "erwartet wurde eine Link-Ablehnung, bekommen: \(report.failures.map(\.reason))")
         XCTAssertFalse(report.imported.contains { $0.hasSuffix("extern.mod") })
         XCTAssertFalse(report.imported.contains { $0.hasSuffix("direkt.mod") },
@@ -815,7 +815,7 @@ final class LibraryImporterTests: XCTestCase {
         XCTAssertEqual(indexedPaths(), ["fixture/Fixture/title.mod"])
         XCTAssertEqual(try Data(contentsOf: archive), archiveBytes)
         XCTAssertEqual(report.failures.map(\.path), ["fixture.zip"])
-        XCTAssertTrue(report.failures.first?.reason.contains("Quellarchiv konnte nicht entfernt werden") == true)
+        XCTAssertTrue(report.failures.first?.reason.contains(PresentationLanguage.current.text("Quellarchiv konnte nicht entfernt werden", "Could not remove the source archive")) == true)
         XCTAssertEqual(try library.rescan().archivesFound, ["fixture.zip"])
     }
 }

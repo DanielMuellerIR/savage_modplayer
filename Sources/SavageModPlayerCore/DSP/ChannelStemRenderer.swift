@@ -49,11 +49,11 @@ public enum ChannelStemExportError: Error, LocalizedError, Sendable, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .invalidOptions: "Die Einstellungen für den Kanalspuren-Export sind ungültig."
-        case .destinationExists: "Der Zielordner existiert bereits. Bitte einen neuen Namen wählen."
-        case .invalidDestination: "Das Ziel muss ein neuer Ordner in einem vorhandenen Verzeichnis sein."
-        case .nonFiniteAudio: "Der Renderer hat einen ungültigen Audiopegel geliefert."
-        case .inconsistentPasses: "Die beiden Renderdurchläufe haben unterschiedliche Längen geliefert."
+        case .invalidOptions: PresentationLanguage.current.text("Die Einstellungen für den Kanalspuren-Export sind ungültig.", "The channel stem export settings are invalid.")
+        case .destinationExists: PresentationLanguage.current.text("Der Zielordner existiert bereits. Bitte einen neuen Namen wählen.", "The destination folder already exists. Choose a new name.")
+        case .invalidDestination: PresentationLanguage.current.text("Das Ziel muss ein neuer Ordner in einem vorhandenen Verzeichnis sein.", "The destination must be a new folder inside an existing one.")
+        case .nonFiniteAudio: PresentationLanguage.current.text("Der Renderer hat einen ungültigen Audiopegel geliefert.", "The renderer produced an invalid audio level.")
+        case .inconsistentPasses: PresentationLanguage.current.text("Die beiden Renderdurchläufe haben unterschiedliche Längen geliefert.", "The two render passes produced different lengths.")
         }
     }
 }

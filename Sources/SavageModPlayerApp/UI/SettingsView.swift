@@ -73,7 +73,7 @@ struct SettingsView: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        panel.prompt = "Auswählen"
+        panel.prompt = String(localized: "Auswählen")
         // Beim vorhandenen Pfad starten, sonst im Home-Verzeichnis.
         if !autoplayFolderPath.isEmpty {
             panel.directoryURL = URL(fileURLWithPath: (autoplayFolderPath as NSString).expandingTildeInPath)

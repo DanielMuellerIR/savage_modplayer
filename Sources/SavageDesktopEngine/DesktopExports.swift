@@ -41,7 +41,7 @@ final class DesktopExports {
         let output: ChannelStemRenderer.Output = (v[.kind]?.string == "stems") ? .channelStems : .stereoMix
         let duration = v[.seconds]?.number ?? 180
         guard (0...600).contains(duration) else {
-            emit(.error, ["message": "Die Exportdauer muss zwischen 0 und 600 Sekunden liegen."])
+            emit(.error, ["message": PresentationLanguage.current.text("Die Exportdauer muss zwischen 0 und 600 Sekunden liegen.", "The export duration must be between 0 and 600 seconds.")])
             return
         }
         var options = exportOptions
@@ -94,7 +94,7 @@ final class DesktopExports {
         try Task.checkCancellation()
         if let expected {
             guard try wavStamp(destination, overwrite: true) == expected else {
-                throw NSError(domain: "SavageDesktop", code: 2, userInfo: [NSLocalizedDescriptionKey: "Das Ziel wurde während des Exports geändert und bleibt erhalten."])
+                throw NSError(domain: "SavageDesktop", code: 2, userInfo: [NSLocalizedDescriptionKey: PresentationLanguage.current.text("Das Ziel wurde während des Exports geändert und bleibt erhalten.", "The destination changed during export and was preserved.")])
             }
             let result = source.path.withCString { from in destination.path.withCString { to in rename(from, to) } }
             guard result == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
@@ -111,7 +111,7 @@ final class DesktopExports {
         let owner = self, destination = URL(fileURLWithPath: path)
         #if os(Linux)
         guard let renderer = ProcessInfo.processInfo.environment["SAVAGE_VIDEO_RENDERER"] else {
-            emit(.error, ["message": "Der Qt-Videoencoder ist nicht konfiguriert."])
+            emit(.error, ["message": PresentationLanguage.current.text("Der Qt-Videoencoder ist nicht konfiguriert.", "The Qt video encoder is not configured.")])
             return
         }
         #endif

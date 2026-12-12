@@ -1,3 +1,4 @@
+#include <QCoreApplication>
 #include "VideoRenderer.h"
 #include <QFile>
 #include <QFontDatabase>
@@ -27,18 +28,18 @@ QColor channelColor(int channel) { return QColor::fromHsvF(std::fmod(channel * 0
 QString noteName(int key) { static const QStringList names = {"C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"}; return names[key % 12] + QString::number(key / 12); }
 QJsonDocument readJSON(const QString &path) {
     QFile file(path);
-    if (!file.open(QIODevice::ReadOnly) || file.size() > 32 * 1024 * 1024) throw std::runtime_error("Ungültige Videodaten");
+    if (!file.open(QIODevice::ReadOnly) || file.size() > 32 * 1024 * 1024) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "Ungültige Videodaten").toStdString());
     QJsonParseError error;
     auto json = QJsonDocument::fromJson(file.readAll(), &error);
-    if (error.error != QJsonParseError::NoError) throw std::runtime_error("Ungültige Video-JSON-Daten");
+    if (error.error != QJsonParseError::NoError) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "Ungültige Video-JSON-Daten").toStdString());
     return json;
 }
 quint32 word(const QByteArray &bytes, qsizetype offset) {
-    if (offset < 0 || offset + 4 > bytes.size()) throw std::runtime_error("Beschädigtes MOV-Atom");
+    if (offset < 0 || offset + 4 > bytes.size()) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "Beschädigtes MOV-Atom").toStdString());
     return qFromBigEndian<quint32>(reinterpret_cast<const uchar *>(bytes.constData() + offset));
 }
 void setWord(QByteArray &bytes, qsizetype offset, quint32 value) {
-    if (offset < 0 || offset + 4 > bytes.size()) throw std::runtime_error("Beschädigtes MOV-Feld");
+    if (offset < 0 || offset + 4 > bytes.size()) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "Beschädigtes MOV-Feld").toStdString());
     qToBigEndian<quint32>(value, reinterpret_cast<uchar *>(bytes.data() + offset));
 }
 QByteArray atom(const QByteArray &type, const QByteArray &payload) {
@@ -48,7 +49,7 @@ QList<QByteArray> children(const QByteArray &payload) {
     QList<QByteArray> result;
     for (qsizetype i = 0; i < payload.size();) {
         auto size = word(payload, i);
-        if (size < 8 || size > payload.size() - i) throw std::runtime_error("Unzulässige MOV-Atomgröße");
+        if (size < 8 || size > payload.size() - i) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "Unzulässige MOV-Atomgröße").toStdString());
         result << payload.mid(i, size); i += size;
     }
     return result;
@@ -66,9 +67,9 @@ QByteArray trimAtom(const QByteArray &value, quint32 frames, quint32 audioFrames
         const auto count = word(value, 12);
         for (quint32 i = 0; i < count; ++i) {
             samples += word(value, 16 + 8 * i);
-            if (word(value, 20 + 8 * i) != step) throw std::runtime_error("Unerwartete Video-Zeitbasis");
+            if (word(value, 20 + 8 * i) != step) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "Unerwartete Video-Zeitbasis").toStdString());
         }
-        if (samples != frames || audioFrames <= quint64(frames - 1) * step) throw std::runtime_error("Video-Zeitbasis stimmt nicht mit Audio überein");
+        if (samples != frames || audioFrames <= quint64(frames - 1) * step) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "Video-Zeitbasis stimmt nicht mit Audio überein").toStdString());
         QByteArray payload(8 + (frames > 1 ? 16 : 8), '\0'); setWord(payload, 4, frames > 1 ? 2 : 1);
         qsizetype offset = 8;
         if (frames > 1) { setWord(payload, offset, frames - 1); setWord(payload, offset + 4, step); offset += 8; }
@@ -77,12 +78,12 @@ QByteArray trimAtom(const QByteArray &value, quint32 frames, quint32 audioFrames
     }
     if (type == "mvhd" || (video && (type == "mdhd" || type == "tkhd"))) {
         auto result = value;
-        if (quint8(value[8]) != 0) throw std::runtime_error("Unerwartetes MOV-Zeitformat");
-        if (type != "tkhd" && word(value, 20) != 48000) throw std::runtime_error("MOV hat keine Sample-Zeitbasis");
+        if (quint8(value[8]) != 0) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "Unerwartetes MOV-Zeitformat").toStdString());
+        if (type != "tkhd" && word(value, 20) != 48000) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "MOV hat keine Sample-Zeitbasis").toStdString());
         setWord(result, type == "tkhd" ? 28 : 24, audioFrames); return result;
     }
     if (type == "elst" && video) {
-        if (quint8(value[8]) != 0 || word(value, 12) != 1) throw std::runtime_error("Unerwartete MOV-Schnittliste");
+        if (quint8(value[8]) != 0 || word(value, 12) != 1) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "Unerwartete MOV-Schnittliste").toStdString());
         auto result = value; setWord(result, 16, audioFrames); return result;
     }
     if (type == "moov" || type == "trak" || type == "mdia" || type == "minf" || type == "stbl" || type == "edts") {
@@ -96,25 +97,25 @@ void trimLastFrame(const QString &path, quint32 frameCount, quint32 audioFrames,
     // MOV liegt hinter mdat: Die letzte Bilddauer darf kürzer sein, ohne
     // Audio umzuschreiben oder die vorhandenen Chunk-Offsets zu verschieben.
     QFile file(path);
-    if (!file.open(QIODevice::ReadWrite)) throw std::runtime_error("Video lässt sich nicht abschließen");
+    if (!file.open(QIODevice::ReadWrite)) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "Video lässt sich nicht abschließen").toStdString());
     for (qint64 position = 0; position < file.size();) {
-        if (!file.seek(position)) throw std::runtime_error("MOV-Position nicht lesbar");
+        if (!file.seek(position)) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "MOV-Position nicht lesbar").toStdString());
         auto header = file.read(16);
-        if (header.size() < 8) throw std::runtime_error("MOV-Header fehlt");
+        if (header.size() < 8) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "MOV-Header fehlt").toStdString());
         quint64 size = word(header, 0);
         if (size == 1) size = qFromBigEndian<quint64>(reinterpret_cast<const uchar *>(header.constData() + 8));
-        if (size < 8 || size > quint64(file.size() - position)) throw std::runtime_error("Ungültige MOV-Länge");
+        if (size < 8 || size > quint64(file.size() - position)) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "Ungültige MOV-Länge").toStdString());
         if (header.mid(4, 4) == "moov") {
-            if (position + qint64(size) != file.size() || size > 32 * 1024 * 1024) throw std::runtime_error("MOV-Metadaten liegen nicht am Dateiende");
+            if (position + qint64(size) != file.size() || size > 32 * 1024 * 1024) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "MOV-Metadaten liegen nicht am Dateiende").toStdString());
             file.seek(position); auto bytes = file.read(size);
             auto result = trimAtom(bytes, frameCount, audioFrames, step);
             file.seek(position);
-            if (file.write(result) != result.size() || !file.resize(position + result.size()) || !file.flush()) throw std::runtime_error("MOV-Abschluss fehlgeschlagen");
+            if (file.write(result) != result.size() || !file.resize(position + result.size()) || !file.flush()) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "MOV-Abschluss fehlgeschlagen").toStdString());
             return;
         }
         position += qint64(size);
     }
-    throw std::runtime_error("MOV-Metadaten fehlen");
+    throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "MOV-Metadaten fehlen").toStdString());
 }
 void draw(QImage &image, const QJsonObject &manifest, const QJsonArray &source, quint64 sampleFrame) {
     const auto options = manifest["options"].toObject(), audio = options["audio"].toObject();
@@ -201,14 +202,14 @@ int renderVideo(const QString &path) {
         auto manifest = readJSON(path).object(), options = manifest["options"].toObject();
         const int width = options["width"].toInt(), height = options["height"].toInt(), fps = options["framesPerSecond"].toInt();
         const quint64 audioFrames = manifest["audioFrameCount"].toVariant().toULongLong();
-        if (width<320 || width>1920 || height<180 || height>1080 || width%2 || height%2 || !QList<int>{24,25,30,60}.contains(fps) || audioFrames==0 || audioFrames>quint64(3600)*48000) throw std::runtime_error("Ungültige Videooptionen");
-        auto executable=QStandardPaths::findExecutable("ffmpeg"); if (executable.isEmpty()) throw std::runtime_error("FFmpeg fehlt");
+        if (width<320 || width>1920 || height<180 || height>1080 || width%2 || height%2 || !QList<int>{24,25,30,60}.contains(fps) || audioFrames==0 || audioFrames>quint64(3600)*48000) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "Ungültige Videooptionen").toStdString());
+        auto executable=QStandardPaths::findExecutable("ffmpeg"); if (executable.isEmpty()) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "FFmpeg fehlt").toStdString());
         QProcess encoder; encoder.setStandardOutputFile(QProcess::nullDevice()); encoder.setStandardErrorFile(QProcess::nullDevice());
         const double bits=options["quality"].toString()=="compact"?.08:.16;
         // FFmpeg darf für die hochauflösende Encoder-Zeitbasis keine Bilder
         // duplizieren; der MOV-Abschluss erwartet genau ein Bild je Schritt.
         encoder.start(executable, {"-v","error","-nostdin","-n","-f","rawvideo","-pixel_format","bgra","-video_size",QString("%1x%2").arg(width).arg(height),"-framerate",QString::number(fps),"-i","pipe:0","-i",manifest["audioPath"].toString(),"-map","0:v:0","-map","1:a:0","-c:v","libx264","-bf","0","-pix_fmt","yuv420p","-b:v",QString::number(std::clamp(int(width*height*fps*bits),600000,24000000)),"-fps_mode","passthrough","-enc_time_base:v","1:48000","-video_track_timescale","48000","-movie_timescale","48000","-c:a","pcm_f32le",manifest["outputPath"].toString()});
-        if (!encoder.waitForStarted(5000)) throw std::runtime_error("FFmpeg startet nicht");
+        if (!encoder.waitForStarted(5000)) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "FFmpeg startet nicht").toStdString());
         const quint32 step=48000/fps, frames=quint32((audioFrames+step-1)/step);
         QImage image(width,height,QImage::Format_ARGB32); int loaded=-1; QJsonArray notes;
         for (quint32 frame=0;frame<frames;++frame) {
@@ -220,23 +221,23 @@ int renderVideo(const QString &path) {
                 while (!QFile::exists(chunk) && !cancelled && waiting.elapsed()<30000) QThread::msleep(20);
                 if (cancelled) { encoder.kill(); encoder.waitForFinished(5000); return 130; }
                 notes=readJSON(chunk).array();
-                if (!QFile::remove(chunk)) throw std::runtime_error("Notenfenster lässt sich nicht freigeben");
+                if (!QFile::remove(chunk)) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "Notenfenster lässt sich nicht freigeben").toStdString());
                 loaded=second;
             }
             draw(image,manifest,notes,quint64(frame)*step);
             const auto size=qint64(image.sizeInBytes());
-            if (encoder.write(reinterpret_cast<const char *>(image.constBits()),size)!=size) throw std::runtime_error("Video-Pipe ist geschlossen");
+            if (encoder.write(reinterpret_cast<const char *>(image.constBits()),size)!=size) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "Video-Pipe ist geschlossen").toStdString());
             QElapsedTimer writing; writing.start();
             while (encoder.bytesToWrite()>0) {
                 if (cancelled) { encoder.kill(); encoder.waitForFinished(5000); return 130; }
-                if (!encoder.waitForBytesWritten(100) && (encoder.state()==QProcess::NotRunning || writing.elapsed()>30000)) throw std::runtime_error("Videoencoder liefert keine Antwort");
+                if (!encoder.waitForBytesWritten(100) && (encoder.state()==QProcess::NotRunning || writing.elapsed()>30000)) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "Videoencoder liefert keine Antwort").toStdString());
             }
             if (frame%10==0 || frame+1==frames) { QSaveFile progress(manifest["progressPath"].toString()); if (progress.open(QIODevice::WriteOnly)) { progress.write(QByteArray::number(double(frame+1)/frames)); progress.commit(); } }
         }
         encoder.closeWriteChannel();
         QElapsedTimer finishing; finishing.start();
         while (encoder.state()!=QProcess::NotRunning && !cancelled && finishing.elapsed()<30000) encoder.waitForFinished(100);
-        if (cancelled || encoder.state()!=QProcess::NotRunning || encoder.exitStatus()!=QProcess::NormalExit || encoder.exitCode()!=0) { encoder.kill(); encoder.waitForFinished(5000); throw std::runtime_error("Videoencoder fehlgeschlagen"); }
+        if (cancelled || encoder.state()!=QProcess::NotRunning || encoder.exitStatus()!=QProcess::NormalExit || encoder.exitCode()!=0) { encoder.kill(); encoder.waitForFinished(5000); throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "Videoencoder fehlgeschlagen").toStdString()); }
         trimLastFrame(manifest["outputPath"].toString(),frames,quint32(audioFrames),step);
         return 0;
     } catch (const std::exception &error) { std::fprintf(stderr,"%s\n",error.what()); return 1; }

@@ -34,7 +34,7 @@ extension MainView {
             defer { openNextCollectionIfPossible() }
             let unique = result.entries
             guard !unique.isEmpty else {
-                errorMessage = "Keine unterstützten Tracker-Dateien gefunden."
+                errorMessage = String(localized: "Keine unterstützten Tracker-Dateien gefunden.")
                 return
             }
             self.registerTracks(unique)
@@ -172,7 +172,7 @@ extension MainView {
             if recentSongs.count > 10 { recentSongs.removeLast() }
             return true
         } catch {
-            self.errorMessage = "Parser-Fehler bei '\(cleanFilename(url))': \(error.localizedDescription)"
+            self.errorMessage = String(localized: "Parser-Fehler bei '\(cleanFilename(url))': \(error.localizedDescription)")
             print("Parser-Fehler: \(error)")
             return false
         }

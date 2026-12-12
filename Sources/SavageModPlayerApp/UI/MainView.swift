@@ -10,6 +10,14 @@ enum LoopMode: String, CaseIterable, Identifiable {
     case none = "Einmal abspielen"
     
     var id: String { self.rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .playlist: "Playlist wiederholen"
+        case .track: "Titel wiederholen"
+        case .none: "Einmal abspielen"
+        }
+    }
     
     var iconName: String {
         switch self {
@@ -398,7 +406,7 @@ struct MainView: View {
                 case .success(let urls):
                     handleDroppedURLs(urls)
                 case .failure(let error):
-                    self.errorMessage = "Fehler beim Laden: \(error.localizedDescription)"
+                    self.errorMessage = String(localized: "Fehler beim Laden: \(error.localizedDescription)")
                 }
             }
             .onDrop(of: [UTType.fileURL], isTargeted: $dragOver) { providers in

@@ -17,7 +17,7 @@ Dialog {
     font.pixelSize: 13
     modal: true
     standardButtons: Dialog.Close
-    title: "Einstellungen"
+    title: qsTr("Einstellungen")
     objectName: "settingsDialog"
 
     ScrollView {
@@ -42,26 +42,26 @@ Dialog {
 
                     Label {
                         font.bold: true
-                        text: "Autoplay-Ordner:"
+                        text: qsTr("Autoplay-Ordner:")
                     }
                     Label {
                         Layout.fillWidth: true
                         color: secondary
-                        text: preferences.autoplayFolder || "Nicht gesetzt"
+                        text: preferences.autoplayFolder || qsTr("Nicht gesetzt")
                         wrapMode: Text.Wrap
                     }
                     RowLayout {
                         FormButton {
-                            text: "Auswählen…"
+                            text: qsTr("Auswählen…")
 
                             onClicked: {
-                                let p = dialog.chooseFolder("Autoplay-Ordner wählen");
+                                let p = dialog.chooseFolder(qsTr("Autoplay-Ordner wählen"));
                                 if (p)
                                     option("autoplayFolder", p);
                             }
                         }
                         FormButton {
-                            text: "Entfernen"
+                            text: qsTr("Entfernen")
                             visible: !!preferences.autoplayFolder
 
                             onClicked: option("autoplayFolder", "")
@@ -71,7 +71,7 @@ Dialog {
                         Layout.fillWidth: true
                         color: secondary
                         font.pixelSize: 11 * dialog.fontScale
-                        text: "Aus diesem Ordner (inklusive Unterordnern und Zip-/7z-Archiven) füllt der Player beim Start die Playlist und beginnt zu spielen. Änderungen wirken ab dem nächsten Start."
+                        text: qsTr("Aus diesem Ordner (inklusive Unterordnern und Zip-/7z-Archiven) füllt der Player beim Start die Playlist und beginnt zu spielen. Änderungen wirken ab dem nächsten Start.")
                         wrapMode: Text.Wrap
                     }
                 }
@@ -84,12 +84,12 @@ Dialog {
                     width: parent.width
 
                     Label {
-                        text: "Bildrate der Visualisierungen:"
+                        text: qsTr("Bildrate der Visualisierungen:")
                     }
                     FormCombo {
                         Layout.fillWidth: true
                         currentIndex: model.indexOf(preferences.visualizerHz || 60)
-                        displayText: currentValue === 60 ? "60 Bilder/s (Standard)" : currentValue === 15 ? "15 Bilder/s (Sparmodus)" : currentValue + " Bilder/s"
+                        displayText: currentValue === 60 ? qsTr("60 Bilder/s (Standard)") : currentValue === 15 ? qsTr("15 Bilder/s (Sparmodus)") : currentValue + qsTr(" Bilder/s")
                         model: [60, 30, 24, 15, 10]
 
                         onActivated: option("visualizerHz", model[currentIndex])
@@ -98,7 +98,7 @@ Dialog {
                         Layout.fillWidth: true
                         color: secondary
                         font.pixelSize: 11 * dialog.fontScale
-                        text: "60 Bilder pro Sekunde sorgen für flüssige Pegel und Oszilloskope; der Sparmodus verwendet 15 Bilder pro Sekunde. Die Änderung wirkt sofort. Verkleinere das Fenster, um die Visualizer ganz auszublenden: Erfassung, Übertragung und Zeichnen entfallen dann. Nur Transport und Spielzeit werden weiter aktualisiert. Der Klang bleibt unverändert."
+                        text: qsTr("60 Bilder pro Sekunde sorgen für flüssige Pegel und Oszilloskope; der Sparmodus verwendet 15 Bilder pro Sekunde. Die Änderung wirkt sofort. Verkleinere das Fenster, um die Visualizer ganz auszublenden: Erfassung, Übertragung und Zeichnen entfallen dann. Nur Transport und Spielzeit werden weiter aktualisiert. Der Klang bleibt unverändert.")
                         wrapMode: Text.Wrap
                     }
                 }
@@ -117,20 +117,20 @@ Dialog {
                         objectName: "automaticUpdateChecks"
                         checked: updates.automaticallyChecks
                         onClicked: updates.automaticallyChecks = checked
-                        text: "Automatisch nach Updates suchen"
+                        text: qsTr("Automatisch nach Updates suchen")
                         textScale: 1
                     }
                     FormButton {
                         objectName: "checkUpdatesButton"
                         enabled: !updates.busy
                         onClicked: updates.check()
-                        text: "Nach Updates suchen…"
+                        text: qsTr("Nach Updates suchen…")
                     }
                     Label {
                         Layout.fillWidth: true
                         color: secondary
                         font.pixelSize: 11 * dialog.fontScale
-                        text: "Der Player prüft höchstens einmal täglich auf neue Versionen. Nach Bestätigung lädt er das signierte Paket von GitHub und installiert es für den nächsten Start. Die Wiedergabe läuft weiter. Es werden keine Musikdateien oder Bibliotheksdaten übertragen."
+                        text: qsTr("Der Player prüft höchstens einmal täglich auf neue Versionen. Nach Bestätigung lädt er das signierte Paket von GitHub und installiert es für den nächsten Start. Die Wiedergabe läuft weiter. Es werden keine Musikdateien oder Bibliotheksdaten übertragen.")
                         wrapMode: Text.Wrap
                     }
                 }

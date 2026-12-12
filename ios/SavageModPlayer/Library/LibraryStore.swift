@@ -613,7 +613,7 @@ final class LibraryStore: ObservableObject {
                 archives: [],
                 archivesComplete: false,
                 snapshot: nil,
-                errorMessage: "Bibliotheks-Abgleich unvollständig — \(describe(error))")
+                errorMessage: String(localized: "Bibliotheks-Abgleich unvollständig — \(describe(error))"))
         }
     }
 

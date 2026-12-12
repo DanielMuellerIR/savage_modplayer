@@ -97,9 +97,9 @@ final class WAVExportModel: ObservableObject {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = true
-        panel.title = "Zielverzeichnis für Kanalspuren"
-        panel.prompt = "Hier exportieren"
-        panel.message = "Erstellt darin den neuen Ordner „\(name)“. Vorhandene Ordner werden nicht überschrieben."
+        panel.title = String(localized: "Zielverzeichnis für Kanalspuren")
+        panel.prompt = String(localized: "Hier exportieren")
+        panel.message = String(localized: "Erstellt darin den neuen Ordner „\(name)“. Vorhandene Ordner werden nicht überschrieben.")
         let request = beginDestinationChoice()
         panel.begin { response in
             guard self.destinationRequest == request else { return }
@@ -124,7 +124,7 @@ final class WAVExportModel: ObservableObject {
         let savePanel = NSSavePanel()
         savePanel.allowedContentTypes = [UTType.wav]
         savePanel.nameFieldStringValue = exportTitle.replacingOccurrences(of: " ", with: "_") + ".wav"
-        savePanel.title = "Song als WAV exportieren..."
+        savePanel.title = String(localized: "Song als WAV exportieren...")
 
         let request = beginDestinationChoice()
         savePanel.begin { response in
@@ -133,7 +133,7 @@ final class WAVExportModel: ObservableObject {
             if response == .OK, let destURL = savePanel.url {
                 self.exportModule = nil
                 self.isExporting = true
-                self.exportStatusMessage = "Rendert offline..."
+                self.exportStatusMessage = String(localized: "Rendert offline...")
 
                 DispatchQueue.global(qos: .userInitiated).async {
                     do {
@@ -147,12 +147,12 @@ final class WAVExportModel: ObservableObject {
                         )
                         DispatchQueue.main.async {
                             self.isExporting = false
-                            self.exportStatusMessage = "Erfolgreich gesichert!"
+                            self.exportStatusMessage = String(localized: "Erfolgreich gesichert!")
                         }
                     } catch {
                         DispatchQueue.main.async {
                             self.isExporting = false
-                            self.exportStatusMessage = "Export-Fehler: \(error.localizedDescription)"
+                            self.exportStatusMessage = String(localized: "Export-Fehler: \(error.localizedDescription)")
                         }
                     }
                 }

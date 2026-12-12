@@ -19,6 +19,15 @@
 //   7. VU-Meter-Loop via requestAnimationFrame.
 // ─────────────────────────────────────────────────────────────────────────────
 
+const messages = webMessages(navigator.languages?.length ? navigator.languages : [navigator.language || 'en']);
+document.documentElement.lang = messages.language;
+for (const element of document.querySelectorAll('[data-text]')) {
+  element.textContent = messages[element.dataset.text];
+}
+for (const element of document.querySelectorAll('[data-label]')) {
+  element.setAttribute('aria-label', messages[element.dataset.label]);
+}
+
 // ─── 1. Note-Namen / Hex-Formatierung ────────────────────────────────────────
 
 // Amiga-Period-Tabelle: jeweils 12 Halbtöne pro Oktave, 4 Oktaven.
@@ -121,7 +130,7 @@ folderInput.addEventListener('change', (e) => {
   const all = Array.from(e.target.files || []);
   const mods = all.filter(f => isModName(f.name));
   if (!mods.length) {
-    showError('Keine .mod-Dateien im Ordner gefunden.');
+    showError(messages.emptyFolder);
     return;
   }
   return loadPickedMods(mods);
@@ -177,7 +186,7 @@ playBtn.addEventListener('click', async () => {
       playRequested = false;
       setPlayingUI(false);
       console.error('play() fehlgeschlagen:', err);
-      showError('Wiedergabe fehlgeschlagen: ' + err.message);
+      showError(messages.playbackError + ': ' + err.message);
     }
   }
 });
@@ -225,7 +234,7 @@ function refreshModSelect() {
   modSelect.innerHTML = '';
   const placeholder = document.createElement('option');
   placeholder.value = '';
-  placeholder.textContent = `— ${modList.length} MOD${modList.length === 1 ? '' : 's'} —`;
+  placeholder.textContent = messages.modCount(modList.length);
   modSelect.appendChild(placeholder);
   modList.forEach((m, i) => {
     const o = document.createElement('option');
@@ -358,7 +367,7 @@ window.addEventListener('drop', async (e) => {
   const audioFailed = (err) => {
     if (!finishDrop()) return;
     console.error('Audio-Vorbereitung fehlgeschlagen:', err);
-    showError('Audio konnte nicht vorbereitet werden: ' + err.message);
+    showError(messages.audioError + ': ' + err.message);
   };
   // Während der Benutzergeste starten. Ablehnungen müssen auch dann behandelt
   // werden, wenn nach der asynchronen Ordnersuche kein Titel mehr geladen wird.
@@ -375,7 +384,7 @@ window.addEventListener('drop', async (e) => {
     const mods = files.filter(f => isModName(f.name));
     if (!mods.length) {
       finishDrop();
-      if (files.length) showError('Keine .mod-Dateien im Drop gefunden.');
+      if (files.length) showError(messages.emptyDrop);
       return;
     }
     addMods(mods);
@@ -445,7 +454,7 @@ async function loadFile(file, options = {}) {
   try {
     const buf = await file.arrayBuffer();
     if (revision !== loadRevision) return;
-    const mod = parseModBuffer(buf, file.name);
+    const mod = parseModBuffer(buf, file.name, messages);
     player.stop();
     player.setMod(mod, WORKLET_BLOB_URL);
     setUpPlayerCallbacks();
@@ -456,7 +465,7 @@ async function loadFile(file, options = {}) {
     currentRow = 0;
     // Titelleiste zeigt jetzt den Dateinamen.
     titleEl.textContent = file.name;
-    statusName.textContent = mod.name || '(unbenannt)';
+    statusName.textContent = mod.name || messages.unnamed;
     statusFile.title = file.name;
     statusFile.textContent = file.name;
     playBtn.disabled = false;
@@ -487,7 +496,7 @@ async function loadFile(file, options = {}) {
     playRequested = false;
     setPlayingUI(false);
     console.error('loadFile fehlgeschlagen:', err);
-    showError('Fehler beim Laden: ' + err.message);
+    showError(messages.loadError + ': ' + err.message);
   }
 }
 
@@ -510,10 +519,10 @@ function showError(msg) {
 
 function setPlayingUI(isPlaying) {
   playBtn.disabled = !isPlaying && !currentMod;
-  playBtn.textContent = isPlaying ? 'STOP' : 'PLAY AUDIO';
-  statusState.textContent = isPlaying ? 'PLAYING' : 'STOPPED';
+  playBtn.textContent = isPlaying ? messages.stop : messages.play;
+  statusState.textContent = isPlaying ? messages.playing : messages.stopped;
   statusState.style.color = isPlaying ? '#008800' : '#888';
-  footerState.textContent = isPlaying ? '▶ ACTIVE' : '■ IDLE';
+  footerState.textContent = isPlaying ? messages.active : messages.idle;
   footerState.style.color = isPlaying ? '#008800' : '#888';
   
   if (!isPlaying) {
@@ -612,7 +621,7 @@ function renderPattern() {
   const patternIdx = currentPosition < currentMod.patternTable.length ? currentMod.patternTable[currentPosition] : 0;
   const pattern = patternIdx < currentMod.patterns.length ? currentMod.patterns[patternIdx] : null;
   if (!pattern) {
-    rowsContainer.innerHTML = '<div class="empty-rows">NO SEQUENCE DATA</div>';
+    rowsContainer.innerHTML = `<div class="empty-rows">${messages.noSequence}</div>`;
     return;
   }
   // String-Concat per Array.join() — schneller als wiederholtes innerHTML+=.
@@ -717,13 +726,13 @@ requestAnimationFrame(tickVU);
 if (themeBtn) {
   themeBtn.addEventListener('click', () => {
     const isDark = playerEl.classList.toggle('theme-dark');
-    themeBtn.textContent = isDark ? 'LIGHT' : 'DARK';
+    themeBtn.textContent = isDark ? messages.light : messages.dark;
     localStorage.setItem('modplayer-theme', isDark ? 'dark' : 'light');
   });
 
   const savedTheme = localStorage.getItem('modplayer-theme');
   if (savedTheme === 'dark') {
     playerEl.classList.add('theme-dark');
-    themeBtn.textContent = 'LIGHT';
+    themeBtn.textContent = messages.light;
   }
 }

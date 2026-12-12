@@ -1,3 +1,5 @@
+Savage Mod Player 1.6.69 zeigt Menüs, Dialoge, Tooltips sowie Wiedergabe- und Exportmeldungen unter macOS und Linux auf Deutsch oder Englisch. Beide Sprachen stehen auch in Quick Look, im Webplayer und in der Kommandozeilenhilfe zur Verfügung. Auf iPhone und iPad sind Meldungen zum Bibliotheksabgleich und zu übersprungenen Titeln jetzt übersetzt.
+
 Savage Mod Player 1.6.68 zeigt Auspackfehler direkt in der iOS-Bibliothek an. Scheitert die Audio-Vorbereitung nach der Datei- oder Ordnerwahl im Webplayer, bleibt das ausgewählte Modul für einen erneuten Start verfügbar.
 
 Savage Mod Player 1.6.67 meldet unter iOS Fehler beim Entfernen ausgepackter Archive und beim abschließenden Bibliotheksabgleich. Der Importbericht listet die bereits übernommenen Titel weiterhin auf. Der Webplayer setzt die Bedienelemente nach Fehlern bei der Audio-Vorbereitung eines Datei-Drops zurück und zeigt die Ursache an.

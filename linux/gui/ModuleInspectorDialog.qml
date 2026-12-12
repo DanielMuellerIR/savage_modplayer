@@ -18,7 +18,7 @@ Dialog {
     font.pixelSize: 13
     modal: true
     standardButtons: Dialog.Close
-    title: "Modul-Inspektor"
+    title: qsTr("Modul-Inspektor")
 
     ColumnLayout {
         anchors.fill: parent
@@ -40,13 +40,13 @@ Dialog {
             Layout.fillWidth: true
 
             TabButton {
-                text: "Übersicht"
+                text: qsTr("Übersicht")
             }
             TabButton {
-                text: "Instrumente"
+                text: qsTr("Instrumente")
             }
             TabButton {
-                text: "Effekte"
+                text: qsTr("Effekte")
             }
         }
         StackLayout {
@@ -65,7 +65,7 @@ Dialog {
                     width: overviewScroll.availableWidth
 
                     Repeater {
-                        model: [["Format", inspection.format || ""], ["Songpositionen / Patterns", (inspection.orders || []).length + " / " + (inspection.patternCount || 0)], ["Kanalplätze / benutzt", (inspection.channels || 0) + " / " + (inspection.usedChannels || 0)], ["Instrumente / Samples", (inspection.instrumentCount || 0) + " / " + (inspection.sampleCount || 0)], ["Starttempo / Ticks pro Zeile", (inspection.initialTempo || 0) + " BPM / " + (inspection.initialSpeed || 0)], ["Startlautstärke", (inspection.initialVolume || 0) + "/" + (inspection.volumeScale || 64)], ["Frequenzmodell", inspection.linearFrequency ? "Linear" : "Amiga"]]
+                        model: [["Format", inspection.format || ""], [qsTr("Songpositionen / Patterns"), (inspection.orders || []).length + " / " + (inspection.patternCount || 0)], [qsTr("Kanalplätze / benutzt"), (inspection.channels || 0) + " / " + (inspection.usedChannels || 0)], [qsTr("Instrumente / Samples"), (inspection.instrumentCount || 0) + " / " + (inspection.sampleCount || 0)], [qsTr("Starttempo / Ticks pro Zeile"), (inspection.initialTempo || 0) + " BPM / " + (inspection.initialSpeed || 0)], [qsTr("Startlautstärke"), (inspection.initialVolume || 0) + "/" + (inspection.volumeScale || 64)], [qsTr("Frequenzmodell"), inspection.linearFrequency ? "Linear" : "Amiga"]]
 
                         RowLayout {
                             required property var modelData
@@ -85,7 +85,7 @@ Dialog {
                     }
                     GroupBox {
                         Layout.fillWidth: true
-                        title: "Herkunft"
+                        title: qsTr("Herkunft")
 
                         ColumnLayout {
                             spacing: 8
@@ -94,12 +94,12 @@ Dialog {
                             Label {
                                 Layout.fillWidth: true
                                 color: secondary
-                                text: inspection.tracker ? "Tracker: " + inspection.tracker : "Trackerherkunft ist im geladenen Modell nicht enthalten."
+                                text: inspection.tracker ? "Tracker: " + inspection.tracker : qsTr("Trackerherkunft ist im geladenen Modell nicht enthalten.")
                                 wrapMode: Text.Wrap
                             }
                             Label {
                                 color: secondary
-                                text: inspection.artist ? "Künstlerfeld: " + inspection.artist : "Kein explizites Künstlerfeld vorhanden."
+                                text: inspection.artist ? qsTr("Künstlerfeld: ") + inspection.artist : qsTr("Kein explizites Künstlerfeld vorhanden.")
                             }
                             Repeater {
                                 model: Object.keys(inspection.origin || {})
@@ -110,13 +110,19 @@ Dialog {
                                     Layout.fillWidth: true
 
                                     Label {
-                                        text: modelData
+                                        text: ({
+                                            "Erstellerversion (cwtv)": qsTr("Erstellerversion (cwtv)"),
+                                            "Benötigte IT-Version (cmwt)": qsTr("Benötigte IT-Version (cmwt)"),
+                                            "IT-Modus": qsTr("IT-Modus"),
+                                            "Zuletzt mit OpenMPT gespeichert": qsTr("Zuletzt mit OpenMPT gespeichert")
+                                        })[modelData] || modelData
                                     }
                                     Item {
                                         Layout.fillWidth: true
                                     }
                                     Label {
-                                        text: inspection.origin[modelData]
+                                        text: inspection.origin[modelData] === "Instrumente"
+                                            ? qsTr("Instrumente") : inspection.origin[modelData]
                                     }
                                 }
                             }
@@ -124,14 +130,14 @@ Dialog {
                                 Layout.fillWidth: true
                                 color: secondary
                                 font.pixelSize: 11 * dialog.fontScale
-                                text: "Namen und Textzeilen werden nicht als Künstlerangaben interpretiert."
+                                text: qsTr("Namen und Textzeilen werden nicht als Künstlerangaben interpretiert.")
                                 wrapMode: Text.Wrap
                             }
                         }
                     }
                     Label {
                         font.bold: true
-                        text: "Songpositionen und Pattern-Aufbau"
+                        text: qsTr("Songpositionen und Pattern-Aufbau")
                     }
                     Repeater {
                         model: inspection.orders || []
@@ -143,10 +149,10 @@ Dialog {
 
                             Label {
                                 Layout.fillWidth: true
-                                text: "Position " + modelData.position + " · Pattern " + modelData.pattern + " · " + modelData.rows + " Zeilen"
+                                text: "Position " + modelData.position + " · Pattern " + modelData.pattern + " · " + modelData.rows + qsTr(" Zeilen")
                             }
                             FormButton {
-                                text: "Springen"
+                                text: qsTr("Springen")
 
                                 onClicked: send("seek", {
                                     index: modelData.position
@@ -169,17 +175,17 @@ Dialog {
                                 Layout.fillWidth: true
                             }
                             Label {
-                                text: modelData.rows + " Zeilen · " + modelData.uses + "× in der Liste"
+                                text: modelData.rows + qsTr(" Zeilen · ") + modelData.uses + qsTr("× in der Liste")
                             }
                         }
                     }
                     Label {
                         font.bold: true
-                        text: "Kompatibilität"
+                        text: qsTr("Kompatibilität")
                     }
                     Label {
                         color: secondary
-                        text: !(inspection.warnings || []).length ? "Keine erfassten Kompatibilitätswarnungen." : ""
+                        text: !(inspection.warnings || []).length ? qsTr("Keine erfassten Kompatibilitätswarnungen.") : ""
                         visible: !!text
                     }
                     Repeater {
@@ -194,18 +200,18 @@ Dialog {
                                 Layout.fillWidth: true
                                 font.bold: true
                                 text: modelData.identifier + " · " + ({
-                                        supported: "Unterstützt",
-                                        irrelevantForPCM: "Keine PCM-Wirkung",
-                                        metadataOnly: "Nur Metadaten",
-                                        midiOrPluginOnly: "Externer MIDI-/Pluginpfad",
-                                        unsupported: "Nicht unterstützt",
-                                        differentPlayback: "Abweichende Wiedergabe"
+                                        supported: qsTr("Unterstützt"),
+                                        irrelevantForPCM: qsTr("Keine PCM-Wirkung"),
+                                        metadataOnly: qsTr("Nur Metadaten"),
+                                        midiOrPluginOnly: qsTr("Externer MIDI-/Pluginpfad"),
+                                        unsupported: qsTr("Nicht unterstützt"),
+                                        differentPlayback: qsTr("Abweichende Wiedergabe")
                                     })[modelData.support]
                                 wrapMode: Text.Wrap
                             }
                             Label {
                                 color: secondary
-                                text: modelData.used ? "Verwendet" : "Gespeichert, nicht verwendet"
+                                text: modelData.used ? qsTr("Verwendet") : qsTr("Gespeichert, nicht verwendet")
                             }
                             Label {
                                 Layout.fillWidth: true
@@ -238,7 +244,7 @@ Dialog {
                     }
                     FormCombo {
                         Layout.fillWidth: true
-                        displayText: currentIndex >= 0 && model[currentIndex] ? model[currentIndex].index + " · " + model[currentIndex].name : "Keine Instrumentplätze vorhanden."
+                        displayText: currentIndex >= 0 && model[currentIndex] ? model[currentIndex].index + " · " + model[currentIndex].name : qsTr("Keine Instrumentplätze vorhanden.")
                         model: inspection.instruments || []
                         textRole: "name"
 
@@ -273,7 +279,7 @@ Dialog {
                     }
                     Label {
                         color: secondary
-                        text: modelData.volumeColumn ? "Volume-Spalte" : "Effektspalte"
+                        text: modelData.volumeColumn ? qsTr("Volume-Spalte") : qsTr("Effektspalte")
                     }
                     Label {
                         Layout.fillWidth: true
@@ -283,13 +289,13 @@ Dialog {
                     }
                     Label {
                         color: "#e7a04b"
-                        text: "Derzeit ignoriert"
+                        text: qsTr("Derzeit ignoriert")
                         visible: !modelData.implemented
                     }
                     Label {
                         Layout.fillWidth: true
                         font.family: "monospace"
-                        text: "Übernommene Parameter: " + (modelData.parameters || []).slice(0, 32).map(v => modelData.volumeColumn && inspection.formatCode !== "xm" ? v : v.toString(16).toUpperCase().padStart(2, "0")).join(" ")
+                        text: qsTr("Übernommene Parameter: ") + (modelData.parameters || []).slice(0, 32).map(v => modelData.volumeColumn && inspection.formatCode !== "xm" ? v : v.toString(16).toUpperCase().padStart(2, "0")).join(" ")
                         wrapMode: Text.Wrap
                     }
                     Item {

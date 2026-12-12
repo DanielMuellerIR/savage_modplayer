@@ -15,7 +15,7 @@ Dialog {
     height: 420
     modal: true
     standardButtons: Dialog.Close
-    title: "Sammlung übertragen"
+    title: qsTr("Sammlung übertragen")
     width: 650
 
     ColumnLayout {
@@ -24,14 +24,14 @@ Dialog {
 
         Label {
             Layout.fillWidth: true
-            text: "Playlists, Favoriten, Songstellen und Klangwerte werden übertragen. Musikdateien, Lautstärke, Timer und Warteschlange bleiben lokal."
+            text: qsTr("Playlists, Favoriten, Songstellen und Klangwerte werden übertragen. Musikdateien, Lautstärke, Timer und Warteschlange bleiben lokal.")
             wrapMode: Text.Wrap
         }
         FormButton {
-            text: "Sammlung exportieren…"
+            text: qsTr("Sammlung exportieren…")
 
             onClicked: {
-                let path = dialog.saveFile("Sammlung exportieren", "Sammlung.savagecollection", "Savage-Sammlung (*.savagecollection)");
+                let path = dialog.saveFile(qsTr("Sammlung exportieren"), "Sammlung.savagecollection", qsTr("Savage-Sammlung (*.savagecollection)"));
                 if (path)
                     send("collectionExport", {
                         path: path
@@ -39,14 +39,14 @@ Dialog {
             }
         }
         FormButton {
-            text: "Sammlung importieren…"
+            text: qsTr("Sammlung importieren…")
 
             onClicked: dialog.importCollection()
         }
         Label {
             Layout.fillWidth: true
             color: secondary
-            text: "Vor dem Import werden lokale Titelzuordnung und Konfliktentscheidungen geprüft."
+            text: qsTr("Vor dem Import werden lokale Titelzuordnung und Konfliktentscheidungen geprüft.")
             wrapMode: Text.Wrap
         }
     }

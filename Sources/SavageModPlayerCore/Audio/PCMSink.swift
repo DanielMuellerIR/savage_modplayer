@@ -31,13 +31,13 @@ public enum PCMSinkError: Error, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .deviceUnavailable(let detail):
-            return "Audio-Ausgabe nicht verfügbar: \(detail)"
+            return PresentationLanguage.current.text("Audio-Ausgabe nicht verfügbar: \(detail)", "Audio output unavailable: \(detail)")
         case .unsupportedFormat(let format):
-            return "Audio-Format nicht unterstützt: \(Int(format.sampleRate)) Hz, \(format.channels) Kanäle"
+            return PresentationLanguage.current.text("Audio-Format nicht unterstützt: \(Int(format.sampleRate)) Hz, \(format.channels) Kanäle", "Unsupported audio format: \(Int(format.sampleRate)) Hz, \(format.channels) channels")
         case .ioFailure(let detail):
-            return "Audio-Ausgabefehler: \(detail)"
+            return PresentationLanguage.current.text("Audio-Ausgabefehler: \(detail)", "Audio output error: \(detail)")
         case .invalidState(let detail):
-            return "Ungültiger Zustandswechsel der Audio-Ausgabe: \(detail)"
+            return PresentationLanguage.current.text("Ungültiger Zustandswechsel der Audio-Ausgabe: \(detail)", "Invalid audio output state change: \(detail)")
         }
     }
 }

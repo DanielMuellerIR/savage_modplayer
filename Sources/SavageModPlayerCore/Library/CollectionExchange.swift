@@ -90,15 +90,15 @@ public enum CollectionExchangeError: Error, LocalizedError, Equatable, Sendable 
     case unmappedSources, invalidMapping, invalidLocalState, stalePreview, invalidDecision
     public var errorDescription: String? {
         switch self {
-        case .unsupportedVersion(let version): "Die Austauschdatei verwendet eine nicht unterstützte Version (\(version))."
-        case .invalidDocument: "Die Austauschdatei enthält ungültige oder widersprüchliche Daten."
-        case .oversized: "Die Austauschdaten überschreiten die Größenbegrenzung."
-        case .unreadable: "Die Austauschdatei konnte nicht gelesen werden."
-        case .unmappedSources: "Einige Titel sind noch keiner portablen Referenz zugeordnet."
-        case .invalidMapping: "Die Titelzuordnung ist unvollständig oder mehrdeutig."
-        case .invalidLocalState: "Die vorhandenen Sammlungsdaten sind ungültig."
-        case .stalePreview: "Die Sammlung hat sich geändert. Bitte die Importvorschau neu erstellen."
-        case .invalidDecision: "Eine Konfliktentscheidung passt nicht zu diesem Import."
+        case .unsupportedVersion(let version): PresentationLanguage.current.text("Die Austauschdatei verwendet eine nicht unterstützte Version (\(version)).", "The collection file uses an unsupported version (\(version)).")
+        case .invalidDocument: PresentationLanguage.current.text("Die Austauschdatei enthält ungültige oder widersprüchliche Daten.", "The collection file contains invalid or inconsistent data.")
+        case .oversized: PresentationLanguage.current.text("Die Austauschdaten überschreiten die Größenbegrenzung.", "The collection data exceeds the size limit.")
+        case .unreadable: PresentationLanguage.current.text("Die Austauschdatei konnte nicht gelesen werden.", "The collection file could not be read.")
+        case .unmappedSources: PresentationLanguage.current.text("Einige Titel sind noch keiner portablen Referenz zugeordnet.", "Some tracks do not yet have a portable reference.")
+        case .invalidMapping: PresentationLanguage.current.text("Die Titelzuordnung ist unvollständig oder mehrdeutig.", "The track mapping is incomplete or ambiguous.")
+        case .invalidLocalState: PresentationLanguage.current.text("Die vorhandenen Sammlungsdaten sind ungültig.", "The existing collection data is invalid.")
+        case .stalePreview: PresentationLanguage.current.text("Die Sammlung hat sich geändert. Bitte die Importvorschau neu erstellen.", "The collection has changed. Rebuild the import preview.")
+        case .invalidDecision: PresentationLanguage.current.text("Eine Konfliktentscheidung passt nicht zu diesem Import.", "A conflict decision does not apply to this import.")
         }
     }
 }

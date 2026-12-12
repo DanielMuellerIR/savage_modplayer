@@ -49,15 +49,15 @@ enum CLIError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .missingValue(let option):
-            return "Wert für \(option) fehlt."
+            return PresentationLanguage.current.text("Wert für \(option) fehlt.", "Missing value for \(option).")
         case .invalidValue(let option, let value, let expected):
-            return "Ungültiger Wert für \(option): '\(value)' (erwartet: \(expected))."
+            return PresentationLanguage.current.text("Ungültiger Wert für \(option): '\(value)' (erwartet: \(expected)).", "Invalid value for \(option): “\(value)” (expected \(expected)).")
         case .unknownOption(let option):
-            return "Unbekannte Option: \(option)."
+            return PresentationLanguage.current.text("Unbekannte Option: \(option).", "Unknown option: \(option).")
         case .duplicateInput(let value):
-            return "Mehr als eine Eingabedatei angegeben: \(value)."
+            return PresentationLanguage.current.text("Mehr als eine Eingabedatei angegeben: \(value).", "More than one input file was specified: \(value).")
         case .incompatibleOptions(let detail):
-            return "Unvereinbare Optionen: \(detail)."
+            return PresentationLanguage.current.text("Unvereinbare Optionen: \(detail).", "Incompatible options: \(detail).")
         }
     }
 }
@@ -80,7 +80,7 @@ func parseArgs(_ argv: [String]) throws -> Options {
                   seconds >= 0, seconds <= ModuleRenderer.maxDurationSeconds else {
                 throw CLIError.invalidValue(
                     option: a, value: raw,
-                    expected: "0...\(Int(ModuleRenderer.maxDurationSeconds)) endliche Sekunden"
+                    expected: PresentationLanguage.current.text("0...\(Int(ModuleRenderer.maxDurationSeconds)) endliche Sekunden", "finite number of seconds from 0 to \(Int(ModuleRenderer.maxDurationSeconds))")
                 )
             }
             o.seconds = seconds; i += 1
@@ -101,7 +101,7 @@ func parseArgs(_ argv: [String]) throws -> Options {
         case "--pattern":
             let raw = try value(after: a)
             guard let pattern = Int(raw), pattern >= 0 else {
-                throw CLIError.invalidValue(option: a, value: raw, expected: "nichtnegative Ganzzahl")
+                throw CLIError.invalidValue(option: a, value: raw, expected: PresentationLanguage.current.text("nichtnegative Ganzzahl", "nonnegative integer"))
             }
             o.dumpPattern = pattern; i += 1
         case "--quiet", "-q":    o.quiet = true
@@ -117,42 +117,42 @@ func parseArgs(_ argv: [String]) throws -> Options {
         i += 1
     }
     if o.toStdout, o.normalize {
-        throw CLIError.incompatibleOptions("--stdout kann nicht peak-normalisieren, weil der Stream sofort ausgegeben wird")
+        throw CLIError.incompatibleOptions(PresentationLanguage.current.text("--stdout kann nicht peak-normalisieren, weil der Stream sofort ausgegeben wird", "--stdout cannot apply peak normalization because it streams immediately"))
     }
     if o.toStdout, o.output != nil {
-        throw CLIError.incompatibleOptions("--stdout und --out")
+        throw CLIError.incompatibleOptions(PresentationLanguage.current.text("--stdout und --out", "--stdout and --out"))
     }
     // --play ist Echtzeit ueber die Plattform-Audioausgabe: Render-Optionen
     // wuerden dort still ignoriert. Lieber sofort ablehnen, als dass ein
     // gueltig aussehender Aufruf Ausgabepfad, Stream, Normalisierung oder
     // Samplerate verwirft.
     if o.play {
-        if o.output != nil { throw CLIError.incompatibleOptions("--play und --out") }
-        if o.toStdout { throw CLIError.incompatibleOptions("--play und --stdout") }
-        if o.normalize { throw CLIError.incompatibleOptions("--play und --normalize") }
+        if o.output != nil { throw CLIError.incompatibleOptions(PresentationLanguage.current.text("--play und --out", "--play and --out")) }
+        if o.toStdout { throw CLIError.incompatibleOptions(PresentationLanguage.current.text("--play und --stdout", "--play and --stdout")) }
+        if o.normalize { throw CLIError.incompatibleOptions(PresentationLanguage.current.text("--play und --normalize", "--play and --normalize")) }
         if o.rateExplicit {
-            throw CLIError.incompatibleOptions("--play und --rate (Echtzeit nutzt die Geraete-Samplerate)")
+            throw CLIError.incompatibleOptions(PresentationLanguage.current.text("--play und --rate (Echtzeit nutzt die Geraete-Samplerate)", "--play and --rate (playback uses the audio device sample rate)"))
         }
         // Dasselbe gilt fuer die Analyse-Ausgaben: Der --play-Zweig steht im
         // Ablauf VOR ihnen, `savage-cli modul.mod --play --info` startete also
         // die Wiedergabe, statt die angeforderte Textausgabe zu liefern — eine
         // Automatisierung, die eine endliche Ausgabe erwartet, blieb daran
         // hängen.
-        if o.infoOnly { throw CLIError.incompatibleOptions("--play und --info") }
-        if o.dumpPattern != nil { throw CLIError.incompatibleOptions("--play und --pattern") }
+        if o.infoOnly { throw CLIError.incompatibleOptions(PresentationLanguage.current.text("--play und --info", "--play and --info")) }
+        if o.dumpPattern != nil { throw CLIError.incompatibleOptions(PresentationLanguage.current.text("--play und --pattern", "--play and --pattern")) }
     }
     // Eingabedatei UND --list zusammen: Vorher gewann still --list und die Datei
     // verschwand kommentarlos. Ein Aufruf, dessen eine Haelfte wirkungslos ist,
     // gehoert abgelehnt statt halb ausgefuehrt.
     if o.listDir != nil, let input = o.input {
-        throw CLIError.incompatibleOptions("--list und die Eingabedatei \(input)")
+        throw CLIError.incompatibleOptions(PresentationLanguage.current.text("--list und die Eingabedatei \(input)", "--list and the input file \(input)"))
     }
     return o
 }
 
 func printUsageAndExit(_ status: Int32 = 2) -> Never {
     let output = status == 0 ? FileHandle.standardOutput : FileHandle.standardError
-    output.write(Data("""
+    let german = """
     savage-cli — headless Tracker-Modul-Renderer (MOD/S3M/XM/IT)
 
     savage-cli <datei> [optionen]
@@ -180,7 +180,37 @@ func printUsageAndExit(_ status: Int32 = 2) -> Never {
       savage-cli song.mod --stdout | aplay -f S16_LE -c2 -r44100
       savage-cli --list ~/mods --play
 
-    """.utf8))
+    """
+    let english = """
+    savage-cli — headless tracker module renderer (MOD/S3M/XM/IT)
+
+    savage-cli <file> [options]
+    savage-cli --list <folder> [--play] [options]
+      -o, --out <path>     WAV output path (default: <file>.wav)
+      -s, --seconds N      render 0...600 s (0 = whole track, up to 600 s)
+      -r, --rate R         sample rate 8000...192000 Hz (default: 44100)
+          --normalize      peak normalization (as in Quick Look)
+          --no-interp      disable linear interpolation
+          --info           print module structure (including IT details)
+          --pattern N      print the pattern at order position N
+      -q, --quiet          suppress progress messages
+          --stdout         write raw stereo PCM (s16le) to stdout
+          --list <folder>  find playable modules recursively
+                           use --play to play them as a playlist
+          --play           play in real time (macOS: AVAudioEngine, Linux: ALSA)
+
+    Keys during --play (in a terminal):
+      Space, p       pause or resume
+      n, Right       next track
+      b, Left        previous track
+      q              quit
+
+    Examples:
+      savage-cli song.mod --stdout | aplay -f S16_LE -c2 -r44100
+      savage-cli --list ~/mods --play
+
+    """
+    output.write(Data(PresentationLanguage.current.text(german, english).utf8))
     exit(status)
 }
 
@@ -201,21 +231,21 @@ func noteName(_ key: Int) -> String {
 }
 
 func printInfo(_ mod: Mod) {
-    print("Name:            \(mod.name.isEmpty ? "(leer)" : mod.name)")
+    print(PresentationLanguage.current.text("Name:            \(mod.name.isEmpty ? "(leer)" : mod.name)", "Name:            \(mod.name.isEmpty ? "(empty)" : mod.name)"))
     print("Format:          \(mod.format)")
-    print("Kanäle:          \(mod.usedChannelCount) genutzt, \(mod.displayChannelCount) sichtbar, \(mod.channelCount) technisch")
-    print("Song-Länge:      \(mod.length) Positionen")
+    print(PresentationLanguage.current.text("Kanäle:          \(mod.usedChannelCount) genutzt, \(mod.displayChannelCount) sichtbar, \(mod.channelCount) technisch", "Channels:        \(mod.usedChannelCount) used, \(mod.displayChannelCount) visible, \(mod.channelCount) total"))
+    print(PresentationLanguage.current.text("Song-Länge:      \(mod.length) Positionen", "Song length:     \(mod.length) positions"))
     print("Patterns:        \(mod.patterns.count)")
     print("Order-Table:     \(mod.patternTable)")
     print("Init Speed/BPM:  \(mod.initialSpeed) Ticks/Row @ \(mod.initialTempo) BPM")
     print("Global Volume:   \(mod.initialGlobalVolume)")
-    print("Lineare Freq.:   \(mod.linearFrequency)")
+    print(PresentationLanguage.current.text("Lineare Freq.:   \(mod.linearFrequency)", "Linear freq.:    \(mod.linearFrequency)"))
     if mod.format == .it {
         printITInfo(mod)
         return
     }
     let realInstruments = mod.instruments.compactMap { $0 }
-    print("Instrumente:     \(realInstruments.count)")
+    print(PresentationLanguage.current.text("Instrumente:     \(realInstruments.count)", "Instruments:     \(realInstruments.count)"))
     for inst in realInstruments {
         let env = inst.volumeEnvelope
         let envDesc: String
@@ -259,11 +289,13 @@ func printITInfo(_ mod: Mod) {
             print("Tracker:          \(identity.displayName)")
         }
         print(String(
-            format: "IT-Versionen:    cwtv=0x%04X (Ersteller), cmwt=0x%04X (benoetigte IT-Semantik)",
+            format: PresentationLanguage.current.text(
+                "IT-Versionen:    cwtv=0x%04X (Ersteller), cmwt=0x%04X (benötigte IT-Semantik)",
+                "IT versions:     cwtv=0x%04X (creator), cmwt=0x%04X (required IT semantics)"),
             properties.createdWithVersion,
             properties.compatibleWithVersion
         ))
-        print("IT-Modus:         \(properties.usesInstruments ? "Instrument" : "Sample")")
+        print(PresentationLanguage.current.text("IT-Modus:         \(properties.usesInstruments ? "Instrument" : "Sample")", "IT mode:         \(properties.usesInstruments ? "Instrument" : "Sample")"))
         print("IT-Mix/PanSep:    \(properties.mixVolume) / \(properties.panSeparation)")
         if case let .impulseTracker(compatibility)? = mod.playbackSemantics {
             print("IT-Flags:         oldFx=\(compatibility.oldEffects) compatGxx=\(compatibility.compatibleGxx)")
@@ -271,10 +303,10 @@ func printITInfo(_ mod: Mod) {
         if let extensions = properties.openMPTExtensions {
             let created = extensions.createdWithVersion?.displayName ?? "-"
             let saved = extensions.lastSavedWithVersion?.displayName ?? "-"
-            print("OpenMPT-Version:  erstellt \(created), zuletzt gespeichert \(saved)")
-            print("OpenMPT-Timing:   \(tempoModeName(extensions.tempoMode)), Rows/Beat \(extensions.rowsPerBeat.map(String.init) ?? "Header/4"), Rows/Takt \(extensions.rowsPerMeasure.map(String.init) ?? "Header/16")")
+            print(PresentationLanguage.current.text("OpenMPT-Version:  erstellt \(created), zuletzt gespeichert \(saved)", "OpenMPT version: created with \(created), last saved with \(saved)"))
+            print(PresentationLanguage.current.text("OpenMPT-Timing:   \(tempoModeName(extensions.tempoMode)), Rows/Beat \(extensions.rowsPerBeat.map(String.init) ?? "Header/4"), Rows/Takt \(extensions.rowsPerMeasure.map(String.init) ?? "Header/16")", "OpenMPT timing:  \(tempoModeName(extensions.tempoMode)), rows/beat \(extensions.rowsPerBeat.map(String.init) ?? "Header/4"), rows/measure \(extensions.rowsPerMeasure.map(String.init) ?? "Header/16")"))
             print("OpenMPT-Mix:      Level \(extensions.rawMixLevel.map(String.init) ?? "Header"), Sample-/Synth-Preamp \(extensions.samplePreamp.map(String.init) ?? "Header")/\(extensions.synthPreamp.map(String.init) ?? "-")")
-            print("Erweiterungen:    \(extensions.chunks.count) strukturierte Chunks")
+            print(PresentationLanguage.current.text("Erweiterungen:    \(extensions.chunks.count) strukturierte Chunks", "Extensions:      \(extensions.chunks.count) structured chunks"))
             for chunk in extensions.chunks {
                 print("  \(chunk.context.rawValue).\(chunk.id) [\(chunk.classification.rawValue), \(chunk.size) B]: \(chunk.summary)")
             }
@@ -286,7 +318,7 @@ func printITInfo(_ mod: Mod) {
             }
         }
         if let findings = properties.capabilityReport?.findings.filter({ $0.detected }) {
-            print("Capabilities:     \(findings.count) erkannte Merkmale")
+            print(PresentationLanguage.current.text("Capabilities:     \(findings.count) erkannte Merkmale", "Capabilities:     \(findings.count) recognized features"))
             for finding in findings {
                 let use = finding.used ? "verwendet" : "nicht verwendet"
                 print("  \(finding.identifier): \(capabilitySupportName(finding.support)), \(use) — \(finding.detail)")
@@ -294,14 +326,14 @@ func printITInfo(_ mod: Mod) {
         }
     }
     if !mod.compatibilityWarnings.isEmpty {
-        print("Einschränkungen:")
-        for warning in mod.compatibilityWarnings { print("  WARNUNG: \(warning)") }
+        print(PresentationLanguage.current.text("Einschränkungen:", "Limitations:"))
+        for warning in mod.compatibilityWarnings { print(PresentationLanguage.current.text("  WARNUNG: \(warning)", "  WARNING: \(warning)")) }
     } else {
-        print("Einschränkungen:  keine hörbar relevanten")
+        print(PresentationLanguage.current.text("Einschränkungen:  keine hörbar relevanten", "Limitations:     none that affect playback"))
     }
 
     let instruments = mod.instruments.compactMap { $0 }
-    print("Instrumente:     \(instruments.count)")
+    print(PresentationLanguage.current.text("Instrumente:     \(instruments.count)", "Instruments:     \(instruments.count)"))
     for instrument in instruments {
         if let properties = instrument.itProperties {
             let pan = properties.defaultPanning.map(String.init) ?? "sample/channel"
@@ -321,7 +353,7 @@ func printITInfo(_ mod: Mod) {
             let resonance = properties.initialFilterResonance.map(String.init) ?? "-"
             print("      swing vol/pan=\(properties.randomVolumeVariation)/\(properties.randomPanningVariation) filter=\(cutoff)/\(resonance)")
             if properties.midiChannel > 0 {
-                print("      MIDI-Kanal/Programm/Bank=\(properties.midiChannel)/\(properties.midiProgram)/\(properties.midiBank) (nicht wiedergegeben)")
+                print(PresentationLanguage.current.text("      MIDI-Kanal/Programm/Bank=\(properties.midiChannel)/\(properties.midiProgram)/\(properties.midiBank) (nicht wiedergegeben)", "      MIDI channel/program/bank=\(properties.midiChannel)/\(properties.midiProgram)/\(properties.midiBank) (not played)"))
             }
         } else {
             print(String(format: "  #%02d '%@' fade=%d", instrument.index, instrument.name, instrument.fadeout))
@@ -369,32 +401,32 @@ func printITInfo(_ mod: Mod) {
 
 func tempoModeName(_ mode: ITTempoMode) -> String {
     switch mode {
-    case .classic: return "klassisch"
-    case .alternative: return "alternativ"
+    case .classic: return PresentationLanguage.current.text("klassisch", "classic")
+    case .alternative: return PresentationLanguage.current.text("alternativ", "alternative")
     case .modern: return "modern"
     }
 }
 
 func capabilitySupportName(_ support: ITCapabilitySupport) -> String {
     switch support {
-    case .supported: return "unterstützt"
-    case .irrelevantForPCM: return "für PCM-IT irrelevant"
-    case .metadataOnly: return "nur Metadaten"
-    case .midiOrPluginOnly: return "nur MIDI/Plugin"
-    case .unsupported: return "nicht unterstützt"
-    case .differentPlayback: return "abweichende Wiedergabe"
+    case .supported: return PresentationLanguage.current.text("unterstützt", "supported")
+    case .irrelevantForPCM: return PresentationLanguage.current.text("für PCM-IT irrelevant", "irrelevant to PCM playback")
+    case .metadataOnly: return PresentationLanguage.current.text("nur Metadaten", "metadata only")
+    case .midiOrPluginOnly: return PresentationLanguage.current.text("nur MIDI/Plugin", "MIDI or plug-in only")
+    case .unsupported: return PresentationLanguage.current.text("nicht unterstützt", "unsupported")
+    case .differentPlayback: return PresentationLanguage.current.text("abweichende Wiedergabe", "playback differs")
     }
 }
 
 func dumpPattern(_ mod: Mod, orderIndex: Int) {
     guard orderIndex >= 0, orderIndex < mod.patternTable.count else {
-        print("Order-Index \(orderIndex) außerhalb 0..\(mod.patternTable.count - 1)")
+        print(PresentationLanguage.current.text("Order-Index \(orderIndex) außerhalb 0..\(mod.patternTable.count - 1)", "Order index \(orderIndex) is outside 0..\(mod.patternTable.count - 1)"))
         return
     }
     let patIdx = mod.patternTable[orderIndex]
-    guard patIdx >= 0, patIdx < mod.patterns.count else { print("Pattern-Index ungültig"); return }
+    guard patIdx >= 0, patIdx < mod.patterns.count else { print(PresentationLanguage.current.text("Pattern-Index ungültig", "Invalid pattern index")); return }
     let pat = mod.patterns[patIdx]
-    print("--- Order \(orderIndex) -> Pattern \(patIdx) (\(pat.rows.count) Zeilen, \(mod.channelCount) Kanäle) ---")
+    print(PresentationLanguage.current.text("--- Order \(orderIndex) -> Pattern \(patIdx) (\(pat.rows.count) Zeilen, \(mod.channelCount) Kanäle) ---", "--- Order \(orderIndex) -> pattern \(patIdx) (\(pat.rows.count) rows, \(mod.channelCount) channels) ---"))
     for (r, row) in pat.rows.enumerated() {
         var cells: [String] = []
         for ch in 0..<min(mod.channelCount, row.notes.count) {
@@ -419,7 +451,7 @@ let opts: Options
 do {
     opts = try parseArgs(Array(CommandLine.arguments.dropFirst()))
 } catch {
-    FileHandle.standardError.write(Data("Argumentfehler: \(error.localizedDescription)\n".utf8))
+    FileHandle.standardError.write(Data(PresentationLanguage.current.text("Argumentfehler: \(error.localizedDescription)\n", "Argument error: \(error.localizedDescription)\n").utf8))
     exit(2)
 }
 
@@ -430,19 +462,19 @@ if let listDir = opts.listDir {
     let dirURL = URL(fileURLWithPath: listDir)
     var isDir: ObjCBool = false
     guard FileManager.default.fileExists(atPath: dirURL.path, isDirectory: &isDir), isDir.boolValue else {
-        FileHandle.standardError.write(Data("Fehler: Kein Ordner: \(listDir)\n".utf8))
+        FileHandle.standardError.write(Data(PresentationLanguage.current.text("Fehler: Kein Ordner: \(listDir)\n", "Error: Not a folder: \(listDir)\n").utf8))
         exit(1)
     }
     guard let modules = playableModules(in: dirURL) else {
-        FileHandle.standardError.write(Data("Fehler: Ordner nicht lesbar: \(listDir)\n".utf8))
+        FileHandle.standardError.write(Data(PresentationLanguage.current.text("Fehler: Ordner nicht lesbar: \(listDir)\n", "Error: Could not read folder: \(listDir)\n").utf8))
         exit(1)
     }
     if opts.play {
         guard !modules.isEmpty else {
-            FileHandle.standardError.write(Data("Fehler: Keine spielbaren Module in \(listDir)\n".utf8))
+            FileHandle.standardError.write(Data(PresentationLanguage.current.text("Fehler: Keine spielbaren Module in \(listDir)\n", "Error: No playable modules in \(listDir)\n").utf8))
             exit(1)
         }
-        log("\(modules.count) spielbare Module in \(listDir)", quiet: opts.quiet)
+        log(PresentationLanguage.current.text("\(modules.count) spielbare Module in \(listDir)", "\(modules.count) playable modules in \(listDir)"), quiet: opts.quiet)
         exit(runRealtimePlayback(
             modules: modules,
             seconds: opts.seconds,
@@ -451,7 +483,7 @@ if let listDir = opts.listDir {
         ))
     }
     for url in modules { print(url.path) }
-    log("\(modules.count) spielbare Module in \(listDir)", quiet: opts.quiet)
+    log(PresentationLanguage.current.text("\(modules.count) spielbare Module in \(listDir)", "\(modules.count) playable modules in \(listDir)"), quiet: opts.quiet)
     exit(modules.isEmpty ? 1 : 0)
 }
 
@@ -476,7 +508,7 @@ do {
     data = try readRegularInput(at: inputURL)
 } catch {
     FileHandle.standardError.write(Data(
-        "Fehler: Datei nicht lesbar: \(inputPath): \(error.localizedDescription)\n".utf8))
+        PresentationLanguage.current.text("Fehler: Datei nicht lesbar: \(inputPath): \(error.localizedDescription)\n", "Error: Could not read file \(inputPath): \(error.localizedDescription)\n").utf8))
     exit(1)
 }
 
@@ -484,7 +516,7 @@ let mod: Mod
 do {
     mod = try ModuleLoader.parse(data: data)
 } catch {
-    FileHandle.standardError.write(Data("Parse-Fehler: \(error.localizedDescription)\n".utf8))
+    FileHandle.standardError.write(Data(PresentationLanguage.current.text("Parse-Fehler: \(error.localizedDescription)\n", "Could not parse module: \(error.localizedDescription)\n").utf8))
     exit(1)
 }
 
@@ -495,7 +527,7 @@ if opts.infoOnly || opts.dumpPattern != nil {
 }
 
 let maxDuration = opts.seconds > 0 ? opts.seconds : 600.0
-log("Rendere '\(mod.name.isEmpty ? inputURL.lastPathComponent : mod.name)' (\(mod.format), \(mod.channelCount) ch) …", quiet: opts.quiet)
+log(PresentationLanguage.current.text("Rendere '\(mod.name.isEmpty ? inputURL.lastPathComponent : mod.name)' (\(mod.format), \(mod.channelCount) ch) …", "Rendering “\(mod.name.isEmpty ? inputURL.lastPathComponent : mod.name)” (\(mod.format), \(mod.channelCount) ch)…"), quiet: opts.quiet)
 
 let started = Date()
 
@@ -510,7 +542,7 @@ if opts.toStdout {
             maxDurationSeconds: maxDuration
         )
     } catch {
-        FileHandle.standardError.write(Data("Render-Fehler: \(error.localizedDescription)\n".utf8))
+        FileHandle.standardError.write(Data(PresentationLanguage.current.text("Render-Fehler: \(error.localizedDescription)\n", "Render error: \(error.localizedDescription)\n").utf8))
         exit(1)
     }
     let source = ModulePCMSource(
@@ -523,7 +555,7 @@ if opts.toStdout {
     do {
         try sink.start(render: source.renderBlock())
     } catch {
-        FileHandle.standardError.write(Data("Render-Fehler: \(error.localizedDescription)\n".utf8))
+        FileHandle.standardError.write(Data(PresentationLanguage.current.text("Render-Fehler: \(error.localizedDescription)\n", "Render error: \(error.localizedDescription)\n").utf8))
         exit(1)
     }
     let reason = sink.waitUntilFinished()
@@ -533,7 +565,7 @@ if opts.toStdout {
         let renderedSeconds = Double(source.deliveredFrames) / opts.rate
         log(
             String(
-                format: "Fertig: %.1f s Audio nach stdout (in %.2f s gestreamt)",
+                format: PresentationLanguage.current.text("Fertig: %.1f s Audio nach stdout (in %.2f s gestreamt)", "Done: %.1f s of audio to stdout (streamed in %.2f s)"),
                 renderedSeconds,
                 elapsed
             ),
@@ -543,10 +575,10 @@ if opts.toStdout {
     case .stopped:
         exit(0)
     case .failed(let detail):
-        FileHandle.standardError.write(Data("Render-Fehler: \(detail)\n".utf8))
+        FileHandle.standardError.write(Data(PresentationLanguage.current.text("Render-Fehler: \(detail)\n", "Render error: \(detail)\n").utf8))
         exit(1)
     case .notStarted:
-        FileHandle.standardError.write(Data("Render-Fehler: Stream startete nicht.\n".utf8))
+        FileHandle.standardError.write(Data(PresentationLanguage.current.text("Render-Fehler: Stream startete nicht.\n", "Render error: Stream did not start.\n").utf8))
         exit(1)
     }
 }
@@ -561,7 +593,7 @@ do {
         useInterpolation: opts.interpolation
     )
 } catch {
-    FileHandle.standardError.write(Data("Render-Fehler: \(error.localizedDescription)\n".utf8))
+    FileHandle.standardError.write(Data(PresentationLanguage.current.text("Render-Fehler: \(error.localizedDescription)\n", "Render error: \(error.localizedDescription)\n").utf8))
     exit(1)
 }
 let elapsed = Date().timeIntervalSince(started)
@@ -574,9 +606,9 @@ let outPath = opts.output ?? (inputPath + ".wav")
 do {
     try wav.write(to: URL(fileURLWithPath: outPath))
 } catch {
-    FileHandle.standardError.write(Data("Schreib-Fehler: \(error.localizedDescription)\n".utf8))
+    FileHandle.standardError.write(Data(PresentationLanguage.current.text("Schreib-Fehler: \(error.localizedDescription)\n", "Write error: \(error.localizedDescription)\n").utf8))
     exit(1)
 }
 
-log(String(format: "Fertig: %@ (%.1f s Audio, in %.2f s gerendert)", outPath, renderedSeconds, elapsed), quiet: opts.quiet)
+log(String(format: PresentationLanguage.current.text("Fertig: %@ (%.1f s Audio, in %.2f s gerendert)", "Done: %@ (%.1f s of audio, rendered in %.2f s)"), outPath, renderedSeconds, elapsed), quiet: opts.quiet)
 print(outPath)

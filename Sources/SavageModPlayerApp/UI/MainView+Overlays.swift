@@ -91,7 +91,7 @@ extension MainView {
                         Text("LEERTASTE")
                             .bold()
                             .frame(width: 120, alignment: .leading)
-                        Text("Abspielen / Pause")
+                        Text("Abspielen/Pause")
                     }
                     HStack {
                         Text("⌘ .")

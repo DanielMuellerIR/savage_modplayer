@@ -22,11 +22,7 @@ public struct ModuleInspectorView: View {
         _instrumentIndex = State(initialValue: module.instruments.indices.dropFirst().first { module.instruments[$0] != nil } ?? 0)
     }
     private var languageCode: String {
-        #if os(macOS)
-        "de"
-        #else
         locale.language.languageCode?.identifier ?? "en"
-        #endif
     }
 
     public var body: some View {
