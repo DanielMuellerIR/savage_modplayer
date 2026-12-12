@@ -175,8 +175,11 @@ final class LibraryImportIntegrationTests: XCTestCase {
         XCTAssertEqual(store.lastReport?.imported, ["drop/Inside/automatic.it"])
         XCTAssertEqual(store.tracks.map(\.relativePath), ["drop/Inside/automatic.it"])
         XCTAssertEqual(store.pendingArchives, ["drop.zip"])
-        XCTAssertTrue(store.errorMessage?.contains("Bibliotheks-Abgleich unvollständig") == true)
-        XCTAssertTrue(store.errorMessage?.contains("Synthetischer Abschlussfehler") == true)
+        let message = try XCTUnwrap(store.errorMessage)
+        let summary = PresentationLanguage.current.text(
+            "Bibliotheks-Abgleich unvollständig", "Library scan incomplete")
+        XCTAssertTrue(message.hasPrefix(summary), message)
+        XCTAssertTrue(message.contains("Synthetischer Abschlussfehler"), message)
     }
 
     @MainActor
