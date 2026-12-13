@@ -169,7 +169,7 @@ public final class ALSAPCMSink: PCMSink, @unchecked Sendable {
             // pausiert oder durch, wird nicht erneut gestartet, sondern ein neuer
             // gebaut. Das ist ein Programmierfehler des Aufrufers und kein
             // Geraeteproblem — deshalb `.invalidState` und nicht `.ioFailure`.
-            throw PCMSinkError.invalidState("ALSAPCMSink wurde bereits gestartet.")
+            throw PCMSinkError.invalidState(PresentationLanguage.current.text("ALSAPCMSink wurde bereits gestartet.", "ALSAPCMSink has already been started."))
         }
         state = .starting
         cond.unlock()
@@ -368,7 +368,7 @@ public final class ALSAPCMSink: PCMSink, @unchecked Sendable {
             // Sollte nicht vorkommen: `start()` setzt beides, bevor der Thread
             // losfaehrt. Trotzdem einen Grund hinterlassen, damit ein Warter nicht
             // faelschlich `.notStarted` gemeldet bekommt.
-            setFailure("Wiedergabe-Thread ohne geoeffnetes Geraet gestartet.")
+            setFailure(PresentationLanguage.current.text("Wiedergabe-Thread ohne geöffnetes Gerät gestartet.", "Playback thread started without an open audio device."))
             finish(drain: false)
             return
         }
@@ -538,8 +538,9 @@ public final class ALSAPCMSink: PCMSink, @unchecked Sendable {
                 // darf keinen stummen Player hinterlassen.
                 let rc = snd_pcm_prepare(handle)
                 if rc < 0 {
-                    setFailure("Neustart nach Underrun fehlgeschlagen: "
-                               + ALSAPCMSink.alsaMessage(rc))
+                    setFailure(PresentationLanguage.current.text(
+                        "Neustart nach Underrun fehlgeschlagen: \(ALSAPCMSink.alsaMessage(rc))",
+                        "Failed to recover after audio underrun: \(ALSAPCMSink.alsaMessage(rc))"))
                     return false
                 }
                 continue
@@ -554,7 +555,7 @@ public final class ALSAPCMSink: PCMSink, @unchecked Sendable {
                 if rc == -EAGAIN {
                     resumeAttempts += 1
                     if resumeAttempts > 100 {  // ~10 s Geduld
-                        setFailure("Geraet ist nach Suspend nicht aufgewacht.")
+                        setFailure(PresentationLanguage.current.text("Gerät ist nach Suspend nicht aufgewacht.", "Audio device did not wake up after suspend."))
                         return false
                     }
                     Thread.sleep(forTimeInterval: 0.1)
@@ -565,8 +566,9 @@ public final class ALSAPCMSink: PCMSink, @unchecked Sendable {
                     // das). Dann bleibt nur: neu scharf machen und weiterspielen.
                     let prepared = snd_pcm_prepare(handle)
                     if prepared < 0 {
-                        setFailure("Neustart nach Suspend fehlgeschlagen: "
-                                   + ALSAPCMSink.alsaMessage(prepared))
+                        setFailure(PresentationLanguage.current.text(
+                            "Neustart nach Suspend fehlgeschlagen: \(ALSAPCMSink.alsaMessage(prepared))",
+                            "Failed to restart audio device after suspend: \(ALSAPCMSink.alsaMessage(prepared))"))
                         return false
                     }
                 }
@@ -584,8 +586,9 @@ public final class ALSAPCMSink: PCMSink, @unchecked Sendable {
                 continue
             }
 
-            setFailure("Schreiben ans Audiogeraet fehlgeschlagen: "
-                       + ALSAPCMSink.alsaMessage(err))
+            setFailure(PresentationLanguage.current.text(
+                "Schreiben ans Audiogerät fehlgeschlagen: \(ALSAPCMSink.alsaMessage(err))",
+                "Failed to write to audio device: \(ALSAPCMSink.alsaMessage(err))"))
             return false
         }
         return true
@@ -682,7 +685,7 @@ public final class ALSAPCMSink: PCMSink, @unchecked Sendable {
     /// den normalen errno-Werten auch die ALSA-eigenen Codes.
     private static func alsaMessage(_ code: Int32) -> String {
         guard let text = snd_strerror(code) else {
-            return "unbekannter ALSA-Fehler (\(code))"
+            return PresentationLanguage.current.text("unbekannter ALSA-Fehler (\(code))", "unknown ALSA error (\(code))")
         }
         return String(cString: text)
     }

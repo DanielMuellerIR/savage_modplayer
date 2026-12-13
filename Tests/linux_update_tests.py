@@ -69,29 +69,33 @@ class UpdateTests(unittest.TestCase):
             self.assertIsNone(self.updater.check())
 
     def test_malformed_content_length_has_a_specific_error(self):
-        for value in ("unknown", "+7", "0_7", " 7", "７", ""):
-            with self.subTest(value=value):
-                response = io.BytesIO(b"fixture")
-                response.headers = {"Content-Length": value}
-                with patch.object(self.updater.opener, "open", return_value=response):
-                    with self.assertRaisesRegex(update.UpdateError, "Ungültige Größenangabe"):
-                        self.updater.download(self.data["url"], self.root / "download", limit=20)
-                (self.root / "download").unlink()
+        for language, expected in [("de", "Ungültige Größenangabe"), ("en", "invalid Content-Length")]:
+            with patch.dict(os.environ, {"SAVAGE_DESKTOP_LANGUAGE": language}):
+                for value in ("unknown", "+7", "0_7", " 7", "７", ""):
+                    with self.subTest(language=language, value=value):
+                        response = io.BytesIO(b"fixture")
+                        response.headers = {"Content-Length": value}
+                        with patch.object(self.updater.opener, "open", return_value=response):
+                            with self.assertRaisesRegex(update.UpdateError, expected):
+                                self.updater.download(self.data["url"], self.root / "download", limit=20)
+                        (self.root / "download").unlink()
 
     def test_digit_content_length_accepts_leading_zeros_and_bounds_large_values(self):
-        for value, message in [("0007", None), ("9" * 5000, "Update-Download ist zu groß")]:
-            with self.subTest(value=value[:12]):
-                destination = self.root / "download"
-                response = io.BytesIO(b"fixture")
-                response.headers = {"Content-Length": value}
-                with patch.object(self.updater.opener, "open", return_value=response):
-                    if message is None:
-                        self.assertEqual(self.updater.download(self.data["url"], destination, limit=20), 7)
-                        self.assertEqual(destination.read_bytes(), b"fixture")
-                    else:
-                        with self.assertRaisesRegex(update.UpdateError, message):
-                            self.updater.download(self.data["url"], destination, limit=20)
-                destination.unlink()
+        for language, expected in [("de", "Update-Download ist zu groß"), ("en", "exceeds the size limit")]:
+            with patch.dict(os.environ, {"SAVAGE_DESKTOP_LANGUAGE": language}):
+                for value, message in [("0007", None), ("9" * 5000, expected)]:
+                    with self.subTest(language=language, value=value[:12]):
+                        destination = self.root / "download"
+                        response = io.BytesIO(b"fixture")
+                        response.headers = {"Content-Length": value}
+                        with patch.object(self.updater.opener, "open", return_value=response):
+                            if message is None:
+                                self.assertEqual(self.updater.download(self.data["url"], destination, limit=20), 7)
+                                self.assertEqual(destination.read_bytes(), b"fixture")
+                            else:
+                                with self.assertRaisesRegex(update.UpdateError, message):
+                                    self.updater.download(self.data["url"], destination, limit=20)
+                        destination.unlink()
 
     def archive(self, entries):
         file=self.root/'fixture.tar.gz'
@@ -206,6 +210,129 @@ class UpdateTests(unittest.TestCase):
             self.assertFalse(launcher.exists())
             if previous: self.assertEqual(self.current.resolve(),previous)
             else: self.assertFalse(self.current.is_symlink())
+
+    def test_error_localization_covers_updater_and_installer_messages(self):
+        for module in (update, installer):
+            self.assertEqual(module.detect_language({"SAVAGE_DESKTOP_LANGUAGE": "de", "LANG": "en_US.UTF-8"}), "de")
+            self.assertEqual(module.detect_language({"SAVAGE_DESKTOP_LANGUAGE": "en", "LANG": "de_DE.UTF-8"}), "en")
+            self.assertEqual(module.detect_language({"LANG": "de_DE.UTF-8"}), "de")
+            self.assertEqual(module.detect_language({"LC_ALL": "en_US.UTF-8", "LANG": "de_DE.UTF-8"}), "en")
+            self.assertEqual(module.detect_language({"LANG": "en_US.UTF-8", "LANGUAGE": "fr:de:en"}), "de")
+            self.assertEqual(module.detect_language({"LANG": "de_DE.UTF-8", "LANGUAGE": "fr:C:de"}), "en")
+            self.assertEqual(module.detect_language({"LANG": "de_DE.UTF-8", "LANGUAGE": "fr:es"}), "de")
+            self.assertEqual(module.detect_language({"LC_ALL": "C", "LANGUAGE": "de:en"}), "en")
+            self.assertEqual(module.detect_language({"LC_ALL": "POSIX", "LANGUAGE": "de:en"}), "en")
+            self.assertEqual(module.detect_language({"LANG": "C.UTF-8", "LANGUAGE": "de:en"}), "en")
+        for lang, expected_ver, expected_url, expected_pkg in [
+            ("de", "Ungültige Update-Version.", "Unzulässige Updatequelle.", "Unvollständiges Paket: savage-mod-player"),
+            ("en", "Invalid update version.", "The update source is not allowed.", "Incomplete package: savage-mod-player"),
+        ]:
+            with patch.dict(os.environ, {"SAVAGE_DESKTOP_LANGUAGE": lang}):
+                with self.assertRaises(update.UpdateError) as ver_err:
+                    update.version("bad")
+                self.assertEqual(str(ver_err.exception), expected_ver)
+                with self.assertRaises(update.UpdateError) as url_err:
+                    update.require_https("http://example.com")
+                self.assertEqual(str(url_err.exception), expected_url)
+                empty_check = self.root / f"empty-check-{lang}"
+                empty_check.mkdir()
+                with self.assertRaises(ValueError) as pkg_err:
+                    installer.package_files(empty_check)
+                self.assertEqual(str(pkg_err.exception), expected_pkg)
+        # Verify updater.install propagates localized errors from install.py
+        incomplete = self.root / "incomplete-pkg"
+        incomplete.mkdir()
+        (incomplete / "VERSION").write_text("1.0.1\n")
+        (incomplete / "update-public-key.txt").write_bytes(self.public)
+        (self.bundle / "install.py").write_bytes((ROOT / "linux/install.py").read_bytes())
+        archive = self.root / "incomplete.tar.gz"
+        with tarfile.open(archive, "w:gz") as tar:
+            tar.add(incomplete, arcname="savage-mod-player-linux")
+        data = dict(self.data, size=archive.stat().st_size, sha256=hashlib.sha256(archive.read_bytes()).hexdigest())
+        def copy_archive(url, destination, limit):
+            shutil.copyfile(archive, destination)
+            return archive.stat().st_size
+        for lang, expected_detail in [
+            ("de", "Unvollständiges Paket: savage-mod-player"),
+            ("en", "Incomplete package: savage-mod-player"),
+        ]:
+            with patch.dict(os.environ, {"SAVAGE_DESKTOP_LANGUAGE": lang}), \
+                 patch.object(self.updater, "check", return_value=data), \
+                 patch.object(self.updater, "download", side_effect=copy_archive):
+                with self.assertRaises(ValueError) as install_err:
+                    self.updater.install(data)
+                self.assertEqual(str(install_err.exception), expected_detail)
+        empty = self.root / "empty-source"
+        empty.mkdir()
+        for lang, expected_prefix, expected_detail in [
+            ("en_US.UTF-8", "Installation failed:", "Incomplete package: savage-mod-player"),
+            ("de_DE.UTF-8", "Installation fehlgeschlagen:", "Unvollständiges Paket: savage-mod-player"),
+        ]:
+            env = {k: v for k, v in os.environ.items() if k not in ("SAVAGE_DESKTOP_LANGUAGE", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")}
+            env["LANG"] = lang
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "linux/install.py"), str(empty), "--prefix", str(self.prefix)],
+                capture_output=True, text=True, env=env, timeout=10,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(expected_prefix, result.stderr)
+            self.assertIn(expected_detail, result.stderr)
+        # Verify localized --help in install.py and unknown option in shell installers
+        for lang, expected_help, expected_unknown in [
+            ("de_DE.UTF-8", "Installationspräfix", "Unbekannte Option: --invalid-flag"),
+            ("en_US.UTF-8", "Installation prefix", "Unknown option: --invalid-flag"),
+        ]:
+            env = {k: v for k, v in os.environ.items() if k not in ("SAVAGE_DESKTOP_LANGUAGE", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")}
+            env["LANG"] = lang
+            help_res = subprocess.run([sys.executable, str(ROOT / "linux/install.py"), "--help"], capture_output=True, text=True, env=env, timeout=10)
+            self.assertEqual(help_res.returncode, 0)
+            self.assertIn(expected_help, help_res.stdout)
+            for script in ("linux/install.sh", "linux/install-gui.sh"):
+                bad_res = subprocess.run(["bash", str(ROOT / script), "--invalid-flag"], capture_output=True, text=True, env=env, timeout=10)
+                self.assertEqual(bad_res.returncode, 2)
+                self.assertIn(expected_unknown, bad_res.stderr)
+        # Verify GNU LANGUAGE precedence in shell installers as well
+        gnu_env = {k: v for k, v in os.environ.items() if k not in ("SAVAGE_DESKTOP_LANGUAGE", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")}
+        gnu_env["LANG"] = "en_US.UTF-8"
+        gnu_env["LANGUAGE"] = "de:en"
+        for script in ("linux/install.sh", "linux/install-gui.sh"):
+            gnu_res = subprocess.run(["bash", str(ROOT / script), "--invalid-flag"], capture_output=True, text=True, env=gnu_env, timeout=10)
+            self.assertEqual(gnu_res.returncode, 2)
+            self.assertIn("Unbekannte Option: --invalid-flag", gnu_res.stderr)
+        c_env = dict(gnu_env, LC_ALL="C")
+        for script in ("linux/install.sh", "linux/install-gui.sh"):
+            c_res = subprocess.run(["bash", str(ROOT / script), "--invalid-flag"], capture_output=True, text=True, env=c_env, timeout=10)
+            self.assertEqual(c_res.returncode, 2)
+            self.assertIn("Unknown option: --invalid-flag", c_res.stderr)
+        # Verify update.py translates malformed JSON offer errors in both languages
+        for lang, expected_msg in [
+            ("de", "Ungültiges Updateangebot."),
+            ("en", "Invalid update offer."),
+        ]:
+            env = {k: v for k, v in os.environ.items() if k not in ("SAVAGE_DESKTOP_LANGUAGE", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")}
+            env["SAVAGE_DESKTOP_LANGUAGE"] = lang
+            res = subprocess.run(
+                [sys.executable, str(ROOT / "linux/update.py"), "--bundle", str(self.bundle), "--action", "install"],
+                input="{broken", capture_output=True, text=True, env=env, timeout=10,
+            )
+            self.assertEqual(res.returncode, 1)
+            payload = json.loads(res.stdout.strip())
+            self.assertEqual(payload, {"event": "error", "message": expected_msg})
+        # Verify optional notes_de validation in verify_manifest and deduplication in check output
+        with_de = dict(self.data, notes_de="Deutsche Hinweise")
+        self.assertEqual(self.updater.verify_manifest(*self.signed(with_de))["notes_de"], "Deutsche Hinweise")
+        with self.assertRaises(update.UpdateError):
+            self.updater.verify_manifest(*self.signed(dict(self.data, notes_de=123)))
+        for lang, expected_notes in [("de", "Deutsche Hinweise"), ("en", "Synthetic release")]:
+            with patch.dict(os.environ, {"SAVAGE_DESKTOP_LANGUAGE": lang}), \
+                 patch.object(update.Updater, "check", return_value=dict(with_de)), \
+                 patch.object(sys, "argv", ["update.py", "--bundle", str(self.bundle), "--action", "check"]), \
+                 patch("sys.stdout", new_callable=io.StringIO) as out:
+                self.assertEqual(update.main(), 0)
+                payload = json.loads(out.getvalue().strip())
+                self.assertEqual(payload["event"], "offer")
+                self.assertEqual(payload["offer"]["notes"], expected_notes)
+                self.assertNotIn("notes_de", payload["offer"])
 
 
 if __name__=='__main__': unittest.main(verbosity=2)

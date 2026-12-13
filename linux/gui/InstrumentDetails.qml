@@ -132,7 +132,7 @@ ColumnLayout {
             }
             Label {
                 color: secondary
-                text: envelope ? "Loop: " + (envelope.loopEnabled ? envelope.loopStart + "–" + envelope.loopEnd : "aus") + " · Sustain: " + (envelope.sustainEnabled ? envelope.sustainStart + "–" + envelope.sustainEnd : "aus") + " · Carry: " + (envelope.carryEnabled ? "ein" : "aus") : ""
+                text: envelope ? "Loop: " + (envelope.loopEnabled ? envelope.loopStart + "–" + envelope.loopEnd : qsTr("aus")) + " · Sustain: " + (envelope.sustainEnabled ? envelope.sustainStart + "–" + envelope.sustainEnd : qsTr("aus")) + " · Carry: " + (envelope.carryEnabled ? qsTr("ein") : qsTr("aus")) : ""
             }
         }
     }

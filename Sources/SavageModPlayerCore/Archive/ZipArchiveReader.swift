@@ -692,7 +692,10 @@ public enum ZipArchiveReader {
     /// bereinigen: ein Archiv mit solchen Namen ist entweder kaputt oder
     /// boesartig, und in beiden Faellen will man es nicht auspacken.
     private static func safeRelativeComponents(for name: String) throws -> [String] {
-        guard !name.isEmpty else { throw ZipArchiveError.unsafeEntryPath("(leerer Name)") }
+        guard !name.isEmpty else {
+            throw ZipArchiveError.unsafeEntryPath(
+                PresentationLanguage.current.text("(leerer Name)", "(empty name)"))
+        }
         // Absoluter Pfad, Windows-Trenner, Laufwerksbuchstabe, Null-Byte.
         guard !name.hasPrefix("/") else { throw ZipArchiveError.unsafeEntryPath(name) }
         guard !name.contains("\\") else { throw ZipArchiveError.unsafeEntryPath(name) }

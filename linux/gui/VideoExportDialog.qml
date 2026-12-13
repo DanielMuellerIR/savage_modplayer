@@ -165,7 +165,7 @@ Dialog {
 
                         Layout.fillWidth: true
                         currentIndex: 1
-                        model: ["640 × 360 · klein", "1280 × 720 · HD", "1920 × 1080 · Full HD"]
+                        model: [qsTr("640 × 360 · klein"), "1280 × 720 · HD", "1920 × 1080 · Full HD"]
                     }
                     Label {
                         text: qsTr("Bildrate")

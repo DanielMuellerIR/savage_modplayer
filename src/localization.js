@@ -20,10 +20,12 @@ function webMessages(languages) {
     emptyHint: german
       ? 'MOD-Datei oder Ordner öffnen oder hierher ziehen. Unterstützt ProTracker-Module mit vier Kanälen (M.K., FLT4, 4CHN, …).'
       : 'Open a MOD file or folder, or drag it here. Supports 4-channel ProTracker modules (M.K., FLT4, 4CHN, …).',
+    emptyTitle: german ? '♦ AMIGA PROTRACKER MOD-SPIELER ♦' : '♦ AMIGA PROTRACKER MOD PLAYER ♦',
     emptySong: name => german ? `Leeres MOD (Songlänge 0): ${name}` : `Empty MOD (song length 0): ${name}`,
     file: german ? 'DATEI…' : 'FILE…',
     fileLabel: german ? 'DATEI:' : 'FILE:',
     folder: german ? 'ORDNER…' : 'FOLDER…',
+    footerEngine: german ? '♦ AMIGA PROTRACKER WIEDERGABE ♦' : '♦ AMIGA PROTRACKER RENDERER ♦',
     idle: german ? '■ INAKTIV' : '■ IDLE',
     instruments: german ? 'INSTRUMENTE' : 'INSTRUMENTS',
     invalidSignature: (signature, name) => german

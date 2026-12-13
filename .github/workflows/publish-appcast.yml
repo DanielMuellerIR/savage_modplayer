@@ -76,7 +76,25 @@ jobs:
           mkdir -p linux-update
           gh release download "$LINUX_TAG" -R "$GITHUB_REPOSITORY" --pattern "$archive" --dir linux-update
           gh release view "$LINUX_TAG" -R "$GITHUB_REPOSITORY" --json body --jq .body > linux-update/notes.txt
-          python3 scripts/linux-update-manifest.py "linux-update/$archive" site/linux/stable.json --notes linux-update/notes.txt --version "${LINUX_TAG#v}"
+          NOTES_DE_ARG=()
+          git fetch --no-tags --depth=1 origin "refs/tags/${LINUX_TAG}:refs/tags/${LINUX_TAG}" 2>/dev/null || true
+          if git show "${LINUX_TAG}:RELEASE_NOTES.de.md" > linux-update/release-notes.de.md 2>/dev/null; then
+            python3 - "${LINUX_TAG#v}" linux-update/release-notes.de.md linux-update/notes.de.txt <<'PY'
+import re, sys
+from pathlib import Path
+version, src, dst = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
+prefix = f"Savage Mod Player {version}"
+for paragraph in re.split(r"\n\s*\n", src.read_text(encoding="utf-8").strip()):
+    text = paragraph.strip()
+    if text == prefix or text.startswith(prefix + " ") or text.startswith(prefix + "\n"):
+        dst.write_text(text + "\n", encoding="utf-8")
+        break
+PY
+            if [[ -s linux-update/notes.de.txt ]]; then
+              NOTES_DE_ARG=(--notes-de linux-update/notes.de.txt)
+            fi
+          fi
+          python3 scripts/linux-update-manifest.py "linux-update/$archive" site/linux/stable.json --notes linux-update/notes.txt "${NOTES_DE_ARG[@]}" --version "${LINUX_TAG#v}"
 
       # Paketmanifeste und Compiler laufen ohne den privaten Update-Schlüssel.
       - name: Prepare pinned Sparkle tools
@@ -109,9 +127,13 @@ jobs:
             --disable-signing-warning site/appcast.xml
           printf '%s' "$private_key" | "$signer" --ed-key-file - -p site/linux/stable.json > site/linux/stable.json.sig
           unset private_key
+          NOTES_DE_ARG=()
+          if [[ -s linux-update/notes.de.txt ]]; then
+            NOTES_DE_ARG=(--notes-de linux-update/notes.de.txt)
+          fi
           python3 scripts/linux-update-manifest.py \
             "linux-update/savage-mod-player-${LINUX_TAG#v}-linux-x86_64.tar.gz" site/linux/stable.json \
-            --notes linux-update/notes.txt --version "${LINUX_TAG#v}" --verify
+            --notes linux-update/notes.txt "${NOTES_DE_ARG[@]}" --version "${LINUX_TAG#v}" --verify
           xmllint --noout site/appcast.xml
           dmg=(update/*.dmg)
           .build/verify-sparkle-feed site/appcast.xml .build/sparkle-release/Info.plist "${dmg[0]}"

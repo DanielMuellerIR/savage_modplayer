@@ -236,9 +236,9 @@ func printInfo(_ mod: Mod) {
     print(PresentationLanguage.current.text("Kanäle:          \(mod.usedChannelCount) genutzt, \(mod.displayChannelCount) sichtbar, \(mod.channelCount) technisch", "Channels:        \(mod.usedChannelCount) used, \(mod.displayChannelCount) visible, \(mod.channelCount) total"))
     print(PresentationLanguage.current.text("Song-Länge:      \(mod.length) Positionen", "Song length:     \(mod.length) positions"))
     print("Patterns:        \(mod.patterns.count)")
-    print("Order-Table:     \(mod.patternTable)")
-    print("Init Speed/BPM:  \(mod.initialSpeed) Ticks/Row @ \(mod.initialTempo) BPM")
-    print("Global Volume:   \(mod.initialGlobalVolume)")
+    print(PresentationLanguage.current.text("Order-Tabelle:   \(mod.patternTable)", "Order table:     \(mod.patternTable)"))
+    print(PresentationLanguage.current.text("Start-Speed/BPM: \(mod.initialSpeed) Ticks/Zeile @ \(mod.initialTempo) BPM", "Init speed/BPM:  \(mod.initialSpeed) ticks/row @ \(mod.initialTempo) BPM"))
+    print(PresentationLanguage.current.text("Gesamtlautst.:   \(mod.initialGlobalVolume)", "Global volume:   \(mod.initialGlobalVolume)"))
     print(PresentationLanguage.current.text("Lineare Freq.:   \(mod.linearFrequency)", "Linear freq.:    \(mod.linearFrequency)"))
     if mod.format == .it {
         printITInfo(mod)
@@ -312,7 +312,7 @@ func printITInfo(_ mod: Mod) {
             }
             if !extensions.playBehaviours.isEmpty {
                 let flags = extensions.playBehaviours.map {
-                    "\($0.bit):\($0.behaviour?.displayName ?? "unbekannt")"
+                    "\($0.bit):\($0.behaviour?.displayName ?? PresentationLanguage.current.text("unbekannt", "unknown"))"
                 }.joined(separator: ", ")
                 print("MSF.-Bits:        \(flags)")
             }
@@ -320,7 +320,9 @@ func printITInfo(_ mod: Mod) {
         if let findings = properties.capabilityReport?.findings.filter({ $0.detected }) {
             print(PresentationLanguage.current.text("Capabilities:     \(findings.count) erkannte Merkmale", "Capabilities:     \(findings.count) recognized features"))
             for finding in findings {
-                let use = finding.used ? "verwendet" : "nicht verwendet"
+                let use = finding.used
+                    ? PresentationLanguage.current.text("verwendet", "used")
+                    : PresentationLanguage.current.text("nicht verwendet", "unused")
                 print("  \(finding.identifier): \(capabilitySupportName(finding.support)), \(use) — \(finding.detail)")
             }
         }

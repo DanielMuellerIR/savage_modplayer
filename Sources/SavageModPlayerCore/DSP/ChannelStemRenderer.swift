@@ -118,7 +118,9 @@ public enum ChannelStemRenderer {
             options: options, frameCount: analysis.frames, endedNaturally: analysis.endedNaturally,
             commonGain: gain, unscaledMixPeak: mixPeak, unscaledChannelPeaks: peaks,
             channelFiles: files, referenceMixFile: "Reference-Mix.wav",
-            masterProcessing: "Stereo-Float32 vor tanh; gemeinsamer Pegelfaktor für alle Dateien. Mixerlautstärke und externer LED-Ausgabefilter sind nicht enthalten.")
+            masterProcessing: PresentationLanguage.current.text(
+                "Stereo-Float32 vor tanh; gemeinsamer Pegelfaktor für alle Dateien. Mixerlautstärke und externer LED-Ausgabefilter sind nicht enthalten.",
+                "Stereo Float32 before tanh; shared gain factor across all files. Mixer volume and the external LED output filter are not included."))
 
         try Task.checkCancellation()
         let staging = parent.appendingPathComponent(".savage-stems-\(UUID().uuidString)", isDirectory: true)
@@ -179,7 +181,9 @@ public enum ChannelStemRenderer {
             options: options, frameCount: rendered.frames, endedNaturally: rendered.endedNaturally,
             commonGain: 1, unscaledMixPeak: peak, unscaledChannelPeaks: [], channelFiles: [],
             referenceMixFile: "Mix.wav",
-            masterProcessing: "Stereo-Float32 nach tanh, ohne Normalisierung. Mixerlautstärke und externer LED-Ausgabefilter sind nicht enthalten.")
+            masterProcessing: PresentationLanguage.current.text(
+                "Stereo-Float32 nach tanh, ohne Normalisierung. Mixerlautstärke und externer LED-Ausgabefilter sind nicht enthalten.",
+                "Stereo Float32 after tanh, without normalization. Mixer volume and the external LED output filter are not included."))
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(report).write(to: staging.appendingPathComponent("manifest.json"), options: .withoutOverwriting)

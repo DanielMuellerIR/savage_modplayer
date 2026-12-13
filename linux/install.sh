@@ -22,20 +22,98 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+is_german() {
+    local effective=""
+    if [ -n "${SAVAGE_DESKTOP_LANGUAGE:-}" ]; then
+        case "${SAVAGE_DESKTOP_LANGUAGE}" in
+            [Dd][Ee]) return 0 ;;
+            [Ee][Nn]) return 1 ;;
+        esac
+    fi
+    if [ -n "${LC_ALL:-}" ]; then
+        effective="${LC_ALL}"
+    elif [ -n "${LC_MESSAGES:-}" ]; then
+        effective="${LC_MESSAGES}"
+    elif [ -n "${LANG:-}" ]; then
+        effective="${LANG}"
+    fi
+    case "$effective" in
+        [Cc]|[Cc][-_.@]*|[Pp][Oo][Ss][Ii][Xx]|[Pp][Oo][Ss][Ii][Xx][-_.@]*) return 1 ;;
+    esac
+    if [ -n "${LANGUAGE:-}" ]; then
+        local old_ifs="$IFS" entry
+        IFS=:
+        for entry in $LANGUAGE; do
+            IFS="$old_ifs"
+            case "$entry" in
+                "") continue ;;
+                [Cc]|[Cc][-_.@]*|[Pp][Oo][Ss][Ii][Xx]|[Pp][Oo][Ss][Ii][Xx][-_.@]*) return 1 ;;
+                [Dd][Ee]|[Dd][Ee][-_.@]*) return 0 ;;
+                [Ee][Nn]|[Ee][Nn][-_.@]*) return 1 ;;
+            esac
+        done
+        IFS="$old_ifs"
+    fi
+    case "$effective" in
+        [Dd][Ee]|[Dd][Ee][-_.@]*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+msg() {
+    if is_german; then
+        printf '%s\n' "$1"
+    else
+        printf '%s\n' "$2"
+    fi
+}
+
+usage() {
+    if is_german; then
+        sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+    else
+        cat <<'EOF'
+Installs savage-cli and its Linux desktop entry for the current user without root.
+
+Installed files (default prefix `~/.local`):
+  <prefix>/bin/savage-cli                              the player binary
+  <prefix>/bin/savage-desktop                          the desktop launcher
+  <prefix>/share/applications/savage-cli.desktop       the menu entry
+
+Usage:
+  bash linux/install.sh [--prefix <directory>] [--binary <path>]
+  bash linux/install.sh --uninstall [--prefix <directory>]
+
+Without `--binary`, `.build/release/savage-cli` is used. A static binary
+(see linux/build-static.sh) runs without an installed Swift runtime.
+EOF
+    fi
+}
+
 PREFIX="${HOME}/.local"
 BINARY=".build/release/savage-cli"
 UNINSTALL=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
-        --prefix)    PREFIX="${2:?--prefix braucht ein Verzeichnis}"; shift 2 ;;
-        --binary)    BINARY="${2:?--binary braucht einen Pfad}"; shift 2 ;;
+        --prefix)
+            if [ $# -lt 2 ] || [ -z "$2" ]; then
+                msg "FEHLER: --prefix braucht ein Verzeichnis." "ERROR: --prefix requires a directory." >&2
+                exit 2
+            fi
+            PREFIX="$2"; shift 2 ;;
+        --binary)
+            if [ $# -lt 2 ] || [ -z "$2" ]; then
+                msg "FEHLER: --binary braucht einen Pfad." "ERROR: --binary requires a path." >&2
+                exit 2
+            fi
+            BINARY="$2"; shift 2 ;;
         --uninstall) UNINSTALL=1; shift ;;
         -h|--help)
-            sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
+            usage
             exit 0 ;;
         *)
-            echo "Unbekannte Option: $1" >&2
+            msg "Unbekannte Option: $1" "Unknown option: $1" >&2
             exit 2 ;;
     esac
 done
@@ -55,19 +133,24 @@ refresh_desktop_database() {
 if [ "$UNINSTALL" -eq 1 ]; then
     rm -f "$BIN_DIR/savage-cli" "$BIN_DIR/savage-desktop" "$DESKTOP_FILE"
     refresh_desktop_database
-    echo "Entfernt: $BIN_DIR/savage-cli, $BIN_DIR/savage-desktop und $DESKTOP_FILE"
+    msg "Entfernt: $BIN_DIR/savage-cli, $BIN_DIR/savage-desktop und $DESKTOP_FILE" \
+        "Removed: $BIN_DIR/savage-cli, $BIN_DIR/savage-desktop, and $DESKTOP_FILE"
     exit 0
 fi
 
 if [ ! -x "$BINARY" ]; then
-    echo "FEHLER: $BINARY fehlt oder ist nicht ausfuehrbar." >&2
-    echo "Zuerst 'swift build -c release --product savage-cli' oder" >&2
-    echo "'bash linux/build-static.sh' laufen lassen." >&2
+    msg "FEHLER: $BINARY fehlt oder ist nicht ausführbar." \
+        "ERROR: $BINARY is missing or not executable." >&2
+    msg "Zuerst 'swift build -c release --product savage-cli' oder" \
+        "Run 'swift build -c release --product savage-cli' or" >&2
+    msg "'bash linux/build-static.sh' laufen lassen." \
+        "'bash linux/build-static.sh' first." >&2
     exit 2
 fi
 
 if [[ -L "$DESKTOP_FILE" || ( -e "$DESKTOP_FILE" && ! -f "$DESKTOP_FILE" ) ]]; then
-    echo "FEHLER: Desktop-Ziel ist keine reguläre Datei: $DESKTOP_FILE" >&2
+    msg "FEHLER: Desktop-Ziel ist keine reguläre Datei: $DESKTOP_FILE" \
+        "ERROR: Desktop entry target is not a regular file: $DESKTOP_FILE" >&2
     exit 2
 fi
 mkdir -p "$BIN_DIR" "$APP_DIR"
@@ -100,11 +183,11 @@ chmod 0644 "$DESKTOP_TEMP"
 mv -f "$DESKTOP_TEMP" "$DESKTOP_FILE"
 refresh_desktop_database
 
-echo "Installiert:"
+msg "Installiert:" "Installed:"
 echo "  $BIN_DIR/savage-cli"
 echo "  $BIN_DIR/savage-desktop"
 echo "  $DESKTOP_FILE"
 case ":$PATH:" in
     *":$BIN_DIR:"*) ;;
-    *) echo "Hinweis: $BIN_DIR liegt nicht im PATH." ;;
+    *) msg "Hinweis: $BIN_DIR liegt nicht im PATH." "Note: $BIN_DIR is not in PATH." ;;
 esac

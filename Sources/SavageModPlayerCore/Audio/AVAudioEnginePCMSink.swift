@@ -202,7 +202,7 @@ public final class AVAudioEnginePCMSink: PCMSink, @unchecked Sendable {
             // pausiert oder durch, wird nicht erneut gestartet, sondern ein neuer
             // gebaut. Ein stilles Zurueckkehren wuerde hier einen
             // Programmierfehler verstecken — der Vertrag verlangt eine klare Ansage.
-            throw PCMSinkError.invalidState("AVAudioEnginePCMSink wurde bereits gestartet.")
+            throw PCMSinkError.invalidState(PresentationLanguage.current.text("AVAudioEnginePCMSink wurde bereits gestartet.", "AVAudioEnginePCMSink has already been started."))
         }
         // Sofort als „nicht mehr frisch" markieren: Ein zweiter start() darf auch
         // dann nicht durchrutschen, wenn dieser hier gleich mit einem Fehler endet.
@@ -233,7 +233,7 @@ public final class AVAudioEnginePCMSink: PCMSink, @unchecked Sendable {
 
         guard let scratchBase = scratch.baseAddress else {
             cleanupBuffers()
-            throw failStart(.deviceUnavailable("Zwischenpuffer konnte nicht angelegt werden."))
+            throw failStart(.deviceUnavailable(PresentationLanguage.current.text("Zwischenpuffer konnte nicht angelegt werden.", "Could not allocate scratch audio buffer.")))
         }
         let pointers = RenderPointers(
             scratch: scratchBase, didFinish: didFinish, lastFrameEnd: lastFrameEnd)

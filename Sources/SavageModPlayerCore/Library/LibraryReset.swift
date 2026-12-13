@@ -89,8 +89,9 @@ public enum LibraryReset {
                 // real jede Datei liegen blieb.
                 let failure = ImportFailure(
                     path: directory.lastPathComponent,
-                    reason: "Inhalt konnte nicht aufgelistet werden: "
-                        + "\((error as NSError).localizedDescription)")
+                    reason: PresentationLanguage.current.text(
+                        "Inhalt konnte nicht aufgelistet werden: \((error as NSError).localizedDescription)",
+                        "Could not list contents: \((error as NSError).localizedDescription)"))
                 if isLibraryRoot { rootFailures.append(failure) } else { temporaryFailures.append(failure) }
                 return
             }
@@ -103,7 +104,9 @@ public enum LibraryReset {
                 } catch {
                     let failure = ImportFailure(
                         path: child.lastPathComponent,
-                        reason: "Konnte nicht geloescht werden: \((error as NSError).localizedDescription)")
+                        reason: PresentationLanguage.current.text(
+                            "Konnte nicht gelöscht werden: \((error as NSError).localizedDescription)",
+                            "Could not delete: \((error as NSError).localizedDescription)"))
                     if isLibraryRoot { rootFailures.append(failure) } else { temporaryFailures.append(failure) }
                 }
             }
@@ -140,8 +143,9 @@ public enum LibraryReset {
                 }
             } catch {
                 archivesComplete = false
-                let message = "Bibliotheks-Abgleich nach dem Teilfehler scheiterte: "
-                    + (error as NSError).localizedDescription
+                let message = PresentationLanguage.current.text(
+                    "Bibliotheks-Abgleich nach dem Teilfehler scheiterte: \((error as NSError).localizedDescription)",
+                    "Library scan after partial failure failed: \((error as NSError).localizedDescription)")
                 rescanError = message
                 rootFailures.append(ImportFailure(
                     path: library.rootURL.lastPathComponent,

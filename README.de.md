@@ -84,7 +84,7 @@ Falls keine Vorschau erscheint:
 - **Sammlungen übertragen**: macOS und iPhone/iPad exportieren und importieren Playlists, Favoriten, Songstellen und Klang-Einstellungen als `.savagecollection`-Dateien. Am Mac öffnet **Sammlung → Sammlung übertragen…** den Dialog, auf iPhone/iPad **Sammlung übertragen** im Bibliotheksmenü. Lokale Titelzuordnungen prüfen, fehlende Titel zuordnen oder überspringen und Konflikte vor der Übernahme entscheiden. Musik, Lautstärke, laufende Timer und Warteschlange bleiben lokal. Unterbrochene Übernahmen werden vor dem Öffnen der Sammlung wiederhergestellt. [Formatdetails](docs/collection-exchange.md). **Sammlung → Sammlung abgleichen…** am Mac beziehungsweise **Sammlung abgleichen** in den iPhone/iPad-Einstellungen öffnet Einrichtung, Status, Titelzuordnung und Konfliktentscheidungen. Das macOS-Release 1.6.52 enthält CloudKit-Unterstützung; der Abgleich beginnt erst nach dem Einschalten und Bestätigen der ersten Titelzuordnung. Playlists, Favoriten, Songstellen und Klang-Einstellungen nutzen deine private iCloud-Datenbank. Musikdateien und Lautstärke bleiben auf dem jeweiligen Gerät. Synthetische Mac-/iPhone-Rundwege sowie Konflikt- und Löschprüfungen bestehen in Entwicklung und Produktion. Selbst gebaute Versionen lassen den Cloud-Zugriff ausgeschaltet, solange kein geprüftes CloudKit-Profil angegeben wird. [Abgleich und Voraussetzungen](docs/collection-sync.md).
 - **Komplette Tastatursteuerung (macOS-App)**: Leertaste für Play/Pause, Pfeiltasten links/rechts für Song-Positionen, Pfeiltasten oben/unten für Song-Wechsel in der Playlist.
 
-### Gespeicherte Playlists und Als Nächstes (macOS)
+### Gespeicherte Playlists und Als Nächstes (macOS und Linux)
 
 **Playlists…** in der Seitenleiste speichert die aktuell sichtbaren Titel als
 benannte Liste. Der Dialog öffnet Listen und erlaubt Umbenennen, Umsortieren und
@@ -100,7 +100,7 @@ Archivmitglieder, auch in verschachtelten Archiven. Diese Quellen müssen verfü
 bleiben. Fehlende Titel bleiben gespeichert und werden beim Öffnen gemeldet.
 Gleichnamige Dateien in verschiedenen Ordnern haben getrennte Favoriten. Alte
 Favoriten werden beim Auffinden übernommen; mehrdeutige Namen brauchen einen neuen
-Stern. Diese Oberfläche gibt es zunächst auf macOS.
+Stern. Gespeicherte Playlists und die Warteschlange stehen unter macOS und Linux bereit.
 
 ### Sample-Inspektor (Mac/iPhone/iPad)
 

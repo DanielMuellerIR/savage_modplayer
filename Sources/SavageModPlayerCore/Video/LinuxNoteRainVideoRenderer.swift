@@ -119,7 +119,9 @@ public enum LinuxNoteRainVideoRenderer {
         let videos = (frameCount + clock.samplesPerVideoFrame - 1) / clock.samplesPerVideoFrame
         return NoteRainVideoReport(schemaVersion: 1, moduleName: mod.name, moduleFormat: mod.format, options: options,
             audioFrameCount: frameCount, videoFrameCount: videos, endedNaturally: audio.endedNaturally,
-            audioProcessing: "Stereo-Float32 nach tanh; Mixerlautstärke und externer LED-Ausgabefilter sind nicht enthalten.")
+            audioProcessing: PresentationLanguage.current.text(
+                "Stereo-Float32 nach tanh; Mixerlautstärke und externer LED-Ausgabefilter sind nicht enthalten.",
+                "Stereo Float32 after tanh; mixer volume and the external LED output filter are not included."))
     }
 }
 #endif

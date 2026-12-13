@@ -313,6 +313,14 @@ Standalone Swift playback engine · WTFPL</translation>
             <translation>No active envelopes are stored.</translation>
         </message>
         <message>
+            <source>aus</source>
+            <translation>off</translation>
+        </message>
+        <message>
+            <source>ein</source>
+            <translation>on</translation>
+        </message>
+        <message>
             <source>Lautstärke-Hüllkurve</source>
             <translation>Volume envelope</translation>
         </message>
@@ -856,6 +864,10 @@ Esc                       Leave search</translation>
     <context>
         <name>MarkerDialog</name>
         <message>
+            <source>A/B ausschalten</source>
+            <translation>Turn off A/B</translation>
+        </message>
+        <message>
             <source>A/B beginnt mit dem rekonstruierten Zustand bei A und schließt alle Ticks von B ein. Ausschalten spielt an der aktuellen Stelle weiter. Sprünge oder Audioeinstellungen lösen die Schleife.</source>
             <translation>A/B reconstructs playback at A and includes all ticks of B. Turning it off resumes playback at the current position. Seeking or changing audio settings clears the loop.</translation>
         </message>
@@ -1076,7 +1088,7 @@ Esc                       Leave search</translation>
         </message>
         <message>
             <source>Nur Metadaten</source>
-            <translation>External MIDI or plug-in path</translation>
+            <translation>Metadata only</translation>
         </message>
         <message>
             <source>Songpositionen / Patterns</source>
@@ -1130,8 +1142,16 @@ Esc                       Leave search</translation>
     <context>
         <name>NoteRain</name>
         <message>
+            <source> · K%1 · </source>
+            <translation> · Ch %1 · </translation>
+        </message>
+        <message>
             <source>Fallende Tracker-Noten über einer Klaviatur</source>
             <translation>Tracker notes falling over a piano keyboard</translation>
+        </message>
+        <message>
+            <source>JETZT</source>
+            <translation>NOW</translation>
         </message>
     </context>
     <context>
@@ -1159,6 +1179,10 @@ Esc                       Leave search</translation>
         <message>
             <source>Gestoppt</source>
             <translation>Stopped</translation>
+        </message>
+        <message>
+            <source>K%1</source>
+            <translation>Ch %1</translation>
         </message>
         <message>
             <source>Kein Modul</source>
@@ -1283,6 +1307,10 @@ Esc                       Leave search</translation>
     <context>
         <name>SampleWaveform</name>
         <message>
+            <source>Aus</source>
+            <translation>Off</translation>
+        </message>
+        <message>
             <source>Bereich</source>
             <translation>Range</translation>
         </message>
@@ -1295,12 +1323,20 @@ Esc                       Leave search</translation>
             <translation>Left</translation>
         </message>
         <message>
+            <source>Ping-Pong</source>
+            <translation>Ping-Pong</translation>
+        </message>
+        <message>
             <source>Rechts</source>
             <translation>Right</translation>
         </message>
         <message>
             <source>Sample-Wellenform</source>
             <translation>Sample waveform</translation>
+        </message>
+        <message>
+            <source>Vorwärts</source>
+            <translation>Forward</translation>
         </message>
     </context>
     <context>
@@ -1605,6 +1641,10 @@ Esc                       Leave search</translation>
         <message>
             <source>5-s-Vorschau abspielen</source>
             <translation>Play 5-Second Preview</translation>
+        </message>
+        <message>
+            <source>640 × 360 · klein</source>
+            <translation>640 × 360 · Small</translation>
         </message>
         <message>
             <source>Abbrechen</source>

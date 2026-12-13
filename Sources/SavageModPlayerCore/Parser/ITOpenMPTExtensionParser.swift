@@ -134,7 +134,9 @@ enum ITOpenMPTExtensionParser {
                 extendedMaps[index] = highBytes.contains(where: { $0 != 0 }) ? 1 : 0
                 builder.chunks.append(chunk(
                     marker, .instrument, 120, .compatibility,
-                    "Erweiterte Sample-Map von Instrument \(index + 1)"
+                    PresentationLanguage.current.text(
+                        "Erweiterte Sample-Map von Instrument \(index + 1)",
+                        "Extended sample map for instrument \(index + 1)")
                 ))
                 cursor += 120
             }
@@ -153,12 +155,16 @@ enum ITOpenMPTExtensionParser {
                 pluginSlots[index] = unsigned(data, payloadStart + 4, 1)
                 builder.chunks.append(chunk(
                     "MSNI", .instrument, size, .routing,
-                    "Historischer Plugin-Slot von Instrument \(index + 1)"
+                    PresentationLanguage.current.text(
+                        "Historischer Plugin-Slot von Instrument \(index + 1)",
+                        "Legacy plug-in slot for instrument \(index + 1)")
                 ))
             } else {
                 builder.chunks.append(chunk(
                     "MSNI", .instrument, size, .unknownPlayback,
-                    "Unbekannte historische Instrumentdaten von Instrument \(index + 1)"
+                    PresentationLanguage.current.text(
+                        "Unbekannte historische Instrumentdaten von Instrument \(index + 1)",
+                        "Unknown legacy instrument data for instrument \(index + 1)")
                 ))
             }
         }
@@ -243,9 +249,9 @@ enum ITOpenMPTExtensionParser {
     ) throws {
         switch id {
         case "PNAM":
-            builder.chunks.append(chunk(id, .legacyModPlug, payload.count, .metadata, "Patternnamen"))
+            builder.chunks.append(chunk(id, .legacyModPlug, payload.count, .metadata, PresentationLanguage.current.text("Patternnamen", "Pattern names")))
         case "CNAM":
-            builder.chunks.append(chunk(id, .legacyModPlug, payload.count, .metadata, "Kanalnamen"))
+            builder.chunks.append(chunk(id, .legacyModPlug, payload.count, .metadata, PresentationLanguage.current.text("Kanalnamen", "Channel names")))
         case "CHFX":
             guard payload.count % 4 == 0 else {
                 throw ITParser.ParserError.invalidExtension(PresentationLanguage.current.text(
@@ -255,7 +261,7 @@ enum ITOpenMPTExtensionParser {
             builder.channelPluginAssignments = stride(from: 0, to: payload.count, by: 4).map {
                 unsigned(payload, $0, 4)
             }
-            builder.chunks.append(chunk(id, .legacyModPlug, payload.count, .routing, "Kanal-Plugin-Routing"))
+            builder.chunks.append(chunk(id, .legacyModPlug, payload.count, .routing, PresentationLanguage.current.text("Kanal-Plugin-Routing", "Channel plug-in routing")))
         case let value where pluginSlot(from: value) != nil:
             guard payload.count >= 9, let slot = pluginSlot(from: value) else {
                 throw ITParser.ParserError.invalidExtension(PresentationLanguage.current.text(
@@ -268,13 +274,13 @@ enum ITOpenMPTExtensionParser {
                 uniqueID: unsigned(payload, 4, 4),
                 routingFlags: unsigned(payload, 8, 1)
             ))
-            builder.chunks.append(chunk(id, .legacyModPlug, payload.count, .routing, "Plugin-Slot \(slot)"))
+            builder.chunks.append(chunk(id, .legacyModPlug, payload.count, .routing, PresentationLanguage.current.text("Plugin-Slot \(slot)", "Plug-in slot \(slot)")))
         case "MODU":
-            builder.chunks.append(chunk(id, .legacyModPlug, payload.count, .metadata, "BeRoTracker-Erkennung"))
+            builder.chunks.append(chunk(id, .legacyModPlug, payload.count, .metadata, PresentationLanguage.current.text("BeRoTracker-Erkennung", "BeRoTracker detection")))
         default:
             builder.chunks.append(chunk(
                 id, .legacyModPlug, payload.count, .unknownPlayback,
-                "Unbekannter alter ModPlug-Chunk"
+                PresentationLanguage.current.text("Unbekannter alter ModPlug-Chunk", "Unknown legacy ModPlug chunk")
             ))
         }
     }
@@ -340,7 +346,7 @@ enum ITOpenMPTExtensionParser {
                 : (property == .pluginSlot || property == .midiChannel ? .routing : .playback)
             builder.chunks.append(chunk(
                 id, .instrument, total.partialValue, classification,
-                property.map { String(describing: $0) } ?? "Unbekannte Instrumenteigenschaft"
+                property.map { String(describing: $0) } ?? PresentationLanguage.current.text("Unbekannte Instrumenteigenschaft", "Unknown instrument property")
             ))
             if let property {
                 builder.instrumentFields.append(ITInstrumentExtensionField(
@@ -405,18 +411,18 @@ enum ITOpenMPTExtensionParser {
         switch id {
         case "..TD":
             builder.defaultTempo = value
-            builder.chunks.append(chunk(id, .song, payload.count, .playback, "Default-Tempo \(value)"))
+            builder.chunks.append(chunk(id, .song, payload.count, .playback, PresentationLanguage.current.text("Default-Tempo \(value)", "Default tempo \(value)")))
         case "DTFR":
-            builder.chunks.append(chunk(id, .song, payload.count, .playback, "Gebrochener MPTM-Tempoanteil \(value)"))
+            builder.chunks.append(chunk(id, .song, payload.count, .playback, PresentationLanguage.current.text("Gebrochener MPTM-Tempoanteil \(value)", "Fractional MPTM tempo \(value)")))
         case ".BPR":
             builder.rowsPerBeat = value
-            builder.chunks.append(chunk(id, .song, payload.count, .playback, "\(value) Reihen pro Beat"))
+            builder.chunks.append(chunk(id, .song, payload.count, .playback, PresentationLanguage.current.text("\(value) Reihen pro Beat", "\(value) rows per beat")))
         case ".MPR":
             builder.rowsPerMeasure = value
-            builder.chunks.append(chunk(id, .song, payload.count, .metadata, "\(value) Reihen pro Takt"))
+            builder.chunks.append(chunk(id, .song, payload.count, .metadata, PresentationLanguage.current.text("\(value) Reihen pro Takt", "\(value) rows per measure")))
         case "...C":
             builder.channelCount = value
-            builder.chunks.append(chunk(id, .song, payload.count, .playback, "\(value) Kanaele"))
+            builder.chunks.append(chunk(id, .song, payload.count, .playback, PresentationLanguage.current.text("\(value) Kanäle", "\(value) channels")))
         case "SnhC":
             guard payload.count % 2 == 0 else {
                 throw ITParser.ParserError.invalidExtension(PresentationLanguage.current.text(
@@ -433,36 +439,36 @@ enum ITOpenMPTExtensionParser {
                     surround: pan == 100
                 )
             }
-            builder.chunks.append(chunk(id, .song, payload.count, .playback, "Zusaetzliche Kanaleinstellungen"))
+            builder.chunks.append(chunk(id, .song, payload.count, .playback, PresentationLanguage.current.text("Zusätzliche Kanaleinstellungen", "Extra channel settings")))
         case "..MT":
             builder.rawTempoMode = value
             builder.tempoMode = ITTempoMode(rawValue: value) ?? .classic
-            builder.chunks.append(chunk(id, .song, payload.count, .playback, "Tempo-Modus \(value)"))
+            builder.chunks.append(chunk(id, .song, payload.count, .playback, PresentationLanguage.current.text("Tempo-Modus \(value)", "Tempo mode \(value)")))
         case ".MMP":
             builder.rawMixLevel = value
             builder.mixLevel = ITMixLevel(rawValue: value)
-            builder.chunks.append(chunk(id, .song, payload.count, .playback, "Mix-Level \(value)"))
+            builder.chunks.append(chunk(id, .song, payload.count, .playback, PresentationLanguage.current.text("Mix-Level \(value)", "Mix level \(value)")))
         case ".VWC":
             builder.createdWithVersion = OpenMPTVersion(rawValue: value)
-            builder.chunks.append(chunk(id, .song, payload.count, .metadata, "Erstellt mit OpenMPT \(builder.createdWithVersion!.displayName)"))
+            builder.chunks.append(chunk(id, .song, payload.count, .metadata, PresentationLanguage.current.text("Erstellt mit OpenMPT \(builder.createdWithVersion!.displayName)", "Created with OpenMPT \(builder.createdWithVersion!.displayName)")))
         case "VWSL":
             builder.lastSavedWithVersion = value == 0 ? nil : OpenMPTVersion(rawValue: value)
-            let version = builder.lastSavedWithVersion?.displayName ?? "unbekannt"
+            let version = builder.lastSavedWithVersion?.displayName ?? PresentationLanguage.current.text("unbekannt", "unknown")
             builder.chunks.append(chunk(
                 id, .song, payload.count, .metadata,
-                "Zuletzt gespeichert mit OpenMPT \(version)"
+                PresentationLanguage.current.text("Zuletzt gespeichert mit OpenMPT \(version)", "Last saved with OpenMPT \(version)")
             ))
         case ".APS":
             builder.samplePreamp = value
-            builder.chunks.append(chunk(id, .song, payload.count, .playback, "Sample-Preamp \(value)"))
+            builder.chunks.append(chunk(id, .song, payload.count, .playback, PresentationLanguage.current.text("Sample-Preamp \(value)", "Sample preamp \(value)")))
         case "VTSV":
             builder.synthPreamp = value
-            builder.chunks.append(chunk(id, .song, payload.count, .routing, "Synth-/Plugin-Preamp \(value)"))
+            builder.chunks.append(chunk(id, .song, payload.count, .routing, PresentationLanguage.current.text("Synth-/Plugin-Preamp \(value)", "Synth/plug-in preamp \(value)")))
         case "..PR":
             builder.restartPosition = value
-            builder.chunks.append(chunk(id, .song, payload.count, .playback, "Restart-Position \(value)"))
+            builder.chunks.append(chunk(id, .song, payload.count, .playback, PresentationLanguage.current.text("Restart-Position \(value)", "Restart position \(value)")))
         case "RSMP", "CUES", "SWNG":
-            builder.chunks.append(chunk(id, .song, payload.count, .playback, "Bekannte MPTM-Wiedergabeeigenschaft"))
+            builder.chunks.append(chunk(id, .song, payload.count, .playback, PresentationLanguage.current.text("Bekannte MPTM-Wiedergabeeigenschaft", "Known MPTM playback property")))
         case ".FSM":
             var states: [ITPlayBehaviourState] = []
             for byteIndex in payload.indices {
@@ -476,13 +482,13 @@ enum ITOpenMPTExtensionParser {
                 }
             }
             builder.playBehaviours = states
-            builder.chunks.append(chunk(id, .song, payload.count, .compatibility, "OpenMPT-Wiedergabeverhalten"))
+            builder.chunks.append(chunk(id, .song, payload.count, .compatibility, PresentationLanguage.current.text("OpenMPT-Wiedergabeverhalten", "OpenMPT playback behavior")))
         case "AUTH":
             builder.artist = String(data: payload, encoding: .utf8)
-            builder.chunks.append(chunk(id, .song, payload.count, .metadata, "Interpret"))
+            builder.chunks.append(chunk(id, .song, payload.count, .metadata, PresentationLanguage.current.text("Interpret", "Artist")))
         case "AMIM":
             builder.hasMIDIMapping = !payload.isEmpty
-            builder.chunks.append(chunk(id, .song, payload.count, .metadata, "MIDI-Mapping"))
+            builder.chunks.append(chunk(id, .song, payload.count, .metadata, PresentationLanguage.current.text("MIDI-Mapping", "MIDI mapping")))
         case "CCOL":
             guard payload.count % 4 == 0 else {
                 throw ITParser.ParserError.invalidExtension(PresentationLanguage.current.text(
@@ -495,11 +501,11 @@ enum ITOpenMPTExtensionParser {
                     | (unsigned(payload, offset + 1, 1) << 8)
                     | (unsigned(payload, offset + 2, 1) << 16)
             }
-            builder.chunks.append(chunk(id, .song, payload.count, .metadata, "Kanalfarben"))
+            builder.chunks.append(chunk(id, .song, payload.count, .metadata, PresentationLanguage.current.text("Kanalfarben", "Channel colors")))
         default:
             builder.chunks.append(chunk(
                 id, .song, payload.count, .unknownPlayback,
-                "Unbekannter potentiell klangrelevanter STPM-Chunk"
+                PresentationLanguage.current.text("Unbekannter potentiell klangrelevanter STPM-Chunk", "Unknown potentially sound-affecting STPM chunk")
             ))
         }
     }
@@ -509,7 +515,7 @@ enum ITOpenMPTExtensionParser {
         let pointer = unsigned(data, data.count - 4, 4)
         guard pointer >= 0, pointer <= data.count - 4, matches228(data, pointer) else { return }
         builder.isMPTM = true
-        builder.chunks.append(chunk("228\\x04", .mptm, data.count - pointer, .unknownPlayback, "MPTM-Containerdaten"))
+        builder.chunks.append(chunk("228\\x04", .mptm, data.count - pointer, .unknownPlayback, PresentationLanguage.current.text("MPTM-Containerdaten", "MPTM container data")))
     }
 
     private static func parseMIDIConfiguration(_ data: Data) -> ITMIDIConfiguration {
@@ -693,7 +699,9 @@ enum ITTrackerDetector {
             return ITTrackerIdentity(
                 family: .openMPT,
                 rawCreatedWith: cwtv,
-                displayName: display + (compatibilityExport ? " (Kompatibilitaetsexport)" : ""),
+                displayName: display + (compatibilityExport
+                    ? PresentationLanguage.current.text(" (Kompatibilitätsexport)", " (compatibility export)")
+                    : ""),
                 compatibilityExport: compatibilityExport,
                 createdWithOpenMPT: extensions.createdWithVersion,
                 lastSavedWithOpenMPT: extensions.lastSavedWithVersion ?? full
@@ -714,11 +722,11 @@ enum ITTrackerDetector {
         case 0xD000:
             if cwtv == 0xDAEB { return simple(.spc2it, "spc2it", cwtv) }
             if cwtv == 0xD1CE { return simple(.itwriter, "itwriter", cwtv) }
-            return simple(.unknown, String(format: "Unbekannter Tracker (cwtv=0x%04X)", cwtv), cwtv)
+            return simple(.unknown, String(format: PresentationLanguage.current.text("Unbekannter Tracker (cwtv=0x%04X)", "Unknown tracker (cwtv=0x%04X)"), cwtv), cwtv)
         case 0xE000 where cwtv == 0xEFFF:
             return simple(.roseTracker, "rosetracker", cwtv)
         default:
-            return simple(.unknown, String(format: "Unbekannter Tracker (cwtv=0x%04X)", cwtv), cwtv)
+            return simple(.unknown, String(format: PresentationLanguage.current.text("Unbekannter Tracker (cwtv=0x%04X)", "Unknown tracker (cwtv=0x%04X)"), cwtv), cwtv)
         }
     }
 

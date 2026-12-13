@@ -309,7 +309,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.6.19;
+				MARKETING_VERSION = 1.6.71;
 				PRODUCT_BUNDLE_IDENTIFIER = com.viben.SavageModPlayer;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -340,7 +340,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.6.19;
+				MARKETING_VERSION = 1.6.71;
 				PRODUCT_BUNDLE_IDENTIFIER = com.viben.SavageModPlayer;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -357,7 +357,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 9QSWKSR4NQ;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.6.19;
+				MARKETING_VERSION = 1.6.71;
 				PRODUCT_BUNDLE_IDENTIFIER = com.viben.SavageModPlayerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -375,7 +375,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 9QSWKSR4NQ;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.6.19;
+				MARKETING_VERSION = 1.6.71;
 				PRODUCT_BUNDLE_IDENTIFIER = com.viben.SavageModPlayerTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;

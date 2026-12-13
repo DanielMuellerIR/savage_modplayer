@@ -20,7 +20,7 @@ struct SettingsView: View {
             Section {
                 LabeledContent("Autoplay-Ordner:") {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(autoplayFolderPath.isEmpty ? "Nicht gesetzt" : autoplayFolderPath)
+                        Text(autoplayFolderPath.isEmpty ? String(localized: "Nicht gesetzt") : autoplayFolderPath)
                             .font(.system(size: 11))
                             .foregroundColor(autoplayFolderPath.isEmpty ? .secondary : .primary)
                             .textSelection(.enabled)

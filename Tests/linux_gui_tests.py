@@ -75,6 +75,31 @@ int main(int argc,char **argv) {
             self.assertFalse((prefix / "bin/savage-mod-player").exists())
 
 
+@unittest.skipUnless(sys.platform.startswith("linux") and GUI.is_file(),
+                     "Qt-App erforderlich")
+class LocalizationTests(unittest.TestCase):
+    def test_help_loads_embedded_english_catalog_for_non_german_locales(self):
+        cases = [
+            ("de_DE.UTF-8", "Pfad zur Swift-Engine"),
+            ("en_US.UTF-8", "Path to the Swift engine"),
+            ("C", "Path to the Swift engine"),
+            ("fr_FR.UTF-8", "Path to the Swift engine"),
+        ]
+        for locale, expected in cases:
+            with self.subTest(locale=locale):
+                env = {
+                    k: v for k, v in os.environ.items()
+                    if k not in ("SAVAGE_DESKTOP_LANGUAGE", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")
+                }
+                env["QT_QPA_PLATFORM"] = "offscreen"
+                env["LC_ALL"] = locale
+                result = subprocess.run(
+                    [str(GUI), "--help"],
+                    capture_output=True, text=True, env=env, timeout=10, check=True,
+                )
+                self.assertIn(expected, result.stdout)
+
+
 @unittest.skipUnless(sys.platform.startswith("linux") and GUI.is_file() and ENGINE.is_file()
                      and shutil.which("gdbus") and os.environ.get("DBUS_SESSION_BUS_ADDRESS"),
                      "Qt-App, Engine und isolierter Sitzungsbus erforderlich")

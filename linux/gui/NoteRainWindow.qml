@@ -268,7 +268,7 @@ Window {
                                     }
                                     Text {
                                         color: primary
-                                        text: "K" + (modelData + 1)
+                                        text: qsTr("K%1").arg(modelData + 1)
 
                                         font {
                                             family: "monospace"

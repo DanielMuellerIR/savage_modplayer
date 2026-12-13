@@ -1,3 +1,5 @@
+Savage Mod Player 1.6.71 vervollständigt die zweisprachige Lokalisierung (DE/EN) für macOS, Linux und den gemeinsamen Kern: korrigiert das verbleibende Metadaten-Fortschrittslabel und ergänzt `en.lproj/InfoPlist.strings` unter macOS, übersetzt verbleibende Bibliotheks-, Audioausgabe-, Video-/Spurexport- und OpenMPT-Diagnosemeldungen, lokalisiert Fehlermeldungen von Linux-Installer und -Updater und aktualisiert englische Menübezeichnungen sowie die Linux-GUI-Dokumentation (`docs/linux-gui.en.md`).
+
 Savage Mod Player 1.6.70 zeigt den macOS-Reiter für Instrumente auch auf Englisch an.
 
 Savage Mod Player 1.6.69 zeigt Menüs, Dialoge, Tooltips sowie Wiedergabe- und Exportmeldungen unter macOS und Linux auf Deutsch oder Englisch. Beide Sprachen stehen auch in Quick Look, im Webplayer und in der Kommandozeilenhilfe zur Verfügung. Auf iPhone und iPad sind Meldungen zum Bibliotheksabgleich und zu übersprungenen Titeln jetzt übersetzt.

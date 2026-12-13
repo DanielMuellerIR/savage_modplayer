@@ -214,7 +214,7 @@ Dialog {
                             })
                         }
                         FormButton {
-                            text: playbackState.sectionPreparing ? qsTr("Abbrechen") : "A/B ausschalten"
+                            text: playbackState.sectionPreparing ? qsTr("Abbrechen") : qsTr("A/B ausschalten")
                             visible: !!playbackState.sectionActive || !!playbackState.sectionPreparing
 
                             onClicked: dialog.commandRequested("sectionCancel", {})

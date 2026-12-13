@@ -85,7 +85,7 @@ public final class ModPlayerCoordinator: ObservableObject {
             pendingSpeedSequence = state.requestTicksPerRow(speed)
         }
     }
-    @Published public var trackName = "Kein Song geladen"
+    @Published public var trackName = PresentationLanguage.current.text("Kein Song geladen", "No track loaded")
 
     // Kanalzahl des aktiven Moduls (4 bei klassischem MOD, bis 32 bei S3M).
     // Die UI leitet daraus Grid-Spalten, VU-Meter und Scopes ab.
@@ -334,7 +334,7 @@ public final class ModPlayerCoordinator: ObservableObject {
         // gewinnt, sonst der Dateiname-Fallback (und erst zuletzt der Default).
         let headerTitle = mod.name.trimmingCharacters(in: .whitespacesAndNewlines)
         self.trackName = !headerTitle.isEmpty ? headerTitle
-            : (fallbackName?.isEmpty == false ? fallbackName! : "Unbekannter Track")
+            : (fallbackName?.isEmpty == false ? fallbackName! : PresentationLanguage.current.text("Unbekannter Track", "Unknown track"))
 
         // Kanal-Setup passend zum Modul neu aufbauen (4 bei MOD, N bei S3M).
         let count = max(1, min(RenderEngine.maxChannels, mod.channelCount))
@@ -1288,7 +1288,7 @@ public final class ModPlayerCoordinator: ObservableObject {
         #if canImport(AVFoundation)
         let sampleRate = 44100.0
         guard let stereoFormat = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2) else {
-            throw NSError(domain: "ModPlayer", code: 1, userInfo: [NSLocalizedDescriptionKey: "Konnte Audio-Format nicht erstellen"])
+            throw NSError(domain: "ModPlayer", code: 1, userInfo: [NSLocalizedDescriptionKey: PresentationLanguage.current.text("Konnte Audio-Format nicht erstellen", "Could not create audio format")])
         }
         
         // Ziel-Datei ggf. entfernen, damit AVAudioFile sauber neu schreiben kann.
@@ -1337,13 +1337,13 @@ public final class ModPlayerCoordinator: ObservableObject {
         
         let blockFrames = UInt32(1024)
         guard let pcmBuffer = AVAudioPCMBuffer(pcmFormat: stereoFormat, frameCapacity: blockFrames) else {
-            throw NSError(domain: "ModPlayer", code: 2, userInfo: [NSLocalizedDescriptionKey: "Konnte Buffer nicht erstellen"])
+            throw NSError(domain: "ModPlayer", code: 2, userInfo: [NSLocalizedDescriptionKey: PresentationLanguage.current.text("Konnte Buffer nicht erstellen", "Could not create audio buffer")])
         }
         // stereoFormat ist non-interleaved Float32, floatChannelData liefert also
         // je einen eigenen Puffer für links und rechts — genau das, was der
         // plattformneutrale Renderblock erwartet.
         guard let floatData = pcmBuffer.floatChannelData else {
-            throw NSError(domain: "ModPlayer", code: 3, userInfo: [NSLocalizedDescriptionKey: "Kein Float-Puffer verfügbar"])
+            throw NSError(domain: "ModPlayer", code: 3, userInfo: [NSLocalizedDescriptionKey: PresentationLanguage.current.text("Kein Float-Puffer verfügbar", "No float audio buffer available")])
         }
 
         let totalFramesToRender = UInt64(sampleRate * durationSeconds)
@@ -1450,7 +1450,7 @@ public final class ModPlayerCoordinator: ObservableObject {
     public func exportInstrumentToWav(index: Int, destinationURL: URL) throws {
         guard let mod = activeMod else {
             throw NSError(domain: "ModPlayer", code: 3,
-                userInfo: [NSLocalizedDescriptionKey: "Kein Modul geladen"])
+                userInfo: [NSLocalizedDescriptionKey: PresentationLanguage.current.text("Kein Modul geladen", "No module loaded")])
         }
         try exportInstrumentToWav(mod: mod, index: index, destinationURL: destinationURL)
     }
@@ -1459,7 +1459,7 @@ public final class ModPlayerCoordinator: ObservableObject {
         guard index >= 1 && index < mod.instruments.count,
               let selection = mod.previewSelection(instrumentIndex: index) else {
             throw NSError(domain: "ModPlayer", code: 3,
-                userInfo: [NSLocalizedDescriptionKey: "Kein exportierbares Sample ausgewählt"])
+                userInfo: [NSLocalizedDescriptionKey: PresentationLanguage.current.text("Kein exportierbares Sample ausgewählt", "No exportable sample selected")])
         }
         let smp = selection.sample
         let pcm = smp.pcm
@@ -1472,7 +1472,7 @@ public final class ModPlayerCoordinator: ObservableObject {
         #if canImport(AVFoundation)
         let channelCount: AVAudioChannelCount = smp.rightPCM == nil ? 1 : 2
         guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: channelCount) else {
-            throw NSError(domain: "ModPlayer", code: 1, userInfo: [NSLocalizedDescriptionKey: "Konnte Sample-Format nicht erstellen"])
+            throw NSError(domain: "ModPlayer", code: 1, userInfo: [NSLocalizedDescriptionKey: PresentationLanguage.current.text("Konnte Sample-Format nicht erstellen", "Could not create sample format")])
         }
         
         // Ziel-Datei ggf. entfernen, damit AVAudioFile sauber neu schreiben kann.
@@ -1489,7 +1489,7 @@ public final class ModPlayerCoordinator: ObservableObject {
         let audioFile = try AVAudioFile(forWriting: destinationURL, settings: format.settings)
         
         guard let pcmBuffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: UInt32(pcm.count)) else {
-            throw NSError(domain: "ModPlayer", code: 2, userInfo: [NSLocalizedDescriptionKey: "Konnte Buffer nicht erstellen"])
+            throw NSError(domain: "ModPlayer", code: 2, userInfo: [NSLocalizedDescriptionKey: PresentationLanguage.current.text("Konnte Buffer nicht erstellen", "Could not create audio buffer")])
         }
 
         pcmBuffer.frameLength = UInt32(pcm.count)

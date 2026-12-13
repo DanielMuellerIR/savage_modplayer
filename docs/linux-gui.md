@@ -1,5 +1,7 @@
 # Linux-Desktop-App
 
+**Sprache / Language:** [Deutsch](linux-gui.md) · [English](linux-gui.en.md)
+
 Seit 1.6.55 besitzt Savage Mod Player eine Qt-6-Oberfläche für Linux.
 `linux/gui/` zeichnet die Oberfläche; `savage-desktop-engine` verwendet den
 bestehenden Swift-Wiedergabekoordinator, die Speicherformate und den Renderkern.
@@ -9,7 +11,7 @@ Die CLI und ihr AppImage bleiben eigenständige Ausgaben.
 ## Bau und Installation
 
 Voraussetzungen: CMake ≥ 3.21, C++17-Compiler, Docker, Python 3, Qt ≥ 6.4 mit Quick,
-Quick Controls, Widgets, DBus, Network, Multimedia sowie den QML-Modulen für
+Quick Controls, Widgets, DBus, Network, Multimedia und LinguistTools sowie den QML-Modulen für
 Controls, Layouts, Window und Multimedia. Der Swift-Bau läuft im offiziellen
 `swift:6.2.1-noble`-Container; ALSA-, DBus- und zlib-Entwicklungsdateien werden
 darin installiert. Der Host braucht keine Swift-Laufzeit. Zur Laufzeit werden
@@ -26,8 +28,8 @@ zusätzlich `bsdtar` aus libarchive.
 
 Auf Debian/Ubuntu heißen die Qt-Baupakete typischerweise `qt6-base-dev`,
 `qt6-declarative-dev`, `qt6-multimedia-dev` und `qt6-tools-dev`; die QML-Laufzeitmodule müssen ebenfalls
-installiert sein. Auf Arch sind dies `qt6-base`, `qt6-declarative` und
-`qt6-multimedia`. Der CMake-Bau meldet fehlende Entwicklungskomponenten.
+installiert sein. Auf Arch sind dies `qt6-base`, `qt6-declarative`,
+`qt6-multimedia` und `qt6-tools`. Der CMake-Bau meldet fehlende Entwicklungskomponenten.
 
 `linux/build-gui.sh --image <Image>` wählt die Swift-Werkzeugkette.
 `linux/install-gui.sh --prefix <Pfad> --build-dir <Pfad>` installiert einen

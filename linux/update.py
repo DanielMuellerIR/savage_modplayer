@@ -26,9 +26,44 @@ class UpdateError(Exception):
     pass
 
 
+def _locale_code(value):
+    return re.split(r"[-_.@]", value.strip().lower(), maxsplit=1)[0]
+
+
+def detect_language(env=None):
+    source = os.environ if env is None else env
+    explicit = source.get("SAVAGE_DESKTOP_LANGUAGE", "").strip().lower()
+    if explicit in ("de", "en"):
+        return explicit
+    effective = None
+    for key in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        value = source.get(key, "").strip()
+        if value:
+            effective = value
+            break
+    if effective is not None and _locale_code(effective) in ("c", "posix"):
+        return "en"
+    for raw_entry in source.get("LANGUAGE", "").split(":"):
+        entry = raw_entry.strip()
+        if not entry:
+            continue
+        code = _locale_code(entry)
+        if code in ("c", "posix"):
+            return "en"
+        if code in ("de", "en"):
+            return code
+    if effective is not None:
+        return "de" if _locale_code(effective) == "de" else "en"
+    return "en"
+
+
+def tr(german, english, language=None):
+    return german if (language or detect_language()) == "de" else english
+
+
 def version(value):
     if not isinstance(value, str) or not re.fullmatch(r"[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}", value):
-        raise UpdateError("Ungültige Update-Version.")
+        raise UpdateError(tr("Ungültige Update-Version.", "Invalid update version."))
     return tuple(map(int, value.split(".")))
 
 
@@ -38,7 +73,7 @@ def require_https(url):
             or parts.port not in (None, 443) or parts.fragment
             or parts.hostname not in {"github.com", "release-assets.githubusercontent.com",
                                       "objects.githubusercontent.com", "danielmuellerir.github.io"}):
-        raise UpdateError("Unzulässige Updatequelle.")
+        raise UpdateError(tr("Unzulässige Updatequelle.", "The update source is not allowed."))
 
 
 class Redirects(urllib.request.HTTPRedirectHandler):
@@ -49,14 +84,14 @@ class Redirects(urllib.request.HTTPRedirectHandler):
 
 def verify_signature(raw, signature, public_key):
     if len(raw) > 65536 or len(signature) > 256:
-        raise UpdateError("Updatebeschreibung ist zu groß.")
+        raise UpdateError(tr("Updatebeschreibung ist zu groß.", "The update manifest exceeds the size limit."))
     try:
         key = base64.b64decode(Path(public_key).read_bytes().strip(), validate=True)
         sig = base64.b64decode(signature.strip(), validate=True)
         if len(key) != 32 or len(sig) != 64:
             raise ValueError()
     except ValueError as error:
-        raise UpdateError("Die Update-Signatur ist ungültig.") from error
+        raise UpdateError(tr("Die Update-Signatur ist ungültig.", "The update signature is invalid.")) from error
     with tempfile.TemporaryDirectory(prefix="savage-update-signature-") as temporary:
         folder = Path(temporary)
         # RFC 8410 SubjectPublicKeyInfo für den fest eingebetteten Ed25519-Schlüssel.
@@ -68,9 +103,9 @@ def verify_signature(raw, signature, public_key):
                 "-inkey", str(folder / "key.der"), "-rawin", "-in", str(folder / "manifest"),
                 "-sigfile", str(folder / "signature")], capture_output=True, timeout=10)
         except (OSError, subprocess.TimeoutExpired) as error:
-            raise UpdateError("Zur Signaturprüfung wird OpenSSL 3 benötigt.") from error
+            raise UpdateError(tr("Zur Signaturprüfung wird OpenSSL 3 benötigt.", "Signature verification requires OpenSSL 3.")) from error
         if result.returncode != 0:
-            raise UpdateError("Die Update-Signatur ist ungültig.")
+            raise UpdateError(tr("Die Update-Signatur ist ungültig.", "The update signature is invalid."))
 
 
 class Updater:
@@ -82,7 +117,7 @@ class Updater:
 
     def check_cancelled(self):
         if self.cancel():
-            raise UpdateError("Aktualisierung abgebrochen.")
+            raise UpdateError(tr("Aktualisierung abgebrochen.", "Update canceled."))
 
     def download(self, url, destination, limit):
         require_https(url)
@@ -94,23 +129,23 @@ class Updater:
             declared_size = None
             if length is not None:
                 if re.fullmatch(r"[0-9]+", length) is None:
-                    raise UpdateError("Ungültige Größenangabe (Content-Length) für den Update-Download.")
+                    raise UpdateError(tr("Ungültige Größenangabe (Content-Length) für den Update-Download.", "The update download has an invalid Content-Length."))
                 digits = length.lstrip("0")
                 if len(digits) > len(str(limit)):
-                    raise UpdateError("Update-Download ist zu groß.")
+                    raise UpdateError(tr("Update-Download ist zu groß.", "The update download exceeds the size limit."))
                 declared_size = int(digits or "0")
                 if declared_size > limit:
-                    raise UpdateError("Update-Download ist zu groß.")
+                    raise UpdateError(tr("Update-Download ist zu groß.", "The update download exceeds the size limit."))
             while True:
                 self.check_cancelled()
                 if time.monotonic() > deadline:
-                    raise UpdateError("Zeitlimit beim Update-Download überschritten.")
+                    raise UpdateError(tr("Zeitlimit beim Update-Download überschritten.", "The update download timed out."))
                 block = response.read(65536)
                 if not block:
                     break
                 size += len(block)
                 if size > limit:
-                    raise UpdateError("Update-Download ist zu groß.")
+                    raise UpdateError(tr("Update-Download ist zu groß.", "The update download exceeds the size limit."))
                 output.write(block)
                 self.progress(size, declared_size or limit)
         return size
@@ -120,11 +155,11 @@ class Updater:
         try:
             data = json.loads(raw)
         except (ValueError, UnicodeError) as error:
-            raise UpdateError("Updatebeschreibung ist unlesbar.") from error
+            raise UpdateError(tr("Updatebeschreibung ist unlesbar.", "The update manifest could not be read.")) from error
         if (not isinstance(data, dict) or data.get("product") != "savage-mod-player"
                 or type(data.get("schema")) is not int or data.get("schema") != 1 or data.get("arch") != "x86_64"
                 or platform.machine() != "x86_64"):
-            raise UpdateError("Das Update gehört nicht zu dieser Anwendung oder Plattform.")
+            raise UpdateError(tr("Das Update gehört nicht zu dieser Anwendung oder Plattform.", "This update is for a different application or platform."))
         candidate = data.get("version")
         version(candidate)
         expected = f"https://github.com/{REPOSITORY}/releases/download/v{candidate}/savage-mod-player-{candidate}-linux-x86_64.tar.gz"
@@ -133,8 +168,9 @@ class Updater:
                 or not isinstance(data.get("sha256"), str)
                 or not re.fullmatch(r"[0-9a-f]{64}", data["sha256"])
                 or not isinstance(data.get("notes", ""), str)
-                or len(data.get("notes", "")) > 12000):
-            raise UpdateError("Ungültige Paketangaben im Update.")
+                or len(data.get("notes", "")) > 12000
+                or ("notes_de" in data and (not isinstance(data["notes_de"], str) or len(data["notes_de"]) > 12000))):
+            raise UpdateError(tr("Ungültige Paketangaben im Update.", "Invalid package information in the update."))
         return data
 
     def fetch_manifest(self):
@@ -155,7 +191,10 @@ class Updater:
         if (root.name != "savage-mod-player" or root.parent.name != "lib"
                 or not current.is_symlink() or current.resolve() != self.bundle
                 or root.stat().st_uid != os.getuid()):
-            raise UpdateError("Updates sind nur in der aktiven Benutzerinstallation möglich. Installiere diese Version zunächst mit install.sh oder starte den Player nach einem Update neu.")
+            raise UpdateError(tr(
+                "Updates sind nur in der aktiven Benutzerinstallation möglich. Installiere diese Version zunächst mit install.sh oder starte den Player nach einem Update neu.",
+                "Updates require an active user installation. Install this version using install.sh, or restart the player after updating.",
+            ))
         return root, root.parent.parent
 
     def install(self, expected):
@@ -165,11 +204,11 @@ class Updater:
             try:
                 fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError as error:
-                raise UpdateError("Eine andere Aktualisierung läuft bereits.") from error
+                raise UpdateError(tr("Eine andere Aktualisierung läuft bereits.", "Another update is already running.")) from error
             self.installation()
             data = self.check()
             if data is None or any(data[key] != expected[key] for key in ("version", "sha256")):
-                raise UpdateError("Das Updateangebot hat sich geändert. Bitte erneut prüfen.")
+                raise UpdateError(tr("Das Updateangebot hat sich geändert. Bitte erneut prüfen.", "The available update has changed. Check again."))
             with tempfile.TemporaryDirectory(prefix=".update-", dir=root) as temporary:
                 work = Path(temporary)
                 archive = work / "package.tar.gz"
@@ -180,7 +219,7 @@ class Updater:
                         self.check_cancelled()
                         digest.update(block)
                 if size != data["size"] or digest.hexdigest() != data["sha256"]:
-                    raise UpdateError("Das Paket stimmt nicht mit der signierten Prüfsumme überein.")
+                    raise UpdateError(tr("Das Paket stimmt nicht mit der signierten Prüfsumme überein.", "The package does not match the signed checksum."))
                 stage = work / "package"
                 stage.mkdir()
                 self.extract(archive, stage)
@@ -188,7 +227,7 @@ class Updater:
                 if ((package / "VERSION").read_text().strip() != data["version"]
                         or (package / "update-public-key.txt").read_bytes()
                         != (self.bundle / "update-public-key.txt").read_bytes()):
-                    raise UpdateError("Paketversion oder Updateschlüssel stimmen nicht überein.")
+                    raise UpdateError(tr("Paketversion oder Updateschlüssel stimmen nicht überein.", "The package version or update key does not match."))
                 self.check_cancelled()
                 self.installation()
                 # Der bereits installierte Installer bleibt die Vertrauensbasis.
@@ -209,11 +248,11 @@ class Updater:
                 if (count > 20000 or path.is_absolute() or ".." in path.parts
                         or not path.parts or path.parts[0] != "savage-mod-player-linux"
                         or not (member.isfile() or member.isdir()) or path in seen):
-                    raise UpdateError("Unsicherer Archivpfad oder Dateityp im Update.")
+                    raise UpdateError(tr("Unsicherer Archivpfad oder Dateityp im Update.", "The update contains an unsafe archive path or file type."))
                 seen.add(path)
                 size += member.size
                 if member.size < 0 or member.size > MAX_PACKAGE or size > 1024 ** 3:
-                    raise UpdateError("Entpacktes Update ist zu groß.")
+                    raise UpdateError(tr("Entpacktes Update ist zu groß.", "The extracted update exceeds the size limit."))
                 target = destination.joinpath(*path.parts)
                 if member.isdir():
                     target.mkdir(parents=True, exist_ok=True)
@@ -222,31 +261,6 @@ class Updater:
                     with tar.extractfile(member) as source, target.open("xb") as output:
                         shutil.copyfileobj(source, output, 1048576)
                     target.chmod(0o755 if member.mode & 0o111 else 0o644)
-
-
-UPDATE_ERRORS_EN = {
-    "Aktualisierung abgebrochen.": "Update canceled.",
-    "Das Paket stimmt nicht mit der signierten Prüfsumme überein.": "The package does not match the signed checksum.",
-    "Das Update gehört nicht zu dieser Anwendung oder Plattform.": "This update is for a different application or platform.",
-    "Das Updateangebot hat sich geändert. Bitte erneut prüfen.": "The available update has changed. Check again.",
-    "Die Update-Signatur ist ungültig.": "The update signature is invalid.",
-    "Eine andere Aktualisierung läuft bereits.": "Another update is already running.",
-    "Entpacktes Update ist zu groß.": "The extracted update exceeds the size limit.",
-    "Paketversion oder Updateschlüssel stimmen nicht überein.": "The package version or update key does not match.",
-    "Ungültige Größenangabe (Content-Length) für den Update-Download.": "The update download has an invalid Content-Length.",
-    "Ungültige Paketangaben im Update.": "Invalid package information in the update.",
-    "Ungültige Update-Version.": "Invalid update version.",
-    "Ungültiges Updateangebot.": "Invalid update offer.",
-    "Unsicherer Archivpfad oder Dateityp im Update.": "The update contains an unsafe archive path or file type.",
-    "Unzulässige Updatequelle.": "The update source is not allowed.",
-    "Update-Download ist zu groß.": "The update download exceeds the size limit.",
-    "Updateangebot ist zu groß.": "The update offer exceeds the size limit.",
-    "Updatebeschreibung ist unlesbar.": "The update manifest could not be read.",
-    "Updatebeschreibung ist zu groß.": "The update manifest exceeds the size limit.",
-    "Updates sind nur in der aktiven Benutzerinstallation möglich. Installiere diese Version zunächst mit install.sh oder starte den Player nach einem Update neu.": "Updates require an active user installation. Install this version using install.sh, or restart the player after updating.",
-    "Zeitlimit beim Update-Download überschritten.": "The update download timed out.",
-    "Zur Signaturprüfung wird OpenSSL 3 benötigt.": "Signature verification requires OpenSSL 3.",
-}
 
 
 def main():
@@ -258,7 +272,7 @@ def main():
     parser.add_argument("--action", choices=["check", "install"], required=True)
     args = parser.parse_args()
     def interrupted(number, frame):
-        raise UpdateError("Aktualisierung abgebrochen.")
+        raise UpdateError(tr("Aktualisierung abgebrochen.", "Update canceled."))
     for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(number, interrupted)
     def emit(event, **values):
@@ -266,20 +280,26 @@ def main():
     try:
         updater = Updater(args.bundle, progress=lambda current, total: emit("progress", value=current / max(1, total)))
         if args.action == "check":
-            emit("offer", offer=updater.check())
+            offer = updater.check()
+            if isinstance(offer, dict):
+                offer = dict(offer)
+                notes_de = offer.pop("notes_de", None)
+                if detect_language() == "de" and notes_de:
+                    offer["notes"] = notes_de
+            emit("offer", offer=offer)
         else:
             raw = sys.stdin.buffer.read(65537)
             if len(raw) > 65536:
-                raise UpdateError("Updateangebot ist zu groß.")
-            expected = json.loads(raw)
+                raise UpdateError(tr("Updateangebot ist zu groß.", "The update offer exceeds the size limit."))
+            try:
+                expected = json.loads(raw)
+            except (ValueError, UnicodeError) as error:
+                raise UpdateError(tr("Ungültiges Updateangebot.", "Invalid update offer.")) from error
             if not isinstance(expected, dict):
-                raise UpdateError("Ungültiges Updateangebot.")
+                raise UpdateError(tr("Ungültiges Updateangebot.", "Invalid update offer."))
             emit("installed", version=updater.install(expected))
     except Exception as error:
-        message = str(error)
-        if os.getenv("SAVAGE_DESKTOP_LANGUAGE") == "en":
-            message = UPDATE_ERRORS_EN.get(message, message)
-        emit("error", message=message)
+        emit("error", message=str(error))
         return 1
     return 0
 

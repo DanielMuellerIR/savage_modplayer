@@ -315,8 +315,9 @@ public final class MusicLibrary: @unchecked Sendable {
             at: rootURL, includingPropertiesForKeys: keys, options: [],
             errorHandler: { url, error in
                 if enumerationError == nil {
-                    enumerationError =
-                        "Bibliotheks-Abgleich unvollständig — \(url.lastPathComponent): \(error.localizedDescription)"
+                    enumerationError = PresentationLanguage.current.text(
+                        "Bibliotheks-Abgleich unvollständig — \(url.lastPathComponent): \(error.localizedDescription)",
+                        "Library scan incomplete — \(url.lastPathComponent): \(error.localizedDescription)")
                 }
                 return true
             })
@@ -326,9 +327,9 @@ public final class MusicLibrary: @unchecked Sendable {
         // gewertet und den Index geleert, obwohl der Bestand unveraendert ist.
         // Ein fehlender Enumerator zaehlt deshalb wie ein Enumerationsfehler.
         if enumerator == nil {
-            enumerationError =
-                "Bibliotheks-Abgleich unvollständig — \(rootURL.lastPathComponent): "
-                + "Verzeichnis konnte nicht durchlaufen werden."
+            enumerationError = PresentationLanguage.current.text(
+                "Bibliotheks-Abgleich unvollständig — \(rootURL.lastPathComponent): Verzeichnis konnte nicht durchlaufen werden.",
+                "Library scan incomplete — \(rootURL.lastPathComponent): could not traverse directory.")
         }
 
         while let fileURL = enumerator?.nextObject() as? URL {
@@ -339,9 +340,9 @@ public final class MusicLibrary: @unchecked Sendable {
                 values = try resourceValuesReader(fileURL, Set(keys))
             } catch {
                 if enumerationError == nil {
-                    enumerationError =
-                        "Bibliotheks-Abgleich unvollständig — \(relativeForError): "
-                        + "Dateityp konnte nicht bestimmt werden: \(error.localizedDescription)"
+                    enumerationError = PresentationLanguage.current.text(
+                        "Bibliotheks-Abgleich unvollständig — \(relativeForError): Dateityp konnte nicht bestimmt werden: \(error.localizedDescription)",
+                        "Library scan incomplete — \(relativeForError): could not determine file type: \(error.localizedDescription)")
                 }
                 continue
             }
@@ -353,9 +354,9 @@ public final class MusicLibrary: @unchecked Sendable {
                   let isDirectory = values.isDirectory,
                   let isRegularFile = values.isRegularFile else {
                 if enumerationError == nil {
-                    enumerationError =
-                        "Bibliotheks-Abgleich unvollständig — \(relativeForError): "
-                        + "Dateityp konnte nicht vollständig bestimmt werden."
+                    enumerationError = PresentationLanguage.current.text(
+                        "Bibliotheks-Abgleich unvollständig — \(relativeForError): Dateityp konnte nicht vollständig bestimmt werden.",
+                        "Library scan incomplete — \(relativeForError): could not completely determine file type.")
                 }
                 continue
             }
@@ -394,9 +395,9 @@ public final class MusicLibrary: @unchecked Sendable {
                 fingerprint = try fingerprintReader(fileURL)
             } catch {
                 if enumerationError == nil {
-                    enumerationError =
-                        "Bibliotheks-Abgleich unvollständig — \(relative): "
-                        + "Dateiinhalt konnte nicht gelesen werden: \(error.localizedDescription)"
+                    enumerationError = PresentationLanguage.current.text(
+                        "Bibliotheks-Abgleich unvollständig — \(relative): Dateiinhalt konnte nicht gelesen werden: \(error.localizedDescription)",
+                        "Library scan incomplete — \(relative): could not read file contents: \(error.localizedDescription)")
                 }
                 continue
             }

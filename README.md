@@ -14,7 +14,7 @@ A self-contained tracker module player with desktop apps for macOS and Linux and
 
 1. **Native macOS app (`Savage Mod Player.app`)** — a SwiftUI desktop application built on `AVAudioEngine`/`AVAudioSourceNode` with true real-time oscilloscopes and VU meters. It plays ProTracker and multichannel MODs (6/8/… channels, including `6CHN`/`8CHN`/`FLT8`), 15-sample Soundtracker modules, **ScreamTracker 3 (`.s3m`)**, **FastTracker II (`.xm`)**, and **Impulse Tracker (`.it`)** — and ships with a **Quick Look plugin**: pressing the space bar on a `.mod`/`.s3m`/`.xm`/`.it` file in Finder opens a playable audio preview.
 2. **Native iPhone app (`ios/`)** — a SwiftUI app on the same replay engine. It keeps playing while the screen is locked, is operated from the lock screen and headphone controls, browses the library as a real folder tree, and takes in entire collection folders in one go — including ZIP archives, which it unpacks itself. Distributed by sideloading with your own developer team.
-3. **Linux desktop app (`savage-mod-player`)** — a Qt 6 interface following the macOS design and sharing its Swift playback coordinator. Full and compact layouts, themes, tracker, note rain, collections, and exports are available on Linux. [Build and platform boundaries](docs/linux-gui.md).
+3. **Linux desktop app (`savage-mod-player`)** — a Qt 6 interface following the macOS design and sharing its Swift playback coordinator. Full and compact layouts, themes, tracker, note rain, collections, and exports are available on Linux. [Build and platform boundaries](docs/linux-gui.en.md).
 4. **Bonus HTML5 player (`savage-mod-player.html`)** — a tiny single HTML file (under 60 KB) that runs straight from the file system with a double click, no web server required. It deliberately focuses on classic 4-channel ProTracker MODs.
 
 **Not a libopenmpt wrapper:** the native apps parse, sequence, synthesize, and mix MOD/S3M/XM/IT themselves in Swift. They do not link or ship `libopenmpt`, `libxmp`, `libmodplug`, DUMB, or another module replay library. `openmpt123` is used only as an optional external reference during development and testing.
@@ -31,7 +31,7 @@ No variant bundles any module files. Songs are loaded via drag & drop, the file 
 
 Ready-made builds of the macOS app are available as notarized DMGs on the [releases page](https://github.com/DanielMuellerIR/savage_modplayer/releases). Download the DMG, open it, and drag the app into your Applications folder.
 
-From 1.6.32, the macOS app includes Sparkle updates: **Savage Mod Player → Nach Updates suchen…** checks manually, and **Settings → Updates** controls automatic checks. Each installation requires confirmation. Downloads and the update feed are signed; system profiling is disabled. Older versions need one manual DMG installation to gain the updater. The release setup is described in [Sparkle releases](docs/sparkle-release.md).
+From 1.6.32, the macOS app includes Sparkle updates: **Savage Mod Player → Check for Updates…** checks manually, and **Settings → Updates** controls automatic checks. Each installation requires confirmation. Downloads and the update feed are signed; system profiling is disabled. Older versions need one manual DMG installation to gain the updater. The release setup is described in [Sparkle releases](docs/sparkle-release.md) (German).
 
 The HTML5 player needs no download beyond the repository itself: simply open `savage-mod-player.html` in a browser.
 
@@ -70,45 +70,45 @@ If no preview appears:
 - **Real-time oscilloscopes**:
   - A true stereo master-mix oscilloscope fed straight from the audio render path.
   - Separate per-channel scopes (dynamic channel count) visualizing the actual waveforms from the synthesizer render block.
-- **Falling-note piano roll (macOS app)**: **Darstellung → Notenregen öffnen** or **Shift–Command–N** opens a separate, resizable window with a keyboard, note labels and channel colours. It defaults to 88 keys from A0 to C8 and extends for tracker notes outside that range; **Tonumfang** narrows the window to the song’s range while keeping keys and bars at the same width; **Klaviatur** restores the full keyboard and the previous window width. A two-, four-, or eight-second lookahead follows the audio sequencer, including loops, note delays and overlapping IT voices. Bars show triggered tracker notes and sounding voice durations; sample contents and continuous pitch effects are not transcribed. Manual seeks and tempo changes briefly recalculate the preview.
+- **Falling-note piano roll (macOS app)**: **View → Open Note Rain** or **Shift–Command–N** opens a separate, resizable window with a keyboard, note labels and channel colours. It defaults to 88 keys from A0 to C8 and extends for tracker notes outside that range; **Fit notes** narrows the window to the song’s range while keeping keys and bars at the same width; **Full keyboard** restores the full keyboard and the previous window width. A two-, four-, or eight-second lookahead follows the audio sequencer, including loops, note delays and overlapping IT voices. Bars show triggered tracker notes and sounding voice durations; sample contents and continuous pitch effects are not transcribed. Manual seeks and tempo changes briefly recalculate the preview.
 - **Multiple themes**:
   - **Dark**: graphite/black palette with good contrast and muted accent colors.
   - **Light**: a classic, bright macOS-like style with sober contrast.
 - **PAL & NTSC clocks**: switchable Paula clocking (3.546 MHz PAL vs. 3.580 MHz NTSC) for Paula-based MOD formats; the control is hidden for formats with their own frequency model.
 - **Volume & stereo separation**: psychoacoustic (quadratic) volume scaling and adjustable stereo separation (bleed from 0% mono to 100% hard panning).
 - **Hi-fi resampling**: switchable linearly interpolated sample playback for a smoother sound (can be disabled for the original 8-bit crunch).
-- **WAV and channel stem export (macOS app)**: export the stereo mix, played stereo channels as Float32 WAV files with a shared gain and reference mix, or individual instrument samples. [Channel stem export](docs/channel-stem-export.md) preserves mute/solo and audio options, with progress, cancellation and new destination folders. The [batch exporter](docs/batch-wav-export.md) renders selected playlist tracks or search results with saved settings, progress, cancellation and destination conflict handling. The iPhone app deliberately has no WAV export.
-- **Sleep timer (macOS and iPhone/iPad)**: choose 1–720 minutes, fade out over the last ten seconds, add 15 minutes or cancel while preserving the volume setting. The countdown continues during pauses and track changes. [Sleep timer details](docs/sleep-timer.md).
-- **Sound settings per track (macOS and iPhone/iPad)**: global defaults and explicit track overrides for MOD clock, stereo separation, interpolation and the LED output filter; inherit individual options or reset a track. [Track settings details](docs/track-playback-settings.md).
-- **Note-rain video export (macOS)**: **Export → Notenregen als Video…** opens a paused five-second preview, resolution/frame-rate/compression controls and a protected destination chooser. H.264 video and lossless stereo Float32 audio share an exact sample clock. Progress, cancellation and Finder access are included. [Video export details](docs/note-rain-video.md).
-- **Transfer collections**: macOS and iPhone/iPad export and import playlists, favorites, song markers and sound settings as `.savagecollection` files. Open **Sammlung → Sammlung übertragen…** on Mac or **Transfer collection** in the iPhone library menu. Review local track matches, map or skip missing tracks, and resolve conflicts before importing. Music, volume, running timers and the playback queue stay local. Interrupted imports recover before the collection opens. [Format details](docs/collection-exchange.md). **Sammlung → Sammlung abgleichen…** on Mac or **Sync collection** in iPhone/iPad settings opens setup, status, track mapping and conflict decisions. The 1.6.52 macOS release includes CloudKit support; synchronization starts only after you enable it and confirm the initial mapping. Playlists, favorites, song markers and sound settings use your private iCloud database, while music files and volume stay on each device. Synthetic Mac/iPhone round trips and conflict/deletion checks pass in development and production. Builds from source keep cloud access disabled unless you supply a validated CloudKit provisioning profile. [Sync integration and prerequisites](docs/collection-sync.md).
+- **WAV and channel stem export (macOS app)**: export the stereo mix, played stereo channels as Float32 WAV files with a shared gain and reference mix, or individual instrument samples. [Channel stem export](docs/channel-stem-export.md) (German) preserves mute/solo and audio options, with progress, cancellation and new destination folders. The [batch exporter](docs/batch-wav-export.md) (German) renders selected playlist tracks or search results with saved settings, progress, cancellation and destination conflict handling. The iPhone app deliberately has no WAV export.
+- **Sleep timer (macOS and iPhone/iPad)**: choose 1–720 minutes, fade out over the last ten seconds, add 15 minutes or cancel while preserving the volume setting. The countdown continues during pauses and track changes. [Sleep timer details](docs/sleep-timer.md) (German).
+- **Sound settings per track (macOS and iPhone/iPad)**: global defaults and explicit track overrides for MOD clock, stereo separation, interpolation and the LED output filter; inherit individual options or reset a track. [Track settings details](docs/track-playback-settings.md) (German).
+- **Note-rain video export (macOS)**: **Export → Note Rain Video…** opens a paused five-second preview, resolution/frame-rate/compression controls and a protected destination chooser. H.264 video and lossless stereo Float32 audio share an exact sample clock. Progress, cancellation and Finder access are included. [Video export details](docs/note-rain-video.md) (German).
+- **Transfer collections**: macOS and iPhone/iPad export and import playlists, favorites, song markers and sound settings as `.savagecollection` files. Open **Collection → Transfer Collection…** on Mac or **Transfer collection** in the iPhone library menu. Review local track matches, map or skip missing tracks, and resolve conflicts before importing. Music, volume, running timers and the playback queue stay local. Interrupted imports recover before the collection opens. [Format details](docs/collection-exchange.md) (German). **Collection → Sync Collection…** on Mac or **Sync collection** in iPhone/iPad settings opens setup, status, track mapping and conflict decisions. The 1.6.52 macOS release includes CloudKit support; synchronization starts only after you enable it and confirm the initial mapping. Playlists, favorites, song markers and sound settings use your private iCloud database, while music files and volume stay on each device. Synthetic Mac/iPhone round trips and conflict/deletion checks pass in development and production. Builds from source keep cloud access disabled unless you supply a validated CloudKit provisioning profile. [Sync integration and prerequisites](docs/collection-sync.md) (German).
 - **Full keyboard control (macOS app)**: space bar for play/pause, left/right arrows for song positions, up/down arrows to switch songs in the playlist.
 
-### Saved playlists and Up Next (macOS)
+### Saved playlists and Up Next (macOS and Linux)
 
 **Playlists…** in the sidebar saves the currently visible tracks as a named list.
 The dialog opens, renames, reorders and deletes lists. A track’s context menu adds
-it to an existing list, plays it next, or appends it to the session queue. **Als
-Nächstes** opens the queue, where tracks can be moved or removed. Next uses the
+it to an existing list, plays it next, or appends it to the session queue. **Up
+Next** opens the queue, where tracks can be moved or removed. Next uses the
 queue before continuing the previous list; Pause is preserved across track changes.
 
-Search and the favorites filter change the visible list. **Diese Ergebnisse
-abspielen** explicitly limits playback and shuffle to those results; **Alle**
+Search and the favorites filter change the visible list. **Play These Results**
+explicitly limits playback and shuffle to those results; **All**
 restores the full playback list. Saved lists reference original files and archive
 members, including nested archives. Keep those sources available. Missing tracks
 remain saved and are reported when opening a list. Same-named files in different
 folders have separate favorite identities. Legacy favorites migrate when found;
-ambiguous names need a new star. This interface is currently macOS-only.
+ambiguous names need a new star. Saved playlists and the queue are available on macOS and Linux.
 
 ### Sample inspector (Mac/iPhone/iPad)
 
-**Samples untersuchen…** opens a waveform with zoom, both stereo channels and
+**Inspect samples…** opens a waveform with zoom, both stereo channels and
 separate loop/sustain regions. All XM instrument samples and the global IT sample
 pool remain accessible; stored keyboard mappings show source/target notes and
 sample numbers. Inspection does not change any data. Details:
 [sample inspector](docs/sample-inspector.md) (German).
 
-**Modul untersuchen…** adds structure and source metadata, instrument envelopes
+**Inspect module…** adds structure and source metadata, instrument envelopes
 and existing compatibility diagnostics. Its effect guide explains imported
 format-specific commands, including the volume column. On iPhone/iPad both
 inspectors are in the player’s info menu. Details:
@@ -116,10 +116,10 @@ inspectors are in the player’s info menu. Details:
 
 ### Song markers and section selection (Mac/iPhone/iPad)
 
-**Songstellen…** saves named position/row pairs for each original source.
+**Song markers…** saves named position/row pairs for each original source.
 Targets survive restarts; missing targets remain recorded. A separate section
 selection highlights rows in the Mac tracker and the note-rain position strip.
-The existing row jump preserves transport state. **A/B vorbereiten und abspielen**
+The existing row jump preserves transport state. **Prepare and play A/B**
 reconstructs the actual playback state at A and loops through the last tick of B.
 Preparation is cancellable and limited to ten minutes of song playback. Turning
 A/B off continues from the current point; seeking or changing audio settings clears
@@ -133,7 +133,7 @@ combines format, channel count, favorites, unheard tracks and recent additions,
 with sorting and named saved filters. Explicit playback follows the displayed order.
 Actual playback records heard status; selection and indexing do not. Collection
 hints show invalid files and distinguish matching filenames from identical content.
-Durations marked `≥` are bounded results. See [filter behavior](docs/library-filters.md).
+Durations marked `≥` are bounded results. See [filter behavior](docs/library-filters.md) (German).
 
 ### iPhone app
 
@@ -246,7 +246,7 @@ checks. **Help → Check for Updates** checks manually. Download and installatio
 require confirmation. Playback continues, and the new version takes effect on
 the next start. Version 1.6.58 is the first Linux updater release: older installs
 need a one-time manual installation from the Linux GUI archive. See
-[Linux installation and updates](docs/linux-gui.md).
+[Linux installation and updates](docs/linux-gui.en.md).
 
 On macOS and Linux, visualizers default to 60 frames per second. Settings also
 offer 15 FPS (power saving), as well as 30, 24 and 10 FPS. Changes take effect
@@ -369,7 +369,7 @@ supported; desktop clients receive the corresponding capabilities.
 
 Building requires CMake, a C++17 compiler, Docker, and Qt 6.4 or newer
 (Quick, Quick Controls, Widgets, DBus, Network, and Multimedia). Video export
-and preview require FFmpeg. See [Linux GUI](docs/linux-gui.md) for dependencies,
+and preview require FFmpeg. See [Linux GUI](docs/linux-gui.en.md) for dependencies,
 controls, and specific platform differences. The menu entry opens without a
 terminal. Open or drop files, folders, and archives; later file launches reach
 the same instance. Existing `savage-cli.desktop` associations are forwarded to
@@ -476,7 +476,7 @@ covered by the ordinary `swift test` suite and does not need a simulator. Only
 what genuinely requires iOS runs there. Background playback, lock screen
 control, and memory behaviour while importing a large archive cannot be shown in
 the simulator and must be checked on a physical device; the checklist is in
-[docs/testing.md](docs/testing.md).
+[docs/testing.md](docs/testing.md) (German).
 
 ---
 

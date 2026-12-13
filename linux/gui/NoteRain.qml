@@ -144,7 +144,7 @@ Canvas {
             c.lineTo(g.right, y);
             c.stroke();
             c.fillStyle = dark ? "#9ea8b0" : "#576170";
-            c.fillText(sec === 0 ? "JETZT" : "+" + sec + "s", g.left - 6, y);
+            c.fillText(sec === 0 ? qsTr("JETZT") : "+" + sec + "s", g.left - 6, y);
         }
         c.save();
         c.beginPath();
@@ -222,7 +222,7 @@ Canvas {
                 for (let i = notes.length - 1; i >= 0; --i) {
                     let n = notes[i], r = rain.bar(n, g);
                     if (rain.audible(n) && mouse.x >= r.x && mouse.x <= r.x + r.w && mouse.y >= r.y - 2 && mouse.y <= r.y + r.h + 2) {
-                        found = rain.noteName(n.key) + " · K" + (n.channel + 1) + " · " + (n.isOpen ? "≥ " : "") + (n.end - n.start).toFixed(2) + " s";
+                        found = rain.noteName(n.key) + qsTr(" · K%1 · ").arg(n.channel + 1) + (n.isOpen ? "≥ " : "") + (n.end - n.start).toFixed(2) + " s";
                         break;
                     }
                 }

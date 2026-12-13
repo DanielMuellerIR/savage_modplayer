@@ -42,7 +42,10 @@ class PreviewProvider: QLPreviewProvider, QLPreviewingController {
 
             // Titelzeile des Preview-Fensters: Songname + Format + Kanalzahl.
             let title = mod.name.isEmpty ? request.fileURL.lastPathComponent : mod.name
-            reply.title = String(localized: "\(title) — \(mod.format.displayName), \(mod.usedChannelCount) Kanäle (Vorschau bis 60 s)", bundle: Self.resources)
+            let formatName = mod.format == .multichannel
+                ? String(localized: "Mehrkanal-MOD", bundle: Self.resources)
+                : mod.format.displayName
+            reply.title = String(localized: "\(title) — \(formatName), \(mod.usedChannelCount) Kanäle (Vorschau bis 60 s)", bundle: Self.resources)
             return reply
         } catch {
             // Ein Parserfehler darf nicht wie ein nie endender Ladeindikator

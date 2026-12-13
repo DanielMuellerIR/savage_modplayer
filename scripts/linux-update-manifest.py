@@ -18,6 +18,7 @@ def main():
     parser.add_argument('archive', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--notes', type=Path)
+    parser.add_argument('--notes-de', type=Path)
     parser.add_argument('--verify', action='store_true')
     parser.add_argument('--version', default=(ROOT / 'VERSION').read_text().strip())
     args = parser.parse_args()
@@ -58,6 +59,10 @@ def main():
         url=f'https://github.com/DanielMuellerIR/savage_modplayer/releases/download/v{version}/{args.archive.name}',
         size=args.archive.stat().st_size,sha256=digest.hexdigest(),
         notes=args.notes.read_text()[:12000] if args.notes else '')
+    if args.notes_de:
+        notes_de = args.notes_de.read_text()[:12000]
+        if notes_de:
+            document['notes_de'] = notes_de
     if args.verify:
         raw = args.output.read_bytes()
         verify_signature(raw,args.output.with_suffix('.json.sig').read_bytes(),ROOT / 'config/sparkle-public-key.txt')

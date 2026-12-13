@@ -1,3 +1,5 @@
+Savage Mod Player 1.6.71 completes English and German localization across macOS, Linux, and the shared core: fixes the remaining metadata progress label and adds `en.lproj/InfoPlist.strings` on macOS, translates remaining library, audio output, video/stem export, and OpenMPT diagnostic messages, localizes Linux installer and updater error messages, and updates English menu labels and the Linux GUI guide (`docs/linux-gui.en.md`).
+
 Savage Mod Player 1.6.70 translates the macOS Instruments tab when the app is set to English.
 
 Savage Mod Player 1.6.69 adds English and German menus, dialogs, tooltips, and playback and export messages to the Mac and Linux apps. Quick Look previews, the web player, and command-line help are available in both languages. The iPhone and iPad apps also translate library scan and skipped track messages.

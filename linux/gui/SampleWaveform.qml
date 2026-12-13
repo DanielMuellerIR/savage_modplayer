@@ -16,6 +16,17 @@ ColumnLayout {
 
     signal request
 
+    function hasLoop(value) {
+        return value !== undefined && value !== null && value !== 0 && value !== "none";
+    }
+    function loopTypeLabel(value) {
+        if (value === 1 || value === "forward")
+            return qsTr("Vorwärts");
+        if (value === 2 || value === "pingpong")
+            return qsTr("Ping-Pong");
+        return qsTr("Aus");
+    }
+
     spacing: 12
 
     Canvas {
@@ -51,7 +62,7 @@ ColumnLayout {
                     type: (sample.sustainLoop || {}).type
                 }
             ]) {
-                if (region.length > 0 && region.type !== "none") {
+                if (region.length > 0 && view.hasLoop(region.type)) {
                     let x = Math.max(0, (region.start - a) / span * width), end = Math.min(width, (region.start + region.length - a) / span * width);
                     if (end > x) {
                         c.fillStyle = Qt.alpha(region.color, .13);
@@ -142,7 +153,7 @@ ColumnLayout {
         }
         FormButton {
             text: "Loop"
-            visible: (sample.loopLength || 0) > 0 && sample.loopType !== "none"
+            visible: (sample.loopLength || 0) > 0 && view.hasLoop(sample.loopType)
 
             onClicked: {
                 position = 0;
@@ -152,7 +163,7 @@ ColumnLayout {
         }
         FormButton {
             text: "Sustain"
-            visible: !!sample.sustainLoop && (sample.sustainLoop.length || 0) > 0 && sample.sustainLoop.type !== "none"
+            visible: !!sample.sustainLoop && (sample.sustainLoop.length || 0) > 0 && view.hasLoop(sample.sustainLoop.type)
 
             onClicked: {
                 position = 0;
@@ -164,13 +175,13 @@ ColumnLayout {
     Label {
         Layout.fillWidth: true
         color: accent
-        text: "Loop: " + (sample.loopType || "none") + " · " + (sample.loopStart || 0) + " + " + (sample.loopLength || 0)
+        text: "Loop: " + view.loopTypeLabel(sample.loopType) + " · " + (sample.loopStart || 0) + " + " + (sample.loopLength || 0)
         wrapMode: Text.Wrap
     }
     Label {
         Layout.fillWidth: true
         color: "#e7a04b"
-        text: "Sustain: " + ((sample.sustainLoop || {}).type || "none") + " · " + ((sample.sustainLoop || {}).start || 0) + " + " + ((sample.sustainLoop || {}).length || 0)
+        text: "Sustain: " + view.loopTypeLabel((sample.sustainLoop || {}).type) + " · " + ((sample.sustainLoop || {}).start || 0) + " + " + ((sample.sustainLoop || {}).length || 0)
         visible: !!sample.sustainLoop
         wrapMode: Text.Wrap
     }

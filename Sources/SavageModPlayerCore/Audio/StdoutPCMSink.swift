@@ -94,7 +94,7 @@ public final class StdoutPCMSink: PCMSink, @unchecked Sendable {
             condition.unlock()
             // Ein Sink ist Einweg (siehe Protokoll-Doku): laeuft er schon oder ist
             // er durch, wird nicht erneut gestartet, sondern ein neuer gebaut.
-            throw PCMSinkError.invalidState("StdoutPCMSink wurde bereits gestartet.")
+            throw PCMSinkError.invalidState(PresentationLanguage.current.text("StdoutPCMSink wurde bereits gestartet.", "StdoutPCMSink has already been started."))
         }
         state = .running
         finished = false
