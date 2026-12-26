@@ -17,7 +17,7 @@ ColumnLayout {
     signal request
 
     function hasLoop(value) {
-        return value !== undefined && value !== null && value !== 0 && value !== "none";
+        return value === 1 || value === 2 || value === "forward" || value === "pingpong";
     }
     function loopTypeLabel(value) {
         if (value === 1 || value === "forward")

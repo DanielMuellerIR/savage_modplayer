@@ -273,8 +273,11 @@ class DesktopTests(unittest.TestCase):
 
     def test_unavailable_bus_preserves_normal_start(self):
         screenshot = self.root / "without-bus.png"
+        # Bei einer Qt-Version mit Journal-Unterstützung landen Warnungen
+        # ohne Terminal sonst im Systemjournal statt in der Test-Pipe.
         environment = dict(self.env, SAVAGE_DESKTOP_DATA=str(self.root / "no-bus-data"),
-                           DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent/savage-test-bus")
+                           DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent/savage-test-bus",
+                           QT_FORCE_STDERR_LOGGING="1")
         result = subprocess.run(
             [str(GUI), "--engine", str(ENGINE), "--screenshot", str(screenshot),
              "--capture-delay", "200", str(self.root / "01.mod")], env=environment,

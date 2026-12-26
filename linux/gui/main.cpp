@@ -26,12 +26,17 @@
 #include <QTranslator>
 #include <QSettings>
 #include <QScreen>
+#include <QStandardPaths>
+#include <QTemporaryDir>
 #include <csignal>
 #include <memory>
 #include "VideoRenderer.h"
 #include "MediaControls.h"
 #include "UpdateController.h"
 #include "ProcessErrorTail.h"
+#ifdef Q_OS_WIN
+#include "WindowsGui.h"
+#endif
 
 static volatile std::sig_atomic_t terminateRequested = 0;
 static void requestTermination(int) { terminateRequested = 1; }
@@ -50,11 +55,17 @@ public:
     QVariantMap state, module, library, preferences, pattern, notes;
     QVariantMap pendingLibrary;
     QVariantList pendingTracks, pendingVisible;
+#ifdef Q_OS_WIN
+    savage::windows::EngineJob engineJob;
+#endif
     QProcess process;
     QByteArray buffered;
     ProcessErrorTail errorTail;
     QStringList startupPaths;
     bool captureStopped = false;
+#ifdef Q_OS_WIN
+    bool allowDevelopmentEngine = false;
+#endif
     QString confirmedOverwrite;
     explicit DesktopBridge(QObject *parent = nullptr) : QObject(parent) {
         connect(&process, &QProcess::readyReadStandardOutput, this, [this] {
@@ -106,7 +117,22 @@ public:
                     notes = values;
                     emit notesChanged();
                 } else if (event == "preferences" || event == "ready") {
-                    if (event == "ready") ready = true;
+                    if (event == "ready") {
+#ifdef Q_OS_WIN
+                        auto engineVersion = values.value("version").toString();
+                        const auto capabilities = values.value("capabilities").toList();
+                        if (values.value("protocolVersion").toInt() != 2
+                            || (engineVersion != SAVAGE_VERSION && !(allowDevelopmentEngine && engineVersion == "dev"))
+                            || !capabilities.contains(QStringLiteral("wasapi"))
+                            || !capabilities.contains(QStringLiteral("zip"))
+                            || !capabilities.contains(QStringLiteral("video"))) {
+                            emit message("error", {{"message", tr("Die Wiedergabe-Engine ist mit dieser Player-Version nicht kompatibel.")}});
+                            process.kill();
+                            return;
+                        }
+#endif
+                        ready = true;
+                    }
                     preferences = event == "ready" ? values.value("preferences").toMap() : values;
                     emit preferencesChanged();
                     if (event == "ready" && !startupPaths.isEmpty())
@@ -122,15 +148,28 @@ public:
         connect(&process, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this, [this](int code, QProcess::ExitStatus status) {
             if (status == QProcess::CrashExit || code != 0 || !closing)
                 errorTail.report(process, "Wiedergabe-Engine:");
-            if (!closing) emit message("error", {{"message", tr("Die Wiedergabe-Engine wurde beendet (%1). Bitte die App neu starten.").arg(code)}, {"crash", status == QProcess::CrashExit}});
+            if (!closing) {
+                emit message("disconnected", {});
+                emit message("error", {{"message", tr("Die Wiedergabe-Engine wurde beendet (%1). Bitte die App neu starten.").arg(code)}, {"crash", status == QProcess::CrashExit}});
+            }
         });
     }
     void start(const QString &executable) {
         errorTail.clear();
+#ifdef Q_OS_WIN
+        QString error;
+        if (!engineJob.start(process, executable, error)) {
+            emit message("error", {{"message", tr("Die Prozessgruppe für die Wiedergabe-Engine konnte nicht gestartet werden (%1).").arg(error)}});
+        }
+#else
         process.start(executable, {});
+#endif
     }
     Q_INVOKABLE void send(const QVariantMap &values) {
-        if (!ready && values.value("command") == "open") { startupPaths = values.value("paths").toStringList(); return; }
+        if (!ready && values.value("command") == "open") {
+            startupPaths.append(values.value("paths").toStringList());
+            return;
+        }
         if (process.state() != QProcess::Running) return;
         process.write(QJsonDocument(QJsonObject::fromVariantMap(values)).toJson(QJsonDocument::Compact) + '\n');
     }
@@ -164,12 +203,27 @@ public:
         return path;
     }
     Q_INVOKABLE bool overwriteApproved(const QString &path) const { return !path.isEmpty() && path == confirmedOverwrite; }
-    Q_INVOKABLE void reveal(const QString &path) { QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).isDir() ? path : QFileInfo(path).absolutePath())); }
+    Q_INVOKABLE void reveal(const QString &path) {
+        const QFileInfo target(path);
+#ifdef Q_OS_WIN
+        if (!target.isDir() && savage::windows::revealInExplorer(target.absoluteFilePath())) return;
+#endif
+        QDesktopServices::openUrl(QUrl::fromLocalFile(target.isDir() ? path : target.absolutePath()));
+    }
     Q_INVOKABLE QUrl fileURL(const QString &path) { return QUrl::fromLocalFile(path); }
+    void beginShutdown() {
+        if (closing) return;
+        closing = true;
+        command("quit");
+        process.closeWriteChannel();
+    }
     Q_INVOKABLE void shutdown() {
-        if (closing) return; closing = true;
-        command("quit"); process.closeWriteChannel();
-        if (!process.waitForFinished(3000)) { process.terminate(); if (!process.waitForFinished(1000)) { process.kill(); process.waitForFinished(); } }
+        beginShutdown();
+        if (process.state() == QProcess::NotRunning || process.waitForFinished(3000)) return;
+        process.terminate();
+        if (process.waitForFinished(1000)) return;
+        process.kill();
+        process.waitForFinished(1000);
     }
 signals:
     void visualizerChanged();
@@ -186,7 +240,25 @@ private:
 };
 
 int main(int argc, char **argv) {
+#ifdef Q_OS_WIN
+    for (int i = 1; i < argc; ++i) {
+        const QByteArray argument(argv[i]);
+        if (argument == "--") break;
+        if (argument == "--update-self-test" || argument == "--render-video"
+            || argument == "--screenshot" || argument.startsWith("--screenshot=")) {
+            // Das Offscreen-Plugin kennt unter Windows kein Systemschriftverzeichnis.
+            if (qEnvironmentVariableIsEmpty("QT_QPA_FONTDIR"))
+                qputenv("QT_QPA_FONTDIR", qgetenv("SystemRoot") + "/Fonts");
+            qputenv("QT_QPA_PLATFORM", "offscreen");
+            qputenv("QT_QUICK_BACKEND", "software");
+            break;
+        }
+    }
+#endif
     QApplication app(argc, argv);
+#ifdef Q_OS_WIN
+    app.setFont(QFont(QStringLiteral("Segoe UI"), 9));
+#endif
     QTranslator qtTranslations;
     QTranslator playerTranslations;
     const auto systemLocale = QLocale::system();
@@ -209,7 +281,8 @@ int main(int argc, char **argv) {
         app.installTranslator(&qtTranslations);
     if (!german && playerTranslations.load(":/i18n/savage_en.qm"))
         app.installTranslator(&playerTranslations);
-    if (argc == 3 && QString::fromLocal8Bit(argv[1]) == "--render-video") return renderVideo(QString::fromLocal8Bit(argv[2]));
+    const auto arguments = app.arguments();
+    if (arguments.size() == 3 && arguments.at(1) == "--render-video") return renderVideo(arguments.at(2));
     std::signal(SIGTERM, requestTermination); std::signal(SIGINT, requestTermination);
     QTimer terminationTimer;
     QObject::connect(&terminationTimer, &QTimer::timeout, &app, [&] { if (terminateRequested) app.quit(); });
@@ -220,15 +293,42 @@ int main(int argc, char **argv) {
     QQuickStyle::setStyle("Basic");
     QCommandLineParser parser; parser.addHelpOption();
     parser.addVersionOption();
+#ifdef Q_OS_WIN
+    parser.addOption({"update-self-test", QCoreApplication::translate("DesktopMain", "Player und Engine mit einem leeren Testprofil starten")});
+#endif
     parser.addOption({"engine", QCoreApplication::translate("DesktopMain", "Pfad zur Swift-Engine"), "path"});
     parser.addOption({"screenshot", QCoreApplication::translate("DesktopMain", "Headless-Prüfbild speichern und beenden"), "path"});
     parser.addOption({"capture-delay", QCoreApplication::translate("DesktopMain", "Prüfaufnahme nach Millisekunden"), "milliseconds", "2000"});
     parser.addOption({"review-view", QCoreApplication::translate("DesktopMain", "Ansicht für eine Headless-Prüfaufnahme"), "name"});
     parser.addPositionalArgument("files", QCoreApplication::translate("DesktopMain", "Moduldateien, Ordner oder Archive"), "[files…]");
     parser.process(app);
+    bool selfTest = false;
+    bool updatePending = false;
+    bool forwardToExisting = true;
     QString dataPath = qEnvironmentVariable("SAVAGE_DESKTOP_DATA");
+#ifdef Q_OS_WIN
+    selfTest = parser.isSet("update-self-test");
+    const bool capture = parser.isSet("screenshot");
+    forwardToExisting = !capture;
+    updatePending = qEnvironmentVariableIsSet("SAVAGE_UPDATE_READY_EVENT");
+    std::unique_ptr<QTemporaryDir> testData;
+    if (selfTest && (parser.isSet("engine") || capture || !parser.positionalArguments().isEmpty())) return 2;
+    if (selfTest || (capture && dataPath.isEmpty())) {
+        testData = std::make_unique<QTemporaryDir>(QDir::temp().filePath("savage-desktop-test-XXXXXX"));
+        if (!testData->isValid()) return 2;
+        dataPath = testData->path();
+    } else if (dataPath.isEmpty()) {
+        dataPath = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/SavageModPlayer";
+    }
+    dataPath = QDir(dataPath).absolutePath();
+#else
     if (dataPath.isEmpty()) dataPath = qEnvironmentVariable("XDG_DATA_HOME", QDir::homePath()+"/.local/share")+"/savage-mod-player";
-    if (!QDir().mkpath(dataPath)) { QMessageBox::critical(nullptr,"Savage Mod Player",QCoreApplication::translate("DesktopMain", "Das Datenverzeichnis lässt sich nicht anlegen.")); return 2; }
+#endif
+    if (!QDir().mkpath(dataPath)) {
+        if (!selfTest && !parser.isSet("screenshot")) QMessageBox::critical(nullptr, "Savage Mod Player",
+            QCoreApplication::translate("DesktopMain", "Das Datenverzeichnis lässt sich nicht anlegen."));
+        return 2;
+    }
     const auto instanceName = "savage-mod-player-" + QString::fromLatin1(QCryptographicHash::hash(QFileInfo(dataPath).canonicalFilePath().toUtf8(),QCryptographicHash::Sha256).toHex().left(20));
     QStringList paths;
     for (auto path : parser.positionalArguments()) paths << QFileInfo(path).absoluteFilePath();
@@ -238,41 +338,77 @@ int main(int argc, char **argv) {
         socket.write(QJsonDocument(QJsonObject{{"paths",QJsonArray::fromStringList(paths)}}).toJson(QJsonDocument::Compact)+'\n');
         socket.waitForBytesWritten(1000); socket.disconnectFromServer(); return true;
     };
-    if (notifyExisting()) return 0;
     QLockFile instanceLock(dataPath+"/desktop.lock");
-    if (!instanceLock.tryLock(1500)) {
-        if (notifyExisting()) return 0;
-        QMessageBox::critical(nullptr,"Savage Mod Player",QCoreApplication::translate("DesktopMain", "Eine andere Instanz verwendet bereits diese Sammlung.")); return 2;
-    }
-    QLocalServer::removeServer(instanceName);
     QLocalServer server; server.setSocketOptions(QLocalServer::UserAccessOption);
-    if (!server.listen(instanceName)) return 2;
+    if (!selfTest) {
+        if (forwardToExisting && notifyExisting()) return updatePending ? 82 : 0;
+        if (!instanceLock.tryLock(1500)) {
+            if (!forwardToExisting) return 2;
+            if (notifyExisting()) return updatePending ? 82 : 0;
+            if (updatePending) return 82;
+            QMessageBox::critical(nullptr,"Savage Mod Player",QCoreApplication::translate("DesktopMain", "Eine andere Instanz verwendet bereits diese Sammlung.")); return 2;
+        }
+        if (forwardToExisting) {
+            QLocalServer::removeServer(instanceName);
+            if (!server.listen(instanceName)) return 2;
+        }
+    }
     DesktopBridge bridge;
     bridge.startupPaths = paths;
     bridge.captureStopped = parser.isSet("screenshot") && parser.value("review-view") != "signals";
-    MediaControls media([&bridge](const QString &command, const QVariantMap &values) { bridge.command(command, values); });
-    QObject::connect(&bridge, &DesktopBridge::message, &media, &MediaControls::update);
+#ifdef Q_OS_WIN
+    bridge.allowDevelopmentEngine = !selfTest && (parser.isSet("engine")
+        || !QFileInfo::exists(QCoreApplication::applicationDirPath() + "/VERSION"));
+    if (selfTest || capture) qputenv("SAVAGE_UPDATE_SKIP_AUTOMATIC", "1");
+#endif
     UpdateController updates(dataPath);
-    QQmlApplicationEngine interface;
+#ifdef Q_OS_WIN
+    bool restart = false;
+    QObject::connect(&updates, &UpdateController::restartRequested, &app, [&] {
+        restart = true;
+        app.quit();
+    });
+#endif
     QStringList interfaceErrors;
+    QQmlApplicationEngine interface;
     QObject::connect(&interface,&QQmlEngine::warnings,&interface,[&](const QList<QQmlError> &errors) {
         for (const auto &error : errors) { interfaceErrors << error.toString(); std::fprintf(stderr,"%s\n",qPrintable(error.toString())); }
     });
     interface.rootContext()->setContextProperty("desktop", &bridge);
     interface.rootContext()->setContextProperty("desktopVersion", app.applicationVersion());
     interface.rootContext()->setContextProperty("desktopUpdates", &updates);
+    if (selfTest) interface.setInitialProperties({{"launchHidden", true}});
     interface.load(QUrl("qrc:/Main.qml"));
     if (interface.rootObjects().isEmpty()) {
-        if (!parser.isSet("screenshot")) QMessageBox::critical(nullptr,"Savage Mod Player",
+        if (!selfTest && !parser.isSet("screenshot")) QMessageBox::critical(nullptr,"Savage Mod Player",
             QCoreApplication::translate("DesktopMain", "Die Oberfläche konnte nicht geladen werden. Bitte die Qt-QML-Laufzeitmodule prüfen.\n\n%1").arg(interfaceErrors.join('\n')));
         return 1;
     }
     auto mainWindow = qobject_cast<QQuickWindow *>(interface.rootObjects().first());
-    if (!parser.isSet("screenshot")) {
+    if (!mainWindow) return 1;
+    MediaControls media([&bridge](const QString &command, const QVariantMap &values) { bridge.command(command, values); });
+    QObject::connect(&bridge, &DesktopBridge::message, &media, &MediaControls::update);
+#ifdef Q_OS_WIN
+    if (!selfTest && !parser.isSet("screenshot")) {
+        const auto updateTitleBars = [mainWindow, &bridge] {
+            const bool dark = bridge.preferences.value("theme", "Dark") != "Light";
+            savage::windows::setTitleBarTheme(*mainWindow, dark);
+            if (auto noteWindow = mainWindow->findChild<QQuickWindow *>("noteRainWindow"))
+                savage::windows::setTitleBarTheme(*noteWindow, dark);
+        };
+        QObject::connect(&bridge, &DesktopBridge::preferencesChanged, mainWindow, updateTitleBars);
+        if (auto noteWindow = mainWindow->findChild<QQuickWindow *>("noteRainWindow"))
+            QObject::connect(noteWindow, &QWindow::visibleChanged, noteWindow, updateTitleBars);
+        updateTitleBars();
+        media.attachWindow(*mainWindow);
+    }
+#endif
+    if (!selfTest && !parser.isSet("screenshot")) {
         QSettings settings(dataPath+"/window.ini",QSettings::IniFormat);
         auto saved = settings.value("mainGeometry").toRect();
         if (saved.isValid()) {
-            const auto available = mainWindow->screen()->availableGeometry();
+            const auto savedScreen = QGuiApplication::screenAt(saved.center());
+            const auto available = (savedScreen ? savedScreen : mainWindow->screen())->availableGeometry();
             saved.setSize(saved.size().boundedTo(available.size()).expandedTo(mainWindow->minimumSize()));
             saved.moveLeft(qBound(available.left(),saved.left(),qMax(available.left(),available.right()-saved.width()+1)));
             saved.moveTop(qBound(available.top(),saved.top(),qMax(available.top(),available.bottom()-saved.height()+1)));
@@ -303,12 +439,68 @@ int main(int argc, char **argv) {
         }
     });
     QObject::connect(&media, &MediaControls::raiseRequested, &interface, [&] { auto window = qobject_cast<QQuickWindow *>(interface.rootObjects().first()); window->show(); window->raise(); window->requestActivate(); });
-    const auto enginePath = parser.isSet("engine") ? parser.value("engine") : QCoreApplication::applicationDirPath() + "/savage-desktop-engine";
+#ifdef Q_OS_WIN
+    const QString engineName = "savage-desktop-engine.exe";
+#else
+    const QString engineName = "savage-desktop-engine";
+#endif
+    auto enginePath = parser.isSet("engine") ? parser.value("engine")
+        : QDir(QCoreApplication::applicationDirPath()).filePath(engineName);
+#ifdef Q_OS_WIN
+    enginePath = QFileInfo(enginePath).absoluteFilePath();
+    bridge.process.setWorkingDirectory(QFileInfo(enginePath).absolutePath());
+#endif
     auto environment = QProcessEnvironment::systemEnvironment();
     environment.insert("SAVAGE_VIDEO_RENDERER", QCoreApplication::applicationFilePath());
+#ifdef Q_OS_WIN
+    environment.insert("SAVAGE_DESKTOP_DATA", dataPath);
+    environment.remove("SAVAGE_UPDATE_READY_EVENT");
+#endif
     bridge.process.setProcessEnvironment(environment);
-    bridge.start(enginePath);
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &bridge, &DesktopBridge::shutdown);
+#ifdef Q_OS_WIN
+    bool testReady = false;
+    if (selfTest) {
+        QObject::connect(&bridge, &DesktopBridge::message, &app, [&](const QString &event, const QVariantMap &values) {
+            if (event == "ready" && values.value("writable").toBool() && interfaceErrors.isEmpty()) {
+                testReady = true;
+                QTimer::singleShot(0, &bridge, &DesktopBridge::beginShutdown);
+            } else if (event == "error" || event == "ready") {
+                QTimer::singleShot(0, &app, [&app] { app.exit(1); });
+            }
+        });
+        QObject::connect(&bridge.process, &QProcess::finished, &app, [&](int code, QProcess::ExitStatus status) {
+            app.exit(testReady && code == 0 && status == QProcess::NormalExit && interfaceErrors.isEmpty() ? 0 : 1);
+        });
+        QTimer::singleShot(20000, &app, [&app] { app.exit(1); });
+    } else if (!parser.isSet("screenshot") && updatePending) {
+        struct Startup {
+            bool frame = false;
+            bool handshake = false;
+            bool signalled = false;
+            QMetaObject::Connection frameConnection;
+        };
+        auto state = std::make_shared<Startup>();
+        const auto notifyLauncher = [state, mainWindow, &interfaceErrors] {
+            if (!state->signalled && state->frame && state->handshake && mainWindow->isVisible() && interfaceErrors.isEmpty()) {
+                state->signalled = true;
+                QObject::disconnect(state->frameConnection);
+                savage::windows::signalStartupReady();
+            }
+        };
+        state->frameConnection = QObject::connect(mainWindow, &QQuickWindow::frameSwapped, &app, [state, notifyLauncher] {
+            state->frame = true;
+            notifyLauncher();
+        }, Qt::QueuedConnection);
+        mainWindow->requestUpdate();
+        QObject::connect(&bridge, &DesktopBridge::message, &app, [state, notifyLauncher](const QString &event, const QVariantMap &) {
+            if (event != "ready") return;
+            state->handshake = true;
+            notifyLauncher();
+        });
+    }
+#endif
+    bridge.start(enginePath);
     if (parser.isSet("screenshot")) {
         auto reviewed = std::make_shared<bool>(false);
         auto review = [&, reviewed] {
@@ -322,7 +514,7 @@ int main(int argc, char **argv) {
             auto window = qobject_cast<QQuickWindow *>(interface.rootObjects().first());
             if(parser.value("review-view")=="noteRain")window=interface.rootObjects().first()->findChild<QQuickWindow *>("noteRainWindow");
             QJsonArray layout;
-            for (auto item : interface.rootObjects().first()->findChildren<QQuickItem *>()) if (QStringList{"sidebarLayout","playlistList","recentSection","recentList","channelScopes"}.contains(item->objectName())) {
+            for (auto item : interface.rootObjects().first()->findChildren<QQuickItem *>()) if (QStringList{"sidebarLayout","playlistList","recentSection","recentList","channelScopes","mainPanel","sidebarPanel"}.contains(item->objectName())) {
                 const auto point = item->mapToScene({0,0});
                 layout.append(QJsonObject{{"name", item->objectName()}, {"x", point.x()}, {"y", point.y()}, {"width", item->width()}, {"height", item->height()}, {"visible", item->isVisible()}, {"count",item->property("count").toInt()}});
             }
@@ -332,6 +524,20 @@ int main(int argc, char **argv) {
             app.exit(picture.isNull() || !picture.save(parser.value("screenshot")) ? 2 : 0);
         });
     }
-    return app.exec();
+    const int result = app.exec();
+#ifdef Q_OS_WIN
+    if (restart && result == 0) {
+        // Erst nach dem Ende der Engine und der Profilsperre neu starten.
+        server.close();
+        instanceLock.unlock();
+        const auto launcher = QDir(QCoreApplication::applicationDirPath()).absoluteFilePath("../../savage-launcher.exe");
+        if (!QProcess::startDetached(QDir::cleanPath(launcher), {})) {
+            QMessageBox::warning(nullptr, "Savage Mod Player", QCoreApplication::translate(
+                "DesktopMain", "Starte die neue Version über das Startmenü."));
+            return 1;
+        }
+    }
+#endif
+    return result;
 }
 #include "main.moc"

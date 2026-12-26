@@ -1,4 +1,7 @@
 import Foundation
+#if os(Windows)
+import WinSDK
+#endif
 
 // ============================================================================
 // StdoutPCMSink — Audio-Ausgabe als rohes PCM auf stdout.
@@ -12,8 +15,8 @@ import Foundation
 //   Linux: vicious-sid tune.sid --stdout | aplay -f S16_LE -r 44100 -c 2
 //   macOS: vicious-sid tune.sid --stdout | ffplay -f s16le -ar 44100 -ac 2 -i -
 //
-// Deshalb baut hier nichts auf plattformspezifische Frameworks auf — nur
-// Foundation. Dieselbe Datei uebersetzt auf macOS und Linux.
+// Der Sink nutzt auf macOS und Linux Foundation, unter Windows die
+// binäre Win32-Ausgabe mit direkter Auswertung der Pipe-Fehler.
 //
 // Das Format: s16le
 // -----------------
@@ -100,6 +103,7 @@ public final class StdoutPCMSink: PCMSink, @unchecked Sendable {
         finished = false
         condition.unlock()
 
+        #if !os(Windows)
         // Stirbt der Empfaenger der Pipe (aplay beendet sich, Nutzer drueckt
         // Strg-C im nachgeschalteten Programm), schickt der Kernel beim naechsten
         // write() ein SIGPIPE — und dessen Standardverhalten ist: Prozess sofort
@@ -109,6 +113,7 @@ public final class StdoutPCMSink: PCMSink, @unchecked Sendable {
         // das nach stdout schreibt; es passiert erst hier und nicht schon beim
         // Erzeugen des Sinks, damit die GUI-App davon nie beruehrt wird.
         signal(SIGPIPE, SIG_IGN)
+        #endif
 
         // Bewusst starke Referenz auf self: Der Thread haelt den Sink am Leben,
         // bis er fertig ist. Mit [weak self] koennte der Sink verschwinden und
@@ -247,7 +252,32 @@ public final class StdoutPCMSink: PCMSink, @unchecked Sendable {
     private func writePCM(_ pcm: [Int16], sampleCount: Int) -> PCMSinkFinishReason? {
         return pcm.withUnsafeBytes { raw -> PCMSinkFinishReason? in
             guard let base = raw.baseAddress else { return nil }
-            let data = Data(bytes: base, count: sampleCount * MemoryLayout<Int16>.size)
+            let byteCount = sampleCount * MemoryLayout<Int16>.size
+            #if os(Windows)
+            // WriteFile schreibt unverändert. Damit greifen weder der
+            // CRT-Zeilenumbruch noch die Textkodierung der Konsole.
+            let handle = output._handle
+            var offset = 0
+            while offset < byteCount {
+                let remaining = DWORD(clamping: byteCount - offset)
+                var written: DWORD = 0
+                guard WriteFile(handle, base.advanced(by: offset), remaining, &written, nil) else {
+                    let error = GetLastError()
+                    switch error {
+                    case DWORD(ERROR_BROKEN_PIPE), DWORD(ERROR_NO_DATA), DWORD(ERROR_PIPE_NOT_CONNECTED):
+                        return .outputClosed
+                    default:
+                        return .failed("WriteFile (Win32 \(error))")
+                    }
+                }
+                guard written > 0 else {
+                    return .failed(PresentationLanguage.current.text("Die Ausgabe nahm keine Daten an.", "Output accepted no data."))
+                }
+                offset += Int(written)
+            }
+            return nil
+            #else
+            let data = Data(bytes: base, count: byteCount)
             do {
                 try output.write(contentsOf: data)
                 return nil
@@ -263,9 +293,11 @@ public final class StdoutPCMSink: PCMSink, @unchecked Sendable {
                 }
                 return .failed(error.localizedDescription)
             }
+            #endif
         }
     }
 
+    #if !os(Windows)
     /// Erkennt „Gegenstelle hat die Pipe geschlossen" (EPIPE). Foundation verpackt
     /// den urspruenglichen errno-Wert je nach Plattform unterschiedlich tief,
     /// deshalb wird zusaetzlich der verschachtelte Fehler geprueft.
@@ -280,6 +312,7 @@ public final class StdoutPCMSink: PCMSink, @unchecked Sendable {
         }
         return false
     }
+    #endif
 
     /// Markiert das Ende und weckt alle, die in `waitUntilFinished()` warten.
     /// Der ERSTE Grund gewinnt: laeuft die Quelle gerade aus, waehrend jemand

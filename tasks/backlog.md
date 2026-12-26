@@ -1,11 +1,29 @@
 # Aktiver Projekt-Backlog
 
-Stand: 2026-11-08 · Version 1.6.58.
+Stand: 2026-12-26 · Version 1.6.74.
 
 Diese Datei ist die einzige aktive Projektliste. Erledigte Chronik liegt in
 Release Notes, abgeschlossenen Tasks und `archive/`.
 
 ## Priorisiert
+
+0. **Windows 11 auf weiteren Geräten prüfen.** Zum
+   [Prüfstand](../docs/testing.md#windows-11) fehlen folgende Abnahmen.
+   - Internes und externes WASAPI-Gerät bei 44,1 und 48 kHz anhören.
+     Mindestens 30 Minuten mit 32-Kanal-XM und schnellem IT unter Scan,
+     Fensteränderungen und Visualisierungen prüfen. Unterläufe, Drift,
+     Gerätewechsel, Abziehen, Standby und physische Medientasten erfassen.
+     Dabei Sample-Vorhören, Videovorschau und Aktualisierung während der
+     Wiedergabe einschließen.
+   - Auf sauberem Windows ohne Entwicklungspakete testen. Explorer,
+     Drag-and-drop, Dialoge, Tastatur, Bedienungshilfen, Monitorwechsel,
+     OneDrive und SMB einbeziehen. Ansichten, beide Sprachen, Zoom und
+     Skalierung am Mac-Vorbild abnehmen. Vollständige Pixelgleichheit ist
+     nicht nachgewiesen.
+   - Windows-Herausgebersignatur ergänzen. Netzwerkfehler,
+     Weiterleitungen, vollen Datenträger, gesperrte Ziele und gleichzeitige
+     Installationsversuche mit dem Releasepaket prüfen. Beim nächsten
+     Release den Wechsel aus der öffentlichen Version samt Rückfall testen.
 
 0. **Linux-GUI: sichtbare Desktop-Abnahme.** Version 1.6.55 besteht die
    Prozessverträge und visuellen Offscreen-Prüfungen. Noch offen sind der

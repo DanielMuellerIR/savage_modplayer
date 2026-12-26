@@ -1,0 +1,6 @@
+#pragma once
+
+namespace savage::update {
+inline constexpr char configuredFeed[] = "@SAVAGE_WINDOWS_UPDATE_FEED@";
+inline constexpr char configuredPublicKey[] = "@SAVAGE_WINDOWS_UPDATE_KEY@";
+} // namespace savage::update

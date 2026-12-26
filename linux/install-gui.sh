@@ -3,52 +3,8 @@
 # Aufruf: bash linux/install-gui.sh [--prefix <Pfad>] [--build-dir <Pfad>]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-
-is_german() {
-    local effective=""
-    if [ -n "${SAVAGE_DESKTOP_LANGUAGE:-}" ]; then
-        case "${SAVAGE_DESKTOP_LANGUAGE}" in
-            [Dd][Ee]) return 0 ;;
-            [Ee][Nn]) return 1 ;;
-        esac
-    fi
-    if [ -n "${LC_ALL:-}" ]; then
-        effective="${LC_ALL}"
-    elif [ -n "${LC_MESSAGES:-}" ]; then
-        effective="${LC_MESSAGES}"
-    elif [ -n "${LANG:-}" ]; then
-        effective="${LANG}"
-    fi
-    case "$effective" in
-        [Cc]|[Cc][-_.@]*|[Pp][Oo][Ss][Ii][Xx]|[Pp][Oo][Ss][Ii][Xx][-_.@]*) return 1 ;;
-    esac
-    if [ -n "${LANGUAGE:-}" ]; then
-        local old_ifs="$IFS" entry
-        IFS=:
-        for entry in $LANGUAGE; do
-            IFS="$old_ifs"
-            case "$entry" in
-                "") continue ;;
-                [Cc]|[Cc][-_.@]*|[Pp][Oo][Ss][Ii][Xx]|[Pp][Oo][Ss][Ii][Xx][-_.@]*) return 1 ;;
-                [Dd][Ee]|[Dd][Ee][-_.@]*) return 0 ;;
-                [Ee][Nn]|[Ee][Nn][-_.@]*) return 1 ;;
-            esac
-        done
-        IFS="$old_ifs"
-    fi
-    case "$effective" in
-        [Dd][Ee]|[Dd][Ee][-_.@]*) return 0 ;;
-        *) return 1 ;;
-    esac
-}
-
-msg() {
-    if is_german; then
-        printf '%s\n' "$1"
-    else
-        printf '%s\n' "$2"
-    fi
-}
+# shellcheck source=linux/locale-lib.sh
+source linux/locale-lib.sh
 
 PREFIX="$HOME/.local"
 BUILD_DIR=.build/linux-gui

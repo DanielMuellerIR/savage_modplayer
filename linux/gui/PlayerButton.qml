@@ -14,9 +14,10 @@ Button {
     property bool spinning: false
     property real textScale: 1
 
+    Accessible.name: hint || text
     ToolTip.delay: 700
     ToolTip.text: hint || text
-    ToolTip.visible: hovered && (hint.length > 0 || label.truncated)
+    ToolTip.visible: hovered && (hint.length > 0 || text.length > 0)
     implicitHeight: round ? 30 : 28
     implicitWidth: round ? 30 : Math.max(28, label.implicitWidth + 20)
     opacity: enabled ? 1 : 0.35

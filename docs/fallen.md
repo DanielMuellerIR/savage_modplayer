@@ -49,6 +49,11 @@ Ausgelagert aus `AGENTS.md` am 2026-09-11 (Kontext-Hygiene); Wortlaut erhalten.
 - **Swift-6-Isolation auf iOS kann SIGTRAP auslösen.** Combine-Sinks auf
   Systembenachrichtigungen und `MPRemoteCommand`-Handler bleiben deshalb
   ausdrücklich entkoppelt (`.receive(on:)` beziehungsweise `@Sendable`).
+- **Gespeicherte Sidebar-Breite an die verfügbare Fensterbreite klemmen.** Eine
+  fest gespeicherte Sidebar-Breite zusammen mit der intrinsischen Mindestbreite
+  des Hauptbereichs drückt die Sidebar in SwiftUI aus dem Fenster; Breite
+  dynamisch begrenzen, eine realistische Gesamt-Mindestgröße setzen und für eine
+  1-pt-Trennlinie eine breitere unsichtbare Ziehfläche behalten.
 
 ## Audio und Nebenläufigkeit
 
@@ -60,6 +65,19 @@ Ausgelagert aus `AGENTS.md` am 2026-09-11 (Kontext-Hygiene); Wortlaut erhalten.
   Daten. Zueinander passende sequentiell konsistente Barrieren
   (`CSavageAtomics.c`, `LockFreeAtomicUInt64.swift`) beheben das; Beleg waren
   je 100 Release-Stressläufe auf macOS und Linux (2026-08-29).
+- **Master-Wellenform nicht per `mainMixerNode.installTap` abgreifen.** Ein
+  Mixer-Tap löste während der Wiedergabe Abstürze in CoreAudios
+  `RealtimeMessenger` aus; Wellenformdaten stattdessen allokationsfrei direkt im
+  Render-Block erfassen und über `testRealtimePlaybackSurvivesFiveSeconds`
+  absichern.
+
+## Linux-Updater
+
+Der GUI-Controller beendet den Updater bei einer Ausgabezeile über 64 KiB.
+Beim Ereignis `offer` schreibt `linux/update.py` die Release-Hinweise für die
+gewählte Sprache in `notes` und entfernt `notes_de` vor der JSON-Ausgabe.
+Der [Protokolltest](../Tests/linux_update_tests.py) prüft beide Sprachen und
+stellt sicher, dass das zweite Feld nicht mitgesendet wird.
 
 ## iOS-Dauersemantik
 

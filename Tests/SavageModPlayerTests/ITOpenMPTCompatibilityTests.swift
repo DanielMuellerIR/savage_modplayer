@@ -325,6 +325,21 @@ final class ITOpenMPTCompatibilityTests: XCTestCase {
             instruments: [instrument()],
             endExtensions: truncatedInstrument
         )))
+
+        for chunkID in ["..MT", ".MMP", ".VWC", "VWSL"] {
+            for payload in [[UInt8](), [UInt8](repeating: 0xFF, count: 8)] {
+                var malformed = Array("STPM".utf8)
+                malformed += Array(chunkID.utf8)
+                malformed += le(payload.count, size: 2)
+                malformed += payload
+                XCTAssertThrowsError(try ITParser.parse(data: makeIT(endExtensions: malformed))) {
+                    guard case .invalidExtension(let detail)? = $0 as? ITParser.ParserError else {
+                        return XCTFail("Falscher Fehler für \(chunkID) (\(payload.count) Bytes): \($0)")
+                    }
+                    XCTAssertTrue(detail.contains(chunkID))
+                }
+            }
+        }
     }
 
     func testReferenceFileHasExpectedOpenMPTCapabilitiesWhenAvailable() throws {

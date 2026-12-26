@@ -103,13 +103,24 @@ public actor ModuleMetadataIndex {
                                         wasCancelled: true, warnings: [])
         }
         if !cacheIsSource {
+            #if os(Windows)
+            let resolvedCache = WindowsFileOperations.resolvedURL(cacheURL)
+            let destination = (try? WindowsFileOperations.canonicalKey(resolvedCache)) ?? resolvedCache.absoluteString
+            #else
             let destination = cacheURL.standardizedFileURL.resolvingSymlinksInPath()
+            #endif
             for input in inputs {
                 if isCancelled() {
                     return ModuleMetadataResult(records: records, refreshedCount: 0, reusedCount: 0,
                                                 wasCancelled: true, warnings: [])
                 }
-                if input.url.standardizedFileURL.resolvingSymlinksInPath() == destination {
+                #if os(Windows)
+                let resolvedSource = WindowsFileOperations.resolvedURL(input.url)
+                let source = (try? WindowsFileOperations.canonicalKey(resolvedSource)) ?? resolvedSource.absoluteString
+                #else
+                let source = input.url.standardizedFileURL.resolvingSymlinksInPath()
+                #endif
+                if source == destination {
                     cacheIsSource = true
                     break
                 }
@@ -210,7 +221,11 @@ public actor ModuleMetadataIndex {
     private func loadIfNeeded(warnings: inout [ModuleMetadataWarning]) -> Bool {
         guard !didLoad else { return false }
         didLoad = true
+        #if os(Windows)
+        guard (try? WindowsFileOperations.entryExists(at: cacheURL)) == true else { return false }
+        #else
         guard FileManager.default.fileExists(atPath: cacheURL.path) else { return false }
+        #endif
         do {
             let file = try LibraryFileReader(cacheURL)
             defer { file.close() }

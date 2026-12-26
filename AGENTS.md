@@ -4,13 +4,18 @@
 
 - **Typ:** native macOS-GUI-App (SwiftUI/AVAudioEngine) mit Quick-Look-Extension,
   native iPhone-App (`ios/`), plattformübergreifendes headless CLI (`savage-cli`,
-  macOS + Linux), Linux-Desktop-App (Qt 6 + Swift-Koordinator) und kompakte HTML5-Variante.
+  macOS, Linux und Windows), Desktop-App für Linux und Windows
+  (Qt 6 + Swift-Koordinator) und kompakte HTML5-Variante.
 - **Zweck:** Tracker-Modul-Player für MOD, S3M, XM und IT. Die native Variante
   unterstützt alle vier Formate; der Single-File-Browserplayer bleibt bewusst
   auf klassische 4-Kanal-ProTracker-MODs begrenzt.
 - **Linux ist Ist-Zustand:** Qt-GUI `linux/gui/` mit `savage-desktop-engine`, Core und CLI.
   Gemeinsamer Swift-Koordinator, ALSA-Ausgabe und MPRIS; SwiftUI/Quick Look bleiben macOS-only.
   Bau und Plattformgrenzen: [Linux-GUI](docs/linux-gui.md).
+- **Windows 11 x64:** Die gemeinsame Qt-Oberfläche bleibt in `linux/gui/`.
+  WASAPI, native Mediensteuerung, Startprogramm und Windows-Updatehelfer
+  sind plattformspezifisch. Paketbau und Prüfgrenzen in [windows/README.md](windows/README.md).
+  Niemals die mit `SAVAGE_WINDOWS_UPDATE_TESTING=ON` gebauten Programme ausliefern.
 - **iOS ist Ist-Zustand:** Hintergrundwiedergabe, Sperrbildschirm, Bibliothek,
   rekursiver Import; kein WAV-Export. Team-ID und Bundle-Signatur sind
   öffentlich, Schlüssel und Notary-Profil geheim.
@@ -49,13 +54,21 @@
 - `ZipArchiveReader` liest `.zip` blockweise; Speicher darf nicht mit der
   Archivgröße wachsen. Zip-Slip, Symlinks, Verschlüsselung, Zip64 oder unplausible
   Kompression machen das ganze Archiv ungültig. DEFLATE liefert Apple
-  `Compression`, unter Linux `Sources/CZlib`; `bsdtar` bleibt optional für `.7z`.
+  `Compression`, unter Linux und Windows `Sources/CZlib`. Für `.7z` verwenden
+  macOS und Linux optional `bsdtar`, Windows verwendet libarchive.
 - `Sources/SavageModPlayerCore/Library/` bleibt plattformneutral. **Stabile IDs
   sind relative Pfade.** Der Index ist nur Cache; Wahrheit ist `Documents/`, das
   auch über Finder-Dateifreigabe verändert werden kann.
 - Das iOS-Projekt nutzt `PBXFileSystemSynchronizedRootGroup`; neue Swift-Dateien
   brauchen keinen pbxproj-Edit. `Info.plist` bleibt über `membershipExceptions`
   aus der Ressourcen-Phase ausgenommen.
+- Oszilloskope und Pattern-Ansichten zeigen formatübergreifend nur tatsächlich
+  belegte Kanäle. Da belegte Kanalnummern insbesondere bei IT Lücken enthalten
+  können, verwenden Anzeige, Mute und Solo durchgehend die Liste der belegten
+  Originalkanalnummern statt angenommener lückenloser Indizes.
+- Jeder UI-Button (einschließlich Favoritenfilter und Nebenfunktionen) erhält
+  einen klaren Tooltip; lediglich die selbsterklärenden Tasten Play/Pause und
+  Stopp sind davon ausgenommen.
 
 ## Sicherheit, Assets und Öffentlichkeit
 
@@ -102,16 +115,27 @@ Vollständige Befehle, Fixture-Regeln und Quick-Look-Fallen stehen in
 | `savage-cli` | `swift build -c release --product savage-cli`, dann `python3 Tests/cli_contract_tests.py` und `python3 Tests/cli_playback_tests.py` |
 | App/Core/Quick Look | zusätzlich `bash build_app.sh` |
 | Linux-GUI/Engine/Installation | `bash linux/build-gui.sh`, `Tests/desktop_engine_tests.py`, `Tests/linux_gui_tests.py` unter isoliertem Sitzungsbus; betroffene Ansichten offscreen visuell prüfen |
+| Windows, gemeinsame Qt-Oberfläche oder Desktop-Engine | Nativer x64-Releasebau und betroffene Verträge nach [Windows-Prüfmatrix](docs/testing.md#windows-11). Bei Setup- oder Updateänderungen jeweils auch den isolierten Integrationstest ausführen. |
 | App-Start (`AppMain`, `onAppear`, `onOpenURL`, `LaunchArguments`) | zusätzlich `bash Tests/launch_argument_smoke.sh` |
 | `RenderEngine`, `Audio/`, `Package.swift`, Parser-Kern | zusätzlich Linux-Lauf (Docker, siehe Linux-Plan) als einziger Beleg für Plattformneutralität |
 | Audio-Renderpfad | `savage-cli`-WAVs über den lokalen MOD-Korpus byteidentisch zur Baseline von vor der Änderung |
 | gemeinsamer MOD-DSP | `DSPChannelTimingTests`, Sequencer-Tests und `node Tests/js/worklet-timing.mjs` |
 | MOD/S3M/XM/IT-Parser oder -DSP | passende Format-Suite plus lokale Realweltdateien, falls vorhanden |
 | `Archive/`, `Library/`, `PlaylistScanner` | zusätzlich `ZipArchiveReaderTests`, `MusicLibraryTests`, `LibraryImporterTests` und Linux-Lauf |
-| iOS-App (`ios/`) | `bash ios/scripts/build-simulator.sh` und `bash ios/scripts/run-tests.sh`; Hintergrundwiedergabe und Sperrbildschirm sind **nur am Gerät** belegbar |
+| iOS-App (`ios/`) | `CONFIGURATION=Release bash ios/scripts/build-simulator.sh` (für Echtzeit-Wiedergabe immer Release) und `bash ios/scripts/run-tests.sh`; Hintergrundwiedergabe und Sperrbildschirm sind **nur am Gerät** belegbar |
 | Webquelle/Version | `python3 build.py`, `node Tests/js/pattern-bounds.mjs`, HTML-Diff prüfen, Browser-Smoke bei UI-Verhalten |
 | Quick Look | Build/Signatur/PluginKit headless; Finder-Leertaste als manueller Endtest |
 | Release | volle Suite, App-/Appex-Signatur, DMG/Notary nur bei Auftrag, EN/DE-Doku konsistent |
+
+Echtzeit-Wiedergabetests auf dem iOS-Simulator (`CONFIGURATION=Release bash ios/scripts/build-simulator.sh`)
+und am iPhone (Xcode-Run-Scheme auf Release) stets im Release-Build prüfen. Der
+unoptimierte Debug-Core kann bei 32-Kanal-XM- und schnellen IT-Modulen
+Echtzeit-Unterläufe mit Kratzen oder Stille erzeugen, obwohl Debug und Release
+offline byteidentisches PCM liefern.
+
+Verbesserte numerische A/B-Messwerte ersetzen keinen Hörvergleich: Ein
+reproduzierbarer, für das Stück wesentlicher hörbarer Wiedergabefehler blockiert
+ein Release auch dann, wenn Gesamtmetriken besser ausfallen.
 
 GUI-Fokus erst nach Zustimmung. Ein Handtest ersetzt nie die headless Gates;
 nach einem sichtbaren Test die Test-App wieder ausblenden.

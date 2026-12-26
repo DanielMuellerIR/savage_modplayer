@@ -26,39 +26,25 @@ class UpdateError(Exception):
     pass
 
 
-def _locale_code(value):
-    return re.split(r"[-_.@]", value.strip().lower(), maxsplit=1)[0]
+def _load_locale_helpers():
+    # install.py liegt im Bundle und im Repo stets neben update.py.
+    install_path = Path(__file__).resolve().with_name("install.py")
+    spec = importlib.util.spec_from_file_location("savage_install_locale", install_path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module._locale_code, module.detect_language, module.tr
 
 
-def detect_language(env=None):
-    source = os.environ if env is None else env
-    explicit = source.get("SAVAGE_DESKTOP_LANGUAGE", "").strip().lower()
-    if explicit in ("de", "en"):
-        return explicit
-    effective = None
-    for key in ("LC_ALL", "LC_MESSAGES", "LANG"):
-        value = source.get(key, "").strip()
-        if value:
-            effective = value
-            break
-    if effective is not None and _locale_code(effective) in ("c", "posix"):
-        return "en"
-    for raw_entry in source.get("LANGUAGE", "").split(":"):
-        entry = raw_entry.strip()
-        if not entry:
-            continue
-        code = _locale_code(entry)
-        if code in ("c", "posix"):
-            return "en"
-        if code in ("de", "en"):
-            return code
-    if effective is not None:
-        return "de" if _locale_code(effective) == "de" else "en"
-    return "en"
+_locale_code, detect_language, tr = _load_locale_helpers()
 
 
-def tr(german, english, language=None):
-    return german if (language or detect_language()) == "de" else english
+def validate_offer(expected):
+    if (not isinstance(expected, dict)
+            or not isinstance(expected.get("version"), str)
+            or not isinstance(expected.get("sha256"), str)
+            or re.fullmatch(r"[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}", expected["version"]) is None
+            or re.fullmatch(r"[0-9a-f]{64}", expected["sha256"]) is None):
+        raise UpdateError(tr("Ungültiges Updateangebot.", "Invalid update offer."))
 
 
 def version(value):
@@ -206,8 +192,9 @@ class Updater:
             except BlockingIOError as error:
                 raise UpdateError(tr("Eine andere Aktualisierung läuft bereits.", "Another update is already running.")) from error
             self.installation()
+            validate_offer(expected)
             data = self.check()
-            if data is None or any(data[key] != expected[key] for key in ("version", "sha256")):
+            if data is None or any(data[key] != expected.get(key) for key in ("version", "sha256")):
                 raise UpdateError(tr("Das Updateangebot hat sich geändert. Bitte erneut prüfen.", "The available update has changed. Check again."))
             with tempfile.TemporaryDirectory(prefix=".update-", dir=root) as temporary:
                 work = Path(temporary)
@@ -295,8 +282,7 @@ def main():
                 expected = json.loads(raw)
             except (ValueError, UnicodeError) as error:
                 raise UpdateError(tr("Ungültiges Updateangebot.", "Invalid update offer.")) from error
-            if not isinstance(expected, dict):
-                raise UpdateError(tr("Ungültiges Updateangebot.", "Invalid update offer."))
+            validate_offer(expected)
             emit("installed", version=updater.install(expected))
     except Exception as error:
         emit("error", message=str(error))

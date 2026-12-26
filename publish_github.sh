@@ -32,7 +32,7 @@ usage() {
     cat <<EOF
 Usage: bash publish_github.sh [--release] [--dry-run]
 
-  --release  Create or update GitHub release ${TAG} and upload the DMG.
+  --release  Create or update GitHub release ${TAG} with the verified platform packages.
   --dry-run  Run checks and print planned actions without pushing.
 EOF
 }
@@ -157,6 +157,24 @@ if [[ "$DO_RELEASE" == "1" ]]; then
     fi
     rm -f "$MANIFEST_CHECK"
     ASSETS=("$DMG_PATH" "savage-mod-player.html" "$LINUX_ARCHIVE" "$LINUX_ARCHIVE.sha256")
+    # Bei getrennten Plattform-Releases bleibt das letzte vollständige
+    # Windows-Angebot aktiv. Einen unvollständigen neuen Satz nie hochladen.
+    WINDOWS="build/savage-mod-player-${VERSION}-windows-x64"
+    if [[ -e "$WINDOWS.zip" || -e "$WINDOWS-setup.exe" || -e "$WINDOWS-sources.zip" ]]; then
+        for suffix in .zip -setup.exe -sources.zip; do
+            asset="$WINDOWS$suffix"
+            [[ -s "$asset" && -f "$asset.sha256" ]] || {
+                echo "Windows-Datei oder Prüfsumme fehlt: $asset" >&2; exit 1;
+            }
+            expected="$(cat "$asset.sha256")"
+            actual="$(cd build && shasum -a 256 "$(basename "$asset")")"
+            [[ "$actual" == "$expected" ]] || {
+                echo "Falsche Windows-Prüfsumme: $asset" >&2; exit 1;
+            }
+            ASSETS+=("$asset" "$asset.sha256")
+        done
+        python3 windows/update-manifest.py "$WINDOWS.zip"
+    fi
     APPIMAGE="build/Savage-Mod-Player-${VERSION}-x86_64.AppImage"
     if [[ -f "$APPIMAGE" ]]; then
         [[ -f "$APPIMAGE.sha256" ]] || { echo "AppImage-Prüfsumme fehlt." >&2; exit 1; }

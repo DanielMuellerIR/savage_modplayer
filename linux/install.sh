@@ -21,56 +21,32 @@
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
-
-is_german() {
-    local effective=""
-    if [ -n "${SAVAGE_DESKTOP_LANGUAGE:-}" ]; then
-        case "${SAVAGE_DESKTOP_LANGUAGE}" in
-            [Dd][Ee]) return 0 ;;
-            [Ee][Nn]) return 1 ;;
-        esac
-    fi
-    if [ -n "${LC_ALL:-}" ]; then
-        effective="${LC_ALL}"
-    elif [ -n "${LC_MESSAGES:-}" ]; then
-        effective="${LC_MESSAGES}"
-    elif [ -n "${LANG:-}" ]; then
-        effective="${LANG}"
-    fi
-    case "$effective" in
-        [Cc]|[Cc][-_.@]*|[Pp][Oo][Ss][Ii][Xx]|[Pp][Oo][Ss][Ii][Xx][-_.@]*) return 1 ;;
-    esac
-    if [ -n "${LANGUAGE:-}" ]; then
-        local old_ifs="$IFS" entry
-        IFS=:
-        for entry in $LANGUAGE; do
-            IFS="$old_ifs"
-            case "$entry" in
-                "") continue ;;
-                [Cc]|[Cc][-_.@]*|[Pp][Oo][Ss][Ii][Xx]|[Pp][Oo][Ss][Ii][Xx][-_.@]*) return 1 ;;
-                [Dd][Ee]|[Dd][Ee][-_.@]*) return 0 ;;
-                [Ee][Nn]|[Ee][Nn][-_.@]*) return 1 ;;
-            esac
-        done
-        IFS="$old_ifs"
-    fi
-    case "$effective" in
-        [Dd][Ee]|[Dd][Ee][-_.@]*) return 0 ;;
-        *) return 1 ;;
-    esac
-}
-
-msg() {
-    if is_german; then
-        printf '%s\n' "$1"
-    else
-        printf '%s\n' "$2"
-    fi
-}
+# shellcheck source=linux/locale-lib.sh
+source linux/locale-lib.sh
 
 usage() {
     if is_german; then
-        sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+        cat <<'EOF'
+Installiert savage-cli samt Desktop-Eintrag unter Linux — standardmäßig nur
+für den aufrufenden Nutzer, ohne root.
+
+Was hier landet (Vorgabe `~/.local`):
+  <prefix>/bin/savage-cli                              das Programm
+  <prefix>/bin/savage-desktop                          der Menüstart
+  <prefix>/share/applications/savage-cli.desktop       der Eintrag im Menü
+
+Die vier Dateitypen (MOD, S3M, XM, IT) sind bei freedesktop.org bereits
+definiert, samt Endungen. Der Eintrag meldet savage-cli nur als Anwendung
+dafür an — es wird kein eigener MIME-Typ erfunden.
+
+Aufruf:
+  bash linux/install.sh [--prefix <verzeichnis>] [--binary <pfad>]
+  bash linux/install.sh --uninstall [--prefix <verzeichnis>]
+
+Ohne `--binary` wird `.build/release/savage-cli` genommen. Ein statisches
+Binary (siehe linux/build-static.sh) läuft auch ohne passende
+Swift-Laufzeit auf dem Zielrechner.
+EOF
     else
         cat <<'EOF'
 Installs savage-cli and its Linux desktop entry for the current user without root.

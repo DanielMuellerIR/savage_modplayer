@@ -2,7 +2,7 @@ import XCTest
 @testable import SavageModPlayerCore
 #if canImport(Darwin)
 import Darwin
-#else
+#elseif canImport(Glibc)
 import Glibc
 #endif
 
@@ -166,6 +166,7 @@ final class CollectionExchangeTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         XCTAssertThrowsError(try CollectionExchangeCodec.load(from: root))
         XCTAssertThrowsError(try CollectionExchangeCodec.load(from: URL(string: "https://example.invalid/collection")!))
+        #if !os(Windows)
         let fifo = root.appendingPathComponent("pipe")
         XCTAssertEqual(mkfifo(fifo.path, 0o600), 0)
         let done = DispatchSemaphore(value: 0)
@@ -175,6 +176,7 @@ final class CollectionExchangeTests: XCTestCase {
             done.signal()
         }
         XCTAssertEqual(done.wait(timeout: .now() + 3), .success)
+        #endif
         let file = root.appendingPathComponent("large")
         XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: nil))
         let handle = try FileHandle(forWritingTo: file); try handle.truncate(atOffset: UInt64(CollectionExchangeCodec.maximumBytes + 1)); try handle.close()

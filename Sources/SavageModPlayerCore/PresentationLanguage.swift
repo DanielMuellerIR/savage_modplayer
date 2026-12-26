@@ -16,7 +16,7 @@ public enum PresentationLanguage: String, Sendable {
         #else
         bundleLocalizations = nil
         #endif
-        #if os(Linux)
+        #if os(Linux) || os(Windows)
         let useDesktopLanguageOverride = true
         #else
         let useDesktopLanguageOverride = false

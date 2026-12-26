@@ -1,4 +1,4 @@
-#if os(Linux)
+#if os(Linux) || os(Windows)
 import Foundation
 
 public enum LinuxNoteRainVideoRenderer {
@@ -14,14 +14,26 @@ public enum LinuxNoteRainVideoRenderer {
         let audioPath: String, chunksPath: String, outputPath: String, progressPath: String
     }
 
+    private static func nativePath(_ url: URL) throws -> String {
+        #if os(Windows)
+        return try WindowsFileOperations.fileSystemPath(url)
+        #else
+        return url.path
+        #endif
+    }
+
     public static func export(mod: Mod, to destination: URL, options: NoteRainVideoOptions,
                               renderer: URL, progress: @Sendable (Double) -> Void = { _ in }) throws -> NoteRainVideoReport {
         let maximum = try options.validate(channelCount: mod.channelCount)
         guard destination.pathExtension.lowercased() == "mov", renderer.isFileURL,
-              FileManager.default.isExecutableFile(atPath: renderer.path),
-              !FileManager.default.fileExists(atPath: destination.path) else { throw NoteRainVideoError.invalidDestination }
+              FileManager.default.isExecutableFile(atPath: try nativePath(renderer)),
+              !FileManager.default.fileExists(atPath: try nativePath(destination)) else { throw NoteRainVideoError.invalidDestination }
         let staging = destination.deletingLastPathComponent().appendingPathComponent(".savage-video-\(UUID())", isDirectory: true)
+        #if os(Windows)
+        try WindowsFileOperations.createDirectoryExclusive(at: staging)
+        #else
         try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        #endif
         defer { try? FileManager.default.removeItem(at: staging) }
         var options = options
         options.audio.mutedChannels = options.audio.mutedChannels ?? (0..<mod.channelCount).filter { $0 < mod.channelDisabled.count && mod.channelDisabled[$0] }
@@ -55,16 +67,16 @@ public enum LinuxNoteRainVideoRenderer {
         let encoder = JSONEncoder()
         let output = staging.appendingPathComponent("video.mov"), progressFile = staging.appendingPathComponent("progress")
         let manifest = Manifest(options: options, title: mod.name, format: mod.format.displayName, channelCount: mod.channelCount,
-            audioFrameCount: frameCount, audioPath: audioPath.path,
-            chunksPath: chunks.path, outputPath: output.path, progressPath: progressFile.path)
+            audioFrameCount: frameCount, audioPath: try nativePath(audioPath),
+            chunksPath: try nativePath(chunks), outputPath: try nativePath(output), progressPath: try nativePath(progressFile))
         let manifestURL = staging.appendingPathComponent("manifest.json")
         try encoder.encode(manifest).write(to: manifestURL, options: .withoutOverwriting)
         let process = Process()
-        process.executableURL = renderer; process.arguments = ["--render-video", manifestURL.path]
+        process.executableURL = renderer; process.arguments = ["--render-video", try nativePath(manifestURL)]
         var environment = ProcessInfo.processInfo.environment; environment["QT_QPA_PLATFORM"] = "offscreen"
         process.environment = environment
         let logURL = staging.appendingPathComponent("encoder.log")
-        _ = FileManager.default.createFile(atPath: logURL.path, contents: nil)
+        _ = FileManager.default.createFile(atPath: try nativePath(logURL), contents: nil)
         let log = try FileHandle(forWritingTo: logURL); defer { try? log.close() }
         process.standardError = log; process.standardOutput = FileHandle.nullDevice
         try process.run()
@@ -84,7 +96,7 @@ public enum LinuxNoteRainVideoRenderer {
                 try Task.checkCancellation()
                 // Drei kleine Fenster begrenzen auch den Disk-Zwischenstand.
                 // Der Qt-Konsument entfernt ein Fenster direkt nach dem Lesen.
-                while try FileManager.default.contentsOfDirectory(atPath: chunks.path).count >= 3 {
+                while try FileManager.default.contentsOfDirectory(atPath: nativePath(chunks)).count >= 3 {
                     guard process.isRunning else { throw NoteRainVideoError.encoderStalled }
                     try reportProgress(); Thread.sleep(forTimeInterval: 0.05)
                 }
@@ -113,7 +125,11 @@ public enum LinuxNoteRainVideoRenderer {
             throw NoteRainVideoError.encodingFailed("Qt/FFmpeg: \(detail)")
         }
         try Task.checkCancellation()
+        #if os(Windows)
+        try WindowsFileOperations.publish(output, to: destination)
+        #else
         try FileManager.default.linkItem(at: output, to: destination)
+        #endif
         progress(1)
         let clock = try NoteRainVideoClock(framesPerSecond: options.framesPerSecond)
         let videos = (frameCount + clock.samplesPerVideoFrame - 1) / clock.samplesPerVideoFrame

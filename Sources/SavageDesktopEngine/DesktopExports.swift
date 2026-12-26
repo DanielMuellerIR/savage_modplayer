@@ -2,7 +2,7 @@ import Foundation
 import SavageModPlayerCore
 #if canImport(Glibc)
 import Glibc
-#else
+#elseif canImport(Darwin)
 import Darwin
 #endif
 
@@ -47,7 +47,11 @@ final class DesktopExports {
         var options = exportOptions
         options.maximumSeconds = duration
         let capturedOptions = options
+        #if os(Windows)
+        let destination = WindowsFileOperations.url(filePath: path)
+        #else
         let destination = URL(fileURLWithPath: path)
+        #endif
         let expected: WAVStamp?
         do { expected = try Self.wavStamp(destination, overwrite: output == .stereoMix && v[.overwrite]?.bool == true) }
         catch { emit(.error, ["message": error.localizedDescription]); return }
@@ -57,7 +61,11 @@ final class DesktopExports {
             let worker = Task.detached {
                 if output == .stereoMix {
                     let staging = destination.deletingLastPathComponent().appendingPathComponent(".savage-mix-\(UUID()).wav")
+                    #if os(Windows)
+                    defer { try? WindowsFileOperations.removeFile(at: staging) }
+                    #else
                     defer { try? FileManager.default.removeItem(at: staging) }
+                    #endif
                     try coordinator.exportActiveModToWav(mod: mod, stereoSeparation: capturedOptions.stereoSeparation,
                         useInterpolation: capturedOptions.useInterpolation, palClock: capturedOptions.palClock,
                         destinationURL: staging, durationSeconds: capturedOptions.maximumSeconds)
@@ -77,11 +85,20 @@ final class DesktopExports {
             self?.exportTask = nil
         }
     }
+    #if os(Windows)
+    typealias WAVStamp = WindowsFileStamp
+    #else
     struct WAVStamp: Sendable, Equatable {
         let inode: UInt64, size: UInt64
         let modified: Date
     }
+    #endif
     nonisolated static func wavStamp(_ url: URL, overwrite: Bool) throws -> WAVStamp? {
+        #if os(Windows)
+        guard try WindowsFileOperations.entryExists(at: url) else { return nil }
+        guard overwrite else { throw CocoaError(.fileWriteFileExists) }
+        return try WindowsFileOperations.regularFileStamp(at: url)
+        #else
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         guard overwrite else { throw CocoaError(.fileWriteFileExists) }
         let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
@@ -89,6 +106,7 @@ final class DesktopExports {
               let inode = attributes[.systemFileNumber] as? NSNumber, let size = attributes[.size] as? NSNumber,
               let modified = attributes[.modificationDate] as? Date else { throw CocoaError(.fileWriteFileExists) }
         return WAVStamp(inode: inode.uint64Value, size: size.uint64Value, modified: modified)
+        #endif
     }
     nonisolated static func publishWAV(_ source: URL, to destination: URL, replacing expected: WAVStamp?) throws {
         try Task.checkCancellation()
@@ -96,24 +114,45 @@ final class DesktopExports {
             guard try wavStamp(destination, overwrite: true) == expected else {
                 throw NSError(domain: "SavageDesktop", code: 2, userInfo: [NSLocalizedDescriptionKey: PresentationLanguage.current.text("Das Ziel wurde während des Exports geändert und bleibt erhalten.", "The destination changed during export and was preserved.")])
             }
+        }
+        #if os(Windows)
+        try WindowsFileOperations.publish(source, to: destination, replacing: expected != nil)
+        #else
+        if expected != nil {
             let result = source.path.withCString { from in destination.path.withCString { to in rename(from, to) } }
             guard result == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         } else { try FileManager.default.linkItem(at: source, to: destination) }
+        #endif
     }
     func beginVideo(_ v: DesktopRequest, preview: Bool = false, light: Bool) {
         guard !isRunning, let mod = exportModule ?? player.activeMod else { return }
-        guard let path = preview ? temporary.appendingPathComponent("preview-\(UUID()).mov").path : v[.path]?.string else { return }
+        let previewURL = temporary.appendingPathComponent("preview-\(UUID()).mov")
+        #if os(Windows)
+        guard let path = preview ? (try? WindowsFileOperations.fileSystemPath(previewURL)) : v[.path]?.string else { return }
+        #else
+        guard let path = preview ? previewURL.path : v[.path]?.string else { return }
+        #endif
         var audio = exportOptions; audio.sampleRate = 48_000; audio.maximumSeconds = preview ? 5 : (v[.seconds]?.number ?? 600)
         let options = NoteRainVideoOptions(width: v[.width]?.integer ?? 1280, height: v[.height]?.integer ?? 720,
             framesPerSecond: v[.fps]?.integer ?? 30, lookaheadSeconds: v[.horizon]?.integer ?? 4,
             keyRange: 0...119, appearance: (v[.light]?.bool ?? light) ? .light : .dark,
             quality: v[.compact]?.bool == true ? .compact : .high, audio: audio)
-        let owner = self, destination = URL(fileURLWithPath: path)
-        #if os(Linux)
+        let owner = self
+        #if os(Windows)
+        let destination = WindowsFileOperations.url(filePath: path)
+        #else
+        let destination = URL(fileURLWithPath: path)
+        #endif
+        #if os(Linux) || os(Windows)
         guard let renderer = ProcessInfo.processInfo.environment["SAVAGE_VIDEO_RENDERER"] else {
             emit(.error, ["message": PresentationLanguage.current.text("Der Qt-Videoencoder ist nicht konfiguriert.", "The Qt video encoder is not configured.")])
             return
         }
+        #if os(Windows)
+        let rendererURL = WindowsFileOperations.url(filePath: renderer)
+        #else
+        let rendererURL = URL(fileURLWithPath: renderer)
+        #endif
         #endif
         if preview { emit(.videoPreviewState, ["active": true]) }
         exportTask = Task { [weak self] in
@@ -121,9 +160,9 @@ final class DesktopExports {
                 let progress: @Sendable (Double) -> Void = { value in
                     Task { @MainActor in owner.emit(.progress, ["value": value]) }
                 }
-                #if os(Linux)
+                #if os(Linux) || os(Windows)
                 return try LinuxNoteRainVideoRenderer.export(mod: mod, to: destination, options: options,
-                    renderer: URL(fileURLWithPath: renderer), progress: progress)
+                    renderer: rendererURL, progress: progress)
                 #else
                 return try NoteRainVideoRenderer.export(mod: mod, to: destination, options: options, progress: progress)
                 #endif
@@ -142,7 +181,12 @@ final class DesktopExports {
         let owner = self
         exportTask = Task { [weak self] in
             let worker = Task.detached {
-                try BatchWAVExporter.export(items: items, to: URL(fileURLWithPath: path), settings: settings) { progress in
+                #if os(Windows)
+                let destination = WindowsFileOperations.url(filePath: path, isDirectory: true)
+                #else
+                let destination = URL(fileURLWithPath: path)
+                #endif
+                return try BatchWAVExporter.export(items: items, to: destination, settings: settings) { progress in
                     Task { @MainActor in owner.emit(.progress, ["value": progress.fraction, "title": progress.sourceName]) }
                 }
             }

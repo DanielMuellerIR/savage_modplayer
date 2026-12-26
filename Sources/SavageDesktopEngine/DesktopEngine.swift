@@ -1,6 +1,8 @@
 import Foundation
 import SavageModPlayerCore
-#if canImport(Glibc)
+#if os(Windows)
+import ucrt
+#elseif canImport(Glibc)
 import Glibc
 #else
 import Darwin
@@ -9,26 +11,10 @@ import Darwin
 @main
 struct DesktopMain {
     static func main() async {
-        // Diagnoseausgaben des gemeinsam genutzten Cores dürfen keine JSON-Zeile beschädigen.
-        let descriptor = dup(STDOUT_FILENO)
-        guard descriptor >= 0, dup2(STDERR_FILENO, STDOUT_FILENO) >= 0 else { exit(2) }
-        let engine = DesktopEngine(output: FileHandle(fileDescriptor: descriptor, closeOnDealloc: true))
+        guard let output = DesktopPipe() else { exit(2) }
+        let engine = DesktopEngine(output: output)
         await engine.start()
-        let (requests, input) = AsyncStream<DesktopRequest>.makeStream()
-        Task.detached {
-            defer { input.finish() }
-            let decoder = JSONDecoder()
-            while let line = readLine() {
-                guard line.utf8.count <= 32 * 1024 * 1024,
-                      let data = line.data(using: .utf8),
-                      let request = try? decoder.decode(DesktopRequest.self, from: data) else { continue }
-                input.yield(request)
-            }
-        }
-        // EOF lässt alle angenommenen Befehle durchlaufen, bevor Hintergrundarbeit endet.
-        for await request in requests {
-            await engine.handle(request)
-        }
+        await DesktopPipe.receive { request in await engine.handle(request) }
         await engine.shutdown()
     }
 }
@@ -36,7 +22,7 @@ struct DesktopMain {
 @MainActor
 private final class DesktopEngine {
     let player = ModPlayerCoordinator()
-    private let output: FileHandle
+    private let output: DesktopPipe
     private let directory: URL
     private let temporary: URL
     private var entries: [PlaylistScanner.Entry] = []
@@ -92,13 +78,28 @@ private final class DesktopEngine {
     private var pendingCollections: [String] = []
     private var pendingAudio: (paths: [String], autoPlay: Bool)?
 
-    init(output: FileHandle) {
+    private nonisolated static func fileURL(_ path: String, isDirectory: Bool = false) -> URL {
+        #if os(Windows)
+        WindowsFileOperations.url(filePath: path, isDirectory: isDirectory)
+        #else
+        URL(fileURLWithPath: path, isDirectory: isDirectory)
+        #endif
+    }
+
+    init(output: DesktopPipe) {
         self.output = output
+        #if os(Windows)
+        let environment = ProcessInfo.processInfo.environment
+        let base = environment["SAVAGE_DESKTOP_DATA"]
+            ?? ((environment["LOCALAPPDATA"] ?? FileManager.default.homeDirectoryForCurrentUser.path)
+                + "/SavageModPlayer")
+        #else
         let base = ProcessInfo.processInfo.environment["SAVAGE_DESKTOP_DATA"]
             ?? ((ProcessInfo.processInfo.environment["XDG_DATA_HOME"]
                  ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/share").path)
                 + "/savage-mod-player")
-        directory = URL(fileURLWithPath: base, isDirectory: true)
+        #endif
+        directory = Self.fileURL(base, isDirectory: true)
         temporary = FileManager.default.temporaryDirectory.appendingPathComponent("savage-desktop-\(UUID())", isDirectory: true)
         markerStore = SongMarkerStore(fileURL: directory.appendingPathComponent("song-markers.json"))
         libraryPreferences = LibraryPreferencesStore(fileURL: directory.appendingPathComponent("library-preferences.json"))
@@ -134,14 +135,18 @@ private final class DesktopEngine {
             player.visualizerFrameRate = number("visualizerHz", default: 60)
             applySound()
         } catch { writable = false; emit(.error, ["message": PresentationLanguage.current.text("Gespeicherte Daten sind geschützt: \(error.localizedDescription)", "Saved data is protected: \(error.localizedDescription)")]) }
-        #if DEBUG
         var ready: [String: Any] = ["preferences": preferences, "writable": writable, "protocolVersion": 2]
+        #if os(Windows)
+        let versionURL = Bundle.main.bundleURL.appendingPathComponent("VERSION")
+        ready["version"] = (try? String(contentsOf: versionURL, encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? "dev"
+        ready["capabilities"] = ["wasapi", "zip", "7z", "video"]
+        #endif
+        #if DEBUG
         if ProcessInfo.processInfo.environment["SAVAGE_DESKTOP_TEST_SCAN_GATE"] != nil { ready["testScanGate"] = true }
         if ProcessInfo.processInfo.environment["SAVAGE_DESKTOP_TEST_LOAD_GATE"] != nil { ready["testLoadGate"] = true }
-        emit(.ready, ready)
-        #else
-        emit(.ready, ["preferences": preferences, "writable": writable, "protocolVersion": 2])
         #endif
+        emit(.ready, ready)
         sendLibrary()
         ticker = Task { [weak self] in
             let clock = ContinuousClock()
@@ -365,10 +370,14 @@ private final class DesktopEngine {
                     } else if let mod = player.activeMod { captured = (mod, index) }
                     else { return }
                     defer { sampleExport = nil }
-                    let destination = URL(fileURLWithPath: path)
+                    let destination = Self.fileURL(path)
                     let expected = try DesktopExports.wavStamp(destination, overwrite: v[.overwrite]?.bool ?? false)
                     let staging = destination.deletingLastPathComponent().appendingPathComponent(".savage-sample-\(UUID()).wav")
+                    #if os(Windows)
+                    defer { try? WindowsFileOperations.removeFile(at: staging) }
+                    #else
                     defer { try? FileManager.default.removeItem(at: staging) }
+                    #endif
                     try player.exportInstrumentToWav(mod: captured.0, index: captured.1, destinationURL: staging)
                     try DesktopExports.publishWAV(staging, to: destination, replacing: expected)
                     emit(.complete, ["path": path])
@@ -418,13 +427,18 @@ private final class DesktopEngine {
                     let snapshot = collectionSnapshot()
                     let sources = try collectionSources(snapshot)
                     let document = try CollectionExchangeExporter.makeDocument(from: snapshot, sources: sources)
-                    try CollectionExchangeCodec.encode(document).write(to: URL(fileURLWithPath: path), options: .withoutOverwriting)
+                    let encoded = try CollectionExchangeCodec.encode(document)
+                    #if os(Windows)
+                    try WindowsFileOperations.createExclusive(encoded, at: Self.fileURL(path))
+                    #else
+                    try encoded.write(to: Self.fileURL(path), options: .withoutOverwriting)
+                    #endif
                     emit(.complete, ["path": path])
                 }
             case .collectionImport:
                 if let path = v[.path]?.string {
                     if exchangeDocument != nil { pendingCollections.append(path); return }
-                    exchangeDocument = try CollectionExchangeCodec.load(from: URL(fileURLWithPath: path))
+                    exchangeDocument = try CollectionExchangeCodec.load(from: Self.fileURL(path))
                     exchangeMapping = [:]; exchangeSkipped = []; exchangeResolutions = [:]
                     if let document = exchangeDocument {
                         let sources = try collectionSources(collectionSnapshot())
@@ -539,7 +553,7 @@ private final class DesktopEngine {
         if player.ledFilterActive != options.ledFilterActive { player.ledFilterActive = options.ledFilterActive }
     }
     private func open(_ paths: [String], autoPlay: Bool, restoreLast: Bool = false) async {
-        let collections = paths.filter { URL(fileURLWithPath: $0).pathExtension.lowercased() == "savagecollection" }
+        let collections = paths.filter { Self.fileURL($0).pathExtension.lowercased() == "savagecollection" }
         pendingCollections += collections
         let audioPaths = paths.filter { !collections.contains($0) }
         if exchangeDocument != nil {
@@ -549,7 +563,7 @@ private final class DesktopEngine {
         if audioPaths.isEmpty { await advancePendingCollection(); return }
         indexTask?.cancel()
         cancelTrackLoad()
-        let urls = audioPaths.map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }
+        let urls = audioPaths.map { Self.fileURL(($0 as NSString).expandingTildeInPath) }
         startScan { generation, folder in
             await self.completeOpen(urls, generation: generation, folder: folder, autoPlay: autoPlay, restoreLast: restoreLast)
         }
@@ -1050,6 +1064,6 @@ private final class DesktopEngine {
     private func writeEvent(_ json: Data) {
         var line = json
         line.append(10)
-        output.write(line)
+        output.send(line)
     }
 }

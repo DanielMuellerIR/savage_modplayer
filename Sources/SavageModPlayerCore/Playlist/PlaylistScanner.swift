@@ -115,6 +115,32 @@ public enum PlaylistScanner {
         archiveExtensions.contains(url.pathExtension.lowercased())
     }
 
+    private static func scanItemExists(_ url: URL, isDirectory: inout ObjCBool) -> Bool {
+        #if os(Windows)
+        guard (try? WindowsFileOperations.entryExists(at: url)) == true else { return false }
+        isDirectory = ObjCBool((try? WindowsFileOperations.isDirectory(at: url, followingLinks: true)) == true)
+        return true
+        #else
+        return FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory)
+        #endif
+    }
+
+    private static func resolvedFileURL(_ url: URL) -> URL {
+        #if os(Windows)
+        WindowsFileOperations.resolvedURL(url)
+        #else
+        url.resolvingSymlinksInPath()
+        #endif
+    }
+
+    private static func directoryKey(_ url: URL) -> String {
+        #if os(Windows)
+        return (try? WindowsFileOperations.canonicalKey(url)) ?? url.absoluteString
+        #else
+        return url.standardizedFileURL.path
+        #endif
+    }
+
     // Schneller Vorab-Check fuer den Start-Ordner: enthaelt das Verzeichnis
     // (rekursiv) mindestens eine Mod-Datei oder ein Archiv?
     public static func directoryContainsPlayableContent(_ dir: URL) -> Bool {
@@ -122,7 +148,7 @@ public enum PlaylistScanner {
         var visitedDirectories = Set<String>()
 
         func containsPlayableContent(_ directory: URL) -> Bool {
-            let resolved = directory.resolvingSymlinksInPath().standardizedFileURL.path
+            let resolved = directoryKey(resolvedFileURL(directory))
             guard visitedDirectories.insert(resolved).inserted,
                   let children = try? fm.contentsOfDirectory(
                     at: directory,
@@ -135,7 +161,7 @@ public enum PlaylistScanner {
                     .isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey
                 ])
                 let readableURL = values?.isSymbolicLink == true
-                    ? child.resolvingSymlinksInPath()
+                    ? resolvedFileURL(child)
                     : child
                 let readableValues = values?.isSymbolicLink == true
                     ? try? readableURL.resourceValues(forKeys: [
@@ -231,7 +257,7 @@ public enum PlaylistScanner {
                 remainingArchives -= 1
                 let limits = ArchiveUnpackLimits(maxUncompressedBytes: remainingBytes,
                                                 maxEntries: remainingEntries)
-                if let (extractedDir, result) = extractArchive(readableURL, tempDir: tempDir, limits: limits,
+                if let (extractedDir, result) = extractArchive(readableURL, named: fileURL, tempDir: tempDir, limits: limits,
                     isCancelled: isCancelled, onLimit: { limitReached = true }) {
                     remainingBytes -= result.totalUncompressedBytes
                     remainingEntries -= result.entryCount
@@ -277,7 +303,7 @@ public enum PlaylistScanner {
             // endloser Rekursion fuehren. Im Entpackverzeichnis erreichen
             // Symlinks diesen Punkt gar nicht, weil der Elterneintrag sie
             // vorher ablehnt.
-            let resolved = dir.resolvingSymlinksInPath().standardizedFileURL.path
+            let resolved = directoryKey(resolvedFileURL(dir))
             guard activeDirectories.insert(resolved).inserted else { return }
             defer { activeDirectories.remove(resolved) }
             guard let children = try? fm.contentsOfDirectory(
@@ -292,7 +318,7 @@ public enum PlaylistScanner {
                 // falls tempDir (wie in Tests) innerhalb der Scan-Wurzel liegt.
                 // (Die extracted-Unterverzeichnisse DARUNTER werden dagegen
                 // gezielt per scanDirectory betreten — nicht ausschliessen.)
-                if child.standardizedFileURL.path == tempDir.standardizedFileURL.path { continue }
+                if directoryKey(child) == directoryKey(tempDir) { continue }
                 let values = try? child.resourceValues(
                     forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
                 // Nur Links aus einem fremden Archiv sind untrusted. Links in
@@ -300,10 +326,9 @@ public enum PlaylistScanner {
                 if insideExtractedArchive, values?.isSymbolicLink == true { continue }
                 var followsToDirectory: ObjCBool = false
                 let directoryCandidate = values?.isSymbolicLink == true
-                    ? child.resolvingSymlinksInPath()
+                    ? resolvedFileURL(child)
                     : child
-                let isDirectory = fm.fileExists(
-                    atPath: directoryCandidate.path, isDirectory: &followsToDirectory)
+                let isDirectory = scanItemExists(directoryCandidate, isDirectory: &followsToDirectory)
                     && followsToDirectory.boolValue
                 if isDirectory {
                     scanDirectory(
@@ -317,10 +342,14 @@ public enum PlaylistScanner {
                     if let archiveSource, let archiveRoot {
                         // Foundation kann /var als /private/var zurueckgeben.
                         // Beide Seiten vor dem relativen Archivpfad kanonisieren.
-                        let rootComponents = archiveRoot.resolvingSymlinksInPath().pathComponents
-                        let childComponents = child.resolvingSymlinksInPath().pathComponents
+                        #if os(Windows)
+                        guard let relative = try? WindowsFileOperations.relativePath(of: child, under: archiveRoot) else { continue }
+                        #else
+                        let rootComponents = resolvedFileURL(archiveRoot).pathComponents
+                        let childComponents = resolvedFileURL(child).pathComponents
                         guard childComponents.starts(with: rootComponents) else { continue }
                         let relative = childComponents.dropFirst(rootComponents.count).joined(separator: "/")
+                        #endif
                         origin = archiveSource.appendingArchiveMember(relative)
                     } else {
                         origin = nil
@@ -328,7 +357,7 @@ public enum PlaylistScanner {
                     handleFile(
                         child,
                         sourceURL: values?.isSymbolicLink == true
-                            ? child.resolvingSymlinksInPath()
+                            ? resolvedFileURL(child)
                             : nil,
                         folderPath: folderPath,
                         archiveDepth: archiveDepth, origin: origin)
@@ -347,7 +376,7 @@ public enum PlaylistScanner {
             defer { if accessed { url.stopAccessingSecurityScopedResource() } }
             #endif
             var isDir: ObjCBool = false
-            if fm.fileExists(atPath: url.path, isDirectory: &isDir) {
+            if scanItemExists(url, isDirectory: &isDir) {
                 if isDir.boolValue {
                     scanDirectory(
                         url, folderPath: [], archiveDepth: 0,
@@ -357,7 +386,7 @@ public enum PlaylistScanner {
                     handleFile(
                         url,
                         sourceURL: values?.isSymbolicLink == true
-                            ? url.resolvingSymlinksInPath()
+                            ? resolvedFileURL(url)
                             : nil,
                         folderPath: [],
                         archiveDepth: 0)
@@ -373,18 +402,14 @@ public enum PlaylistScanner {
     // Entpackt ein Archiv in ein frisches Unterverzeichnis von `tempDir` und
     // liefert dessen URL (nil bei Fehler).
     //
-    // Zwei Wege, eine Weiche:
-    // - macOS und Linux nutzen das System-`bsdtar` (libarchive). Das liest Zip
-    //   UND 7-Zip, ohne dass das Projekt eine Abhaengigkeit mitschleppt.
-    // - iOS hat weder `Process` noch ein Kommandozeilen-Werkzeug. Dort
-    //   uebernimmt der eigene `ZipArchiveReader` (reines Swift); `.7z` bleibt
-    //   dort unlesbar und wird sauber gemeldet statt still zu scheitern.
-    private static func extractArchive(_ archive: URL, tempDir: URL,
+    // Die Endung des ausgewählten Links entscheidet über den Leser.
+    // Das aufgelöste Ziel kann einen ganz anderen Namen haben.
+    private static func extractArchive(_ archive: URL, named original: URL, tempDir: URL,
                                        limits: ArchiveUnpackLimits, isCancelled: () -> Bool,
                                        onLimit: () -> Void) -> (URL, ArchiveUnpackResult)? {
         let dest = tempDir.appendingPathComponent("extracted-\(UUID().uuidString)", isDirectory: true)
         do {
-            let result = try unpackArchive(archive, into: dest, limits: limits, isCancelled: isCancelled)
+            let result = try unpackArchive(archive, named: original, into: dest, limits: limits, isCancelled: isCancelled)
             return (dest, result)
         } catch {
             if let error = error as? ZipArchiveError {
@@ -392,7 +417,12 @@ public enum PlaylistScanner {
                 case .tooManyEntries, .entryTooLarge, .archiveTooLarge, .compressionRatioExceeded: onLimit()
                 default: break
                 }
-            } else if let error = error as? ArchiveError, case .archiveTooLarge = error { onLimit() }
+            } else if let error = error as? ArchiveError {
+                switch error {
+                case .archiveTooLarge, .tooManyEntries: onLimit()
+                default: break
+                }
+            }
             if !isCancelled() { print("Archiv-Entpacken fehlgeschlagen: \(error)") }
             try? FileManager.default.removeItem(at: dest)
             return nil
@@ -418,13 +448,22 @@ public enum PlaylistScanner {
         limits: ArchiveUnpackLimits = .default,
         isCancelled: () -> Bool = { false }
     ) throws -> ArchiveUnpackResult {
+        try unpackArchive(archive, named: archive, into: destination, limits: limits, isCancelled: isCancelled)
+    }
+
+    private static func unpackArchive(
+        _ archive: URL, named original: URL, into destination: URL,
+        limits: ArchiveUnpackLimits, isCancelled: () -> Bool
+    ) throws -> ArchiveUnpackResult {
         guard limits.maxUncompressedBytes > 0 else {
             throw ArchiveError.archiveTooLarge
         }
         guard limits.maxEntries > 0 else {
             throw ArchiveError.tooManyEntries
         }
+        #if !os(Windows)
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true, attributes: nil)
+        #endif
 
         // Weiche nach FORMAT, nicht nach Plattform (seit 1.6.10):
         //
@@ -436,18 +475,20 @@ public enum PlaylistScanner {
         // sie zu bereinigen. Frueher galt das nur auf iOS; macOS und Linux
         // liefen ueber `bsdtar` und bekamen von alldem nichts.
         //
-        // `.7z` kann der eigene Leser nicht (ein LZMA-Dekoder waere ein eigenes
-        // Vorhaben). Dafuer bleibt `bsdtar` — wo es `Process` gibt und das
-        // Werkzeug installiert ist. Damit ist die externe Abhaengigkeit von
-        // Pflicht zu Kuer geworden: Ohne `bsdtar` laeuft alles weiter, nur
-        // `.7z` nicht.
+        // Für 7z nutzt Windows die mitgelieferte libarchive-Bibliothek.
+        // macOS und Linux starten bsdtar, sofern es installiert ist.
         #if canImport(Compression) || canImport(CZlib)
-        if archive.pathExtension.lowercased() == "zip" {
+        if original.pathExtension.lowercased() == "zip" {
             return try unpackUsingZipReader(
                 archive, into: destination, limits: limits, isCancelled: isCancelled)
         }
         #endif
-        #if os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
+        #if os(Windows)
+        guard original.pathExtension.lowercased() == "7z" else {
+            throw ArchiveError.unsupportedFormat(original.lastPathComponent)
+        }
+        return try unpackWindows7z(archive, into: destination, limits: limits, isCancelled: isCancelled)
+        #elseif os(iOS) || os(tvOS) || os(watchOS) || os(visionOS)
         // Kein `Process` auf iOS — hier endet der Weg fuer alles, was nicht ZIP ist.
         throw ArchiveError.unsupportedFormat(archive.lastPathComponent)
         #else
@@ -494,9 +535,6 @@ public enum PlaylistScanner {
         limits: ArchiveUnpackLimits,
         isCancelled: () -> Bool
     ) throws -> ArchiveUnpackResult {
-        guard archive.pathExtension.lowercased() == "zip" else {
-            throw ArchiveError.unsupportedFormat(archive.lastPathComponent)
-        }
         // Vorfilter: nur Moduldateien und Archive landen auf der Platte. Bei den
         // grossen Sammlungsarchiven spart das den Loewenanteil an Zeit und
         // Platz. Verschachtelte Archive muessen mit heraus, sonst waere ihr
@@ -522,7 +560,7 @@ public enum PlaylistScanner {
     }
     #endif
 
-    #if !(os(iOS) || os(tvOS) || os(watchOS) || os(visionOS))
+    #if !(os(iOS) || os(tvOS) || os(watchOS) || os(visionOS) || os(Windows))
     // bsdtar liegt auf macOS und den meisten Linux-Distributionen unter
     // /usr/bin (dort aus dem Paket libarchive-tools). Seit 1.6.10 nur noch fuer
     // `.7z` zustaendig.

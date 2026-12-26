@@ -23,14 +23,14 @@ class DesktopLoadRaceTests(unittest.TestCase):
                 for width in widths
             )
             result = subprocess.run(
-                [str(BINARY)], input=commands, capture_output=True, text=True,
+                [str(BINARY)], input=commands, capture_output=True, encoding="utf-8",
                 env=dict(os.environ, SAVAGE_DESKTOP_DATA=str(root)), timeout=15, check=True,
             )
             events = [json.loads(line) for line in result.stdout.splitlines()]
             self.assertEqual([event["sidebarWidth"] for event in events if event["event"] == "preferences"], widths)
-            self.assertEqual(json.loads((root / "preferences.json").read_text())["sidebarWidth"], widths[-1])
+            self.assertEqual(json.loads((root / "preferences.json").read_text(encoding="utf-8"))["sidebarWidth"], widths[-1])
             restarted = subprocess.run(
-                [str(BINARY)], input="", capture_output=True, text=True,
+                [str(BINARY)], input="", capture_output=True, encoding="utf-8",
                 env=dict(os.environ, SAVAGE_DESKTOP_DATA=str(root)), timeout=15, check=True,
             )
             ready = next(event for event in map(json.loads, restarted.stdout.splitlines()) if event["event"] == "ready")
@@ -48,11 +48,10 @@ class DesktopLoadRaceTests(unittest.TestCase):
                 engine.send("open", paths=[str(source)])
                 engine.wait("testScanWaiting")
                 engine.send("option", text="sidebarWidth", setting=480)
-                stdout, stderr = engine.process.communicate(timeout=5)
-                self.assertEqual(engine.process.returncode, 0, stderr.decode(errors="replace"))
-                events = [json.loads(line) for line in (engine.buffer + stdout).splitlines()]
+                events, diagnostics = engine.finish_input()
+                self.assertEqual(engine.process.returncode, 0, diagnostics)
                 self.assertNotIn("module", [event["event"] for event in events])
-                self.assertEqual(json.loads((engine.data / "preferences.json").read_text())["sidebarWidth"], 480)
+                self.assertEqual(json.loads((engine.data / "preferences.json").read_text(encoding="utf-8"))["sidebarWidth"], 480)
             finally:
                 engine.close()
 

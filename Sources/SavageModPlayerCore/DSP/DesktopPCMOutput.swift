@@ -1,4 +1,4 @@
-#if os(Linux)
+#if os(Linux) || os(Windows)
 import Foundation
 
 @MainActor
@@ -117,7 +117,12 @@ enum DesktopWAVWriter {
         let report = try ChannelStemRenderer.export(mod: mod, to: folder,
             options: .init(maximumSeconds: seconds, stereoSeparation: stereoSeparation,
                            useInterpolation: useInterpolation, palClock: palClock), output: .stereoMix)
-        try FileManager.default.linkItem(at: folder.appendingPathComponent(report.referenceMixFile), to: destination)
+        let mix = folder.appendingPathComponent(report.referenceMixFile)
+        #if os(Windows)
+        try WindowsFileOperations.publish(mix, to: destination)
+        #else
+        try FileManager.default.linkItem(at: mix, to: destination)
+        #endif
     }
 
     static func export(sample: Sample, sampleRate: Double, to destination: URL) throws {
@@ -141,7 +146,11 @@ enum DesktopWAVWriter {
             append(sample.pcm[index].bitPattern)
             if let right = sample.rightPCM { append((index < right.count ? right[index] : 0).bitPattern) }
         }
+        #if os(Windows)
+        try WindowsFileOperations.createExclusive(data, at: destination)
+        #else
         try data.write(to: destination, options: .withoutOverwriting)
+        #endif
     }
 }
 #endif

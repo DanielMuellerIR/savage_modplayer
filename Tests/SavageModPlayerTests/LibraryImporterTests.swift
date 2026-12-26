@@ -176,6 +176,7 @@ final class LibraryImporterTests: XCTestCase {
         XCTAssertTrue(modulesOnDisk().isEmpty)
     }
 
+    #if !os(Windows)
     func testNamedPipeNamedLikeAModuleIsRejectedBeforeFingerprinting() throws {
         let fifo = sourceDir.appendingPathComponent("haenger.mod")
         try XCTSkipIf(mkfifo(fifo.path, 0o644) != 0, "FIFO liess sich nicht anlegen")
@@ -187,6 +188,7 @@ final class LibraryImporterTests: XCTestCase {
         XCTAssertTrue(report.failures[0].reason.contains(PresentationLanguage.current.text("reguläre Datei", "regular file")))
         XCTAssertTrue(library.index.items.isEmpty)
     }
+    #endif
 
     /// `contentsOfDirectory` hat das Kind bereits geliefert; scheitert danach
     /// seine Typabfrage, darf es nicht lautlos aus einem angeblich erfolgreichen
@@ -679,6 +681,7 @@ final class LibraryImporterTests: XCTestCase {
     //
     // Dass dieser Test ueberhaupt zurueckkehrt, IST der Beleg: Ohne
     // `terminate()` liefe bsdtar endlos weiter.
+    #if !os(Windows)
     func testCancelTerminatesRunningBsdtar() throws {
         try XCTSkipIf(
             PlaylistScanner.bsdtarURL == nil,
@@ -706,6 +709,7 @@ final class LibraryImporterTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: fifo.path),
                       "Nach Abbruch muss das Quellarchiv erhalten bleiben")
     }
+    #endif
 
     // Gegenstueck zum Test darueber: Dieselbe Falle mit `.zip` geht jetzt an den
     // eigenen Leser — und der darf an einer benannten Pipe nicht haengen
@@ -714,6 +718,7 @@ final class LibraryImporterTests: XCTestCase {
     //
     // Dass dieser Test zurueckkehrt, IST der Beleg. Ohne die Pruefung blockiert
     // schon das `open()`, ohne Zeitlimit und ohne Abbruchmoeglichkeit.
+    #if !os(Windows)
     func testNamedPipeNamedLikeAZipDoesNotBlockTheReader() throws {
         let manuell = rootURL.appendingPathComponent("Manuell", isDirectory: true)
         try FileManager.default.createDirectory(at: manuell, withIntermediateDirectories: true)
@@ -729,6 +734,7 @@ final class LibraryImporterTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: fifo.path),
                       "Was nicht gelesen werden konnte, bleibt liegen")
     }
+    #endif
 
     // `mod.collection.zip` ist ein Archiv, keine Amiga-Moduldatei: Die
     // Archiv-Klassifikation gewinnt gegen das `mod.`-Namenspraefix.

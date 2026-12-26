@@ -87,11 +87,17 @@ public enum BatchWAVExporter {
         guard options.sampleRate >= 8_000, options.sampleRate.rounded() == options.sampleRate,
               options.stereoSeparation.isFinite, (0...1).contains(options.stereoSeparation),
               options.mutedChannels == nil, options.soloChannels.isEmpty else { throw BatchWAVExportError.invalidSettings }
+        #if os(Windows)
+        guard (try? WindowsFileOperations.isDirectory(at: destination)) == true else {
+            throw BatchWAVExportError.invalidDestination
+        }
+        #else
         var directory: ObjCBool = false
         guard destination.isFileURL, !destination.path.contains("\0"),
               FileManager.default.fileExists(atPath: destination.path, isDirectory: &directory), directory.boolValue else {
             throw BatchWAVExportError.invalidDestination
         }
+        #endif
         var report = BatchWAVExportReport(schemaVersion: 1, settings: settings,
             results: items.map { .init(sourceName: $0.displayName, status: .notStarted) },
             wasCancelled: false, reportFileName: "Savage-Export-\(UUID().uuidString).json")
@@ -117,7 +123,12 @@ public enum BatchWAVExporter {
                     try Task.checkCancellation()
                     let target = destination.appendingPathComponent(name, isDirectory: true)
                     do {
-                        if (try? FileManager.default.attributesOfItem(atPath: target.path)) != nil {
+                        #if os(Windows)
+                        let exists = try WindowsFileOperations.entryExists(at: target)
+                        #else
+                        let exists = (try? FileManager.default.attributesOfItem(atPath: target.path)) != nil
+                        #endif
+                        if exists {
                             throw ChannelStemExportError.destinationExists
                         }
                         let audio = try exportItem(item, to: target, settings: settings) { value in
@@ -162,7 +173,12 @@ public enum BatchWAVExporter {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         do {
-            try encoder.encode(report).write(to: destination.appendingPathComponent(report.reportFileName), options: .withoutOverwriting)
+            let reportURL = destination.appendingPathComponent(report.reportFileName)
+            #if os(Windows)
+            try WindowsFileOperations.createExclusive(encoder.encode(report), at: reportURL)
+            #else
+            try encoder.encode(report).write(to: reportURL, options: .withoutOverwriting)
+            #endif
         } catch {
             report.reportWriteError = PresentationLanguage.current.text(
                 "Der Stapelbericht konnte nicht gespeichert werden: \(error.localizedDescription)",
@@ -193,14 +209,27 @@ public enum BatchWAVExporter {
     }
 
     private static func folderName(for sourceName: String) -> String {
+        #if os(Windows)
+        let invalid = CharacterSet(charactersIn: "<>:\"/\\|?*")
+        #else
+        let invalid = CharacterSet(charactersIn: "/:")
+        #endif
         let cleaned = String(sourceName.unicodeScalars.map {
-            CharacterSet.controlCharacters.contains($0) || $0 == "/" || $0 == ":" ? "_" : String($0)
+            CharacterSet.controlCharacters.contains($0) || invalid.contains($0) ? "_" : String($0)
         }.joined().trimmingCharacters(in: .whitespacesAndNewlines).prefix(80))
         var result = ""
         for character in cleaned {
             guard result.utf8.count + String(character).utf8.count <= 160 else { break }
             result.append(character)
         }
+        #if os(Windows)
+        while result.last == "." || result.last == " " { result.removeLast() }
+        let stem = result.prefix { $0 != "." }.trimmingCharacters(in: .whitespaces).uppercased()
+        let ports = "123456789¹²³"
+        let numberedDevice = stem.count == 4 && (stem.hasPrefix("COM") || stem.hasPrefix("LPT"))
+            && stem.last.map(ports.contains) == true
+        if ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"].contains(stem) || numberedDevice { result = "_" + result }
+        #endif
         return result.isEmpty || result == "." || result == ".." ? "Modul" : result
     }
 }

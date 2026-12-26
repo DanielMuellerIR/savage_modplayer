@@ -180,6 +180,7 @@ final class MusicLibraryTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: link.path))
     }
 
+    #if !os(Windows)
     func testRescanIgnoresNamedPipeWithModuleExtension() throws {
         let fifo = rootURL.appendingPathComponent("haenger.mod")
         try XCTSkipIf(mkfifo(fifo.path, 0o644) != 0, "FIFO liess sich nicht anlegen")
@@ -192,6 +193,7 @@ final class MusicLibraryTests: XCTestCase {
         XCTAssertTrue(library.index.items.isEmpty)
         XCTAssertTrue(FileManager.default.fileExists(atPath: fifo.path))
     }
+    #endif
 
     // Wird eine bekannte Datei von aussen ersetzt, faellt das ueber Groesse
     // bzw. Zeitstempel auf und der Eintrag wird neu gehasht.

@@ -166,7 +166,9 @@ public final class MusicLibrary: @unchecked Sendable {
     private var positions: [String: Int] = [:]
     // Wurzelpfad in den Schreibweisen, die das Dateisystem liefern kann
     // (auf macOS ist z.B. /var ein Symlink auf /private/var).
+    #if !os(Windows)
     private let rootPathVariants: [String]
+    #endif
 
     public init(
         rootURL: URL,
@@ -186,9 +188,11 @@ public final class MusicLibrary: @unchecked Sendable {
             return (fingerprint.hash, fingerprint.size)
         }
         self.index = LibraryIndex()
+        #if !os(Windows)
         let plain = rootURL.standardizedFileURL.path
         let resolved = rootURL.resolvingSymlinksInPath().standardizedFileURL.path
         self.rootPathVariants = plain == resolved ? [plain] : [plain, resolved]
+        #endif
     }
 
     // Bibliothek an den plattformueblichen Orten: Inhalt in `Documents`
@@ -509,6 +513,11 @@ public final class MusicLibrary: @unchecked Sendable {
     // Vor Dateizugriffen auch vorhandene Eltern prüfen: Finder kann einen
     // Bibliotheksordner nach dem letzten Scan durch einen Symlink ersetzen.
     func validatedFileURL(relativePath: String) throws -> URL {
+        #if os(Windows)
+        guard !relativePath.contains("\\"), !relativePath.contains(":") else {
+            throw CocoaError(.fileWriteInvalidFileName)
+        }
+        #endif
         let components = relativePath.split(separator: "/", omittingEmptySubsequences: false)
         guard !components.isEmpty, components.allSatisfy({
             !$0.isEmpty && $0 != "." && $0 != ".." && !$0.utf8.contains(0)
@@ -518,6 +527,9 @@ public final class MusicLibrary: @unchecked Sendable {
         var current = rootURL
         for (index, component) in components.enumerated() {
             current.appendPathComponent(String(component))
+            #if os(Windows)
+            try WindowsFileOperations.validateEntry(at: current, isDirectory: index < components.count - 1)
+            #else
             do {
                 let attributes = try fileManager.attributesOfItem(atPath: current.path)
                 let expectedType: FileAttributeType = index == components.count - 1 ? .typeRegular : .typeDirectory
@@ -528,24 +540,32 @@ public final class MusicLibrary: @unchecked Sendable {
                 // Noch nicht angelegte Zielordner sind beim Import zulässig.
                 continue
             }
+            #endif
         }
         return current
     }
 
     // Pfad relativ zur Bibliothekswurzel, oder nil wenn die URL ausserhalb liegt.
     func relativePath(for url: URL) -> String? {
+        #if os(Windows)
+        try? WindowsFileOperations.relativePath(of: url, under: rootURL)
+        #else
         if let match = matchRootPrefix(url.standardizedFileURL.path) { return match }
         // Erst wenn die guenstige Variante nicht passt, den teuren Weg ueber
         // aufgeloeste Symlinks gehen.
         return matchRootPrefix(url.resolvingSymlinksInPath().standardizedFileURL.path)
+        #endif
     }
 
+    #if !os(Windows)
     private func matchRootPrefix(_ path: String) -> String? {
         for base in rootPathVariants where path.hasPrefix(base + "/") {
             return String(path.dropFirst(base.count + 1))
         }
         return nil
     }
+
+    #endif
 
     private func rebuildPositions() {
         positions = [:]
@@ -557,6 +577,15 @@ public final class MusicLibrary: @unchecked Sendable {
     // Nach dem Loeschen einer Datei leere Ordner bis zur Wurzel mitnehmen —
     // sonst bleiben in der Dateien-App leere Huellen stehen.
     private func pruneEmptyDirectories(startingAt directory: URL) {
+        #if os(Windows)
+        var current = directory
+        while relativePath(for: current) != nil {
+            guard let contents = try? fileManager.contentsOfDirectory(at: current, includingPropertiesForKeys: []),
+                  contents.isEmpty else { return }
+            try? fileManager.removeItem(at: current)
+            current = current.deletingLastPathComponent()
+        }
+        #else
         var current = directory.standardizedFileURL
         while relativePath(for: current) != nil {
             let contents = (try? fileManager.contentsOfDirectory(atPath: current.path)) ?? []
@@ -564,6 +593,7 @@ public final class MusicLibrary: @unchecked Sendable {
             try? fileManager.removeItem(at: current)
             current = current.deletingLastPathComponent().standardizedFileURL
         }
+        #endif
     }
 }
 
@@ -591,7 +621,11 @@ enum ContentHasher {
     static let blockSize = 256 * 1024
 
     static func fingerprint(of url: URL) throws -> ContentFingerprint {
+        #if os(Windows)
+        let handle = try WindowsFileOperations.openRegularFile(url)
+        #else
         let handle = try FileHandle(forReadingFrom: url)
+        #endif
         defer { try? handle.close() }
         var state = State()
         while let chunk = try handle.read(upToCount: blockSize), !chunk.isEmpty {

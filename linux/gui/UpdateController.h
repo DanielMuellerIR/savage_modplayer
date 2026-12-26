@@ -31,6 +31,10 @@ public:
     Q_INVOKABLE void check();
     Q_INVOKABLE void install();
     Q_INVOKABLE void cancel();
+#ifdef Q_OS_WIN
+    Q_INVOKABLE void restart() { if (activated && !running) emit restartRequested(); }
+    Q_SIGNAL void restartRequested();
+#endif
 signals:
     void changed();
     void showDialog();

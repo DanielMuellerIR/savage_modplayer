@@ -34,6 +34,15 @@ EXIT_INTERRUPTED = 130   # 128 + SIGINT, die uebliche Zusage an Skripte
 MESSAGE_TIMEOUT = 10.0
 
 
+def _locale_env(locale="de_DE.UTF-8"):
+    env = {
+        k: v for k, v in os.environ.items()
+        if k not in ("SAVAGE_DESKTOP_LANGUAGE", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")
+    }
+    env["LC_ALL"] = locale
+    return env
+
+
 def _binary():
     for build in ("release", "debug"):
         candidates = [ROOT / ".build" / build / "savage-cli",
@@ -66,7 +75,7 @@ class PlaybackSession:
         self.process = subprocess.Popen(
             [str(binary), *args],
             stdin=slave, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-            env=dict(os.environ, LC_ALL="de_DE.UTF-8"))
+            env=_locale_env("de_DE.UTF-8"))
         os.close(slave)
         self.log = ""
 
@@ -192,7 +201,7 @@ class CLIPlaybackTests(unittest.TestCase):
         result = subprocess.run(
             [str(self.binary), "--list", str(mixed), "--play", "--seconds", "1"],
             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120,
-            env=dict(os.environ, LC_ALL="de_DE.UTF-8"))
+            env=_locale_env("de_DE.UTF-8"))
         self.assertEqual(result.returncode, EXIT_OK, result.stderr)
         self.assertIn("Parse-Fehler", result.stderr)
         self.assertIn("[2/2]", result.stderr)
@@ -269,7 +278,7 @@ class CLIPlaybackTests(unittest.TestCase):
         process = subprocess.Popen(
             [str(self.binary), "--list", str(self.folder), "--play", "--seconds", "30"],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-            env=dict(os.environ, LC_ALL="de_DE.UTF-8"))
+            env=_locale_env("de_DE.UTF-8"))
         try:
             time.sleep(2.0)
             process.send_signal(signal.SIGINT)

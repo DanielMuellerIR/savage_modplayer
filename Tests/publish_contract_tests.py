@@ -17,11 +17,13 @@ COMMIT = "1" * 40
 
 
 class PublishContractTests(unittest.TestCase):
-    def run_publish(self, appimage=False, checksum=True, **variables):
+    def run_publish(self, appimage=False, checksum=True, windows=False, **variables):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "build").mkdir()
             (root / "build/Savage Mod Player.dmg").touch()
+            if windows:
+                (root / "build/savage-mod-player-1.2.3-windows-x64-setup.exe").write_bytes(b"partial")
             if appimage:
                 asset = root / "build/Savage-Mod-Player-1.2.3-x86_64.AppImage"
                 asset.write_bytes(b"synthetic AppImage")
@@ -91,8 +93,15 @@ elif args[0]=='ls-remote': print(os.environ.get('REMOTE_TAG','1'*40)+'\\trefs/ta
         incomplete = release("1.11.0", [("savage-mod-player-1.11.0-linux-x86_64.tar.gz", "new")])
         prerelease = release("2.0.0", [("New.dmg", "uploaded")])
         prerelease["prerelease"] = True
-        self.assertEqual(select([[prerelease, incomplete, macos], [stable]]),
-                         {"macos": "v1.10.0", "linux": "v1.9.4"})
+        windows = release("1.9.9", [("savage-mod-player-1.9.9-windows-x64" + suffix + checksum, "uploaded")
+                                    for suffix in (".zip", "-setup.exe", "-sources.zip")
+                                    for checksum in ("", ".sha256")])
+        partial = release("1.11.0", [("savage-mod-player-1.11.0-windows-x64.zip", "uploaded"),
+                                     ("savage-mod-player-1.11.0-windows-x64-setup.exe", "new")])
+        self.assertEqual(select([[prerelease, incomplete, macos, partial], [stable, windows]]),
+                         {"macos": "v1.10.0", "linux": "v1.9.4", "windows": "v1.9.9"})
+        with self.assertRaises(ValueError):
+            select([[stable, partial]])
         with self.assertRaises(ValueError):
             select([[macos]])
 
@@ -141,6 +150,12 @@ elif args[0]=='ls-remote': print(os.environ.get('REMOTE_TAG','1'*40)+'\\trefs/ta
         asset = "build/Savage-Mod-Player-1.2.3-x86_64.AppImage"
         self.assertIn(asset, release)
         self.assertIn(asset + ".sha256", release)
+
+    def test_partial_windows_package_aborts_before_push(self):
+        result, calls = self.run_publish(windows=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Windows-Datei", result.stderr)
+        self.assertFalse(any(call[:2] == ["git", "push"] for call in calls))
 
     def test_appimage_without_checksum_aborts_before_push(self):
         result, calls = self.run_publish(appimage=True, checksum=False)

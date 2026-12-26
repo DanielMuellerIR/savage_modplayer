@@ -540,6 +540,46 @@ und Stop und sichert einen Screenshot. Die WebKit-Testkonfiguration erlaubt Auto
 die Freigabe nach einer echten Browser-Nutzergeste bleibt eine separate Prüfung.
 
 
+## Windows 11
+
+[Bauanleitung, Tests und Updatevertrag](../windows/README.md). Für neue
+Pakete zuerst die Swift-Tests im Releasebau ausführen. Danach die CLI und
+die Desktop-Engine mit den DLLs aus dem Paket prüfen. Die GUI-Selbstprüfung
+und der Setup-Test verwenden einen Suchpfad ohne Entwicklungswerkzeuge. Das
+Setup ausschließlich in einem dafür vorgesehenen leeren Standardkonto testen.
+
+### Prüfstand 1.6.73 vom 2026-12-26
+
+| Bereich | Geprüft | Grenze der Aussage |
+|---|---|---|
+| Kern und CLI | Windows 11 x64, Swift Release mit 687 Tests, davon 27 übersprungen und kein Fehler. Drei CLI-Tests für Unicode, Sprache und Binärdaten einschließlich vorzeitig geschlossener Pipe. Synthetische WAVs aller vier Formate. | Kein vollständiger interaktiver Konsolentest. |
+| Wiedergabe | Vier WASAPI-Tests einschließlich 44,1 kHz, Quellenende, Pause, Fortsetzen und konkurrierendem Stopp. 100 Durchläufe der Pufferprüfung im Windows-Releasebau. | Stille Testdaten. Hörvergleich und Lastlauf am Ausgabegerät stehen aus. |
+| Öffnen und Bibliothek | Echte Instanzübergabe, Binärprotokoll, Auswahl, Warteschlange, Hörstatus, Favoriten, Verlauf, Marker, Bereichsschleife, Titeloptionen und Neustart. ZIP-Prüfungen und 7z mit Unicode. | Explorer-Bedienung, Cloud-Dateien und echte Netzwerkfreigabe gesondert prüfen. |
+| Sammlung | Synthetisches Modul in frischen Profilen. Export und Import über die Desktop-Engine von macOS über Windows zurück zu macOS, zusätzlich mit Linux als Zwischenstation nach Windows. Favorit, Playlist, Marker und Klangeinstellung blieben nach Auflösung der lokalen IDs und Unicode-Normalisierung gleich. | Kein CloudKit unter Windows. Der Test bedient keine nativen Dialoge. |
+| Anzeige und Inspektoren | Sichtbarer Start unter macOS und Windows mit stillem Modul. Qt-Aufnahmen von Voll- und Kompaktansicht, Themes, Skalierungen, Einstellungen, Timer, Sammlung, Modul, Instrumenten, Samples und Notenregen. Test der Umschaltgrenze mit Seitenleiste. | Stichproben ohne vollständigen Pixelvergleich. macOS-Bedienungshilfen und Windows-Fenstertitel geprüft, vollständiger Windows-Steuerbaum offen. |
+| Export | Alle 21 Desktopfälle, davon die zwei Videofälle in separaten Umgebungen. WAV und Ersetzungsschutz, Sample nach Titelwechsel, Abbruch, fehlender Encoder und MOV mit 5.040 Audioframes bei 48 kHz. Bei 24, 25, 30 und 60 Bildern/s endeten beide Spuren auf demselben Sample. | Vorschau mit echtem Ausgabegerät und lange Videos separat prüfen. |
+| Setup | Frisches Standardkonto, Startmenü, vier Dateitypen unter „Öffnen mit“, CLI, Erststart, Deinstallation und Sicherung eines markierten alten Versionsordners. Standardzuordnungen, fremde Dateien und Bibliotheksdaten blieben erhalten. | Entwicklungswerkzeuge auf dem Rechner vorhanden. Kein Nachweis einer vollständig leeren Windows-Installation. |
+| Update | Zehn Integrationsfälle mit lokal signierten Testangeboten einschließlich des echten ZIPs, ungültiger Pakete, Abbruch, Diagnosestart und Rückfall. Separater Start der paketierten App mit ausstehendem Versionswechsel bestätigte erstes Bild und Engine-Antwort. Erzwungenes GUI-Ende beendete die Engine. Manifest mit beiden Sprachen erzeugt, mit Testschlüssel signiert und verifiziert. | Kein Netzabruf von einem produktiven Feed und keine Herausgebersignatur. |
+| Weitere Plattformen | x64-Vorabbau unter Windows 11 ARM64 mit Prism, Selbsttest, Prüfbild und CLI-WAV. Linux Release mit 685 Tests, 29 übersprungen, 21 Engine- und sieben GUI-Tests. macOS mit 772 Tests, zwei übersprungen, und zehn weiteren Tests. App und Quick Look lokal gebaut und Signatur geprüft. | Kein nativer ARM64-Bau. |
+
+Der Lasttest mit 64 Kanälen und 256 Stimmen benötigte im abschließenden
+Windows-Lauf 1,504 Sekunden für 1,961 Sekunden Ton. Bei parallelen Builds
+verfehlte er die Echtzeitgrenze mit bis zu 2,571 Sekunden. Die Testgrenze
+blieb unverändert.
+
+Der WAV-Vergleich auf demselben Mac blieb bei allen 22 lokalen MODs
+bytegleich. Im plattformübergreifenden Vergleich der zweisekündigen
+Testdateien waren S3M, XM und IT bytegleich. Beim Vierkanal-MOD wichen
+fünf von 176.400 verschachtelten Int16-Werten um jeweils +1 unter Windows
+ab. Die nullbasierten Indizes waren 5648, 84469, 90320, 169141 und 174992.
+Die beiden wiederkehrenden Eingaben der Float32-Limiterfunktion ergaben
+bei der jeweiligen `tanhf`-Rundung 3724 bzw. 3725 und −1902 bzw. −1901 nach
+Quantisierung. Das erklärt diese Datei und begründet keine allgemeine
+Toleranz für andere Vergleiche.
+
+Die [offenen Abnahmen](../tasks/backlog.md) gelten vor einem öffentlichen
+Windows-Release.
+
 ## Linux-MPRIS2
 
 Linux-Builds benötigen zusätzlich `libdbus-1-dev`; das ausgelieferte Binary

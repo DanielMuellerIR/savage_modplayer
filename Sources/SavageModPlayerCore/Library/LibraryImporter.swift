@@ -193,7 +193,7 @@ public final class LibraryImporter: @unchecked Sendable {
                     return
                 }
                 var isDirectory: ObjCBool = false
-                guard fileManager.fileExists(atPath: source.path, isDirectory: &isDirectory) else {
+                guard fileExists(source, isDirectory: &isDirectory) else {
                     session.failures.append(ImportFailure(
                         path: source.lastPathComponent, reason: PresentationLanguage.current.text("Quelle nicht gefunden.", "Source not found.")))
                     return
@@ -599,7 +599,7 @@ public final class LibraryImporter: @unchecked Sendable {
             let relative = Self.joined(targetFolder + [candidate])
             let destination = try library.validatedFileURL(relativePath: relative)
 
-            if fileManager.fileExists(atPath: destination.path) {
+            if fileExists(destination) {
                 let existing = try fingerprintOfExisting(at: destination, relativePath: relative)
                 if existing.size == fingerprint.size && existing.hash == fingerprint.hash {
                     session.duplicates.append(relative)
@@ -679,7 +679,7 @@ public final class LibraryImporter: @unchecked Sendable {
             withAccess(to: source) {
                 guard !isSymbolicLink(source) else { return }
                 var isDirectory: ObjCBool = false
-                guard fileManager.fileExists(atPath: source.path, isDirectory: &isDirectory) else { return }
+                guard fileExists(source, isDirectory: &isDirectory) else { return }
                 if isDirectory.boolValue {
                     guard let enumerator = fileManager.enumerator(
                         at: source,
@@ -740,6 +740,16 @@ public final class LibraryImporter: @unchecked Sendable {
         defer { if accessed { url.stopAccessingSecurityScopedResource() } }
         #endif
         body()
+    }
+
+    private func fileExists(_ url: URL, isDirectory: UnsafeMutablePointer<ObjCBool>? = nil) -> Bool {
+        #if os(Windows)
+        guard (try? WindowsFileOperations.entryExists(at: url)) == true else { return false }
+        isDirectory?.pointee = ObjCBool((try? WindowsFileOperations.isDirectory(at: url)) == true)
+        return true
+        #else
+        return fileManager.fileExists(atPath: url.path, isDirectory: isDirectory)
+        #endif
     }
 
     private func modificationDate(of url: URL) -> Date? {

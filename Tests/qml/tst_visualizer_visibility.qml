@@ -47,6 +47,48 @@ TestCase {
     }
     Player.Main { id: player }
 
+    function test_compact_uses_main_panel_and_sidebar_drag() {
+        const main = findChild(player, "mainPanel");
+        const sidebar = findChild(player, "sidebarPanel");
+        verify(main !== null && sidebar !== null);
+        bridge.preferences = ({sidebarWidth: 260});
+        player.height = 700;
+        player.width = 1250;
+        player.show();
+        tryCompare(sidebar, "width", 260);
+        tryCompare(main, "width", 989);
+        tryCompare(player, "compact", false);
+
+        player.width = 1050;
+        tryCompare(main, "width", 789);
+        tryCompare(player, "compact", true);
+        player.width = 1160;
+        tryCompare(main, "width", 899);
+        compare(player.compact, true);
+        player.width = 1161;
+        tryCompare(main, "width", 900);
+        tryCompare(player, "compact", false);
+        player.width = 1081;
+        tryCompare(main, "width", 820);
+        compare(player.compact, false);
+        player.width = 1080;
+        tryCompare(main, "width", 819);
+        tryCompare(player, "compact", true);
+
+        player.width = 1250;
+        tryCompare(player, "compact", false);
+        const handle = findChild(player, "sidebarHandle");
+        verify(handle !== null);
+        waitForRendering(handle);
+        mouseDrag(handle, 0, 40, 200, 0, Qt.LeftButton);
+        tryVerify(() => sidebar.width >= 450);
+        tryCompare(player, "compact", true);
+        mouseDrag(handle, 0, 40, -200, 0, Qt.LeftButton);
+        tryVerify(() => sidebar.width < 350);
+        tryCompare(player, "compact", false);
+        player.hide();
+    }
+
     function test_resize_hide_and_minimize_stop_visualization() {
         player.width = 1440;
         player.height = 900;
@@ -95,17 +137,30 @@ TestCase {
         const entries = findChild(dialog, "markerEntries");
         verify(scroll !== null && entries !== null);
         tryCompare(entries, "count", 1);
-        const entry = findChild(entries.itemAt(0), "editMarker");
-        verify(entry !== null);
-        scroll.contentItem.contentY = scroll.contentHeight - scroll.availableHeight;
-        waitForRendering(entry);
-        mouseClick(entry);
+        const flickable = scroll.contentItem;
+        function clickMarkerButton(button) {
+            verify(button !== null);
+            tryCompare(button, "enabled", true);
+            const x = button.width / 2;
+            const y = button.height / 2;
+            const target = button.mapToItem(flickable.contentItem, x, y);
+            const top = flickable.originY;
+            const bottom = top + Math.max(0, flickable.contentHeight - flickable.height);
+            flickable.contentY = Math.max(top, Math.min(bottom, target.y - flickable.height / 2));
+            tryVerify(() => {
+                const center = button.mapToItem(flickable, x, y);
+                return center.x >= 0 && center.x < flickable.width
+                    && center.y >= 0 && center.y < flickable.height;
+            }, 1000, button.objectName + " liegt außerhalb des sichtbaren Scrollbereichs");
+            waitForRendering(button);
+            mouseClick(button);
+        }
+        clickMarkerButton(findChild(entries.itemAt(0), "editMarker"));
 
-        scroll.contentItem.contentY = 0;
         const name = findChild(dialog, "markerName");
         tryCompare(name, "text", "Vorher");
         name.text = "Nachher";
-        mouseClick(findChild(dialog, "saveMarker"));
+        clickMarkerButton(findChild(dialog, "saveMarker"));
         tryVerify(() => bridge.markerCommand !== undefined);
         compare(bridge.markerCommand.id, "marker");
         compare(bridge.markerCommand.text, "Nachher");

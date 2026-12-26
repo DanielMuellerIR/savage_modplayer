@@ -30,6 +30,15 @@ EXIT_RUNTIME = 1     # Datei fehlt, Parserfehler, Schreibfehler
 EXIT_ARGUMENT = 2    # Argument- und Wertefehler, vor Parse und Render
 
 
+def _locale_env(locale="de_DE.UTF-8"):
+    env = {
+        k: v for k, v in os.environ.items()
+        if k not in ("SAVAGE_DESKTOP_LANGUAGE", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")
+    }
+    env["LC_ALL"] = locale
+    return env
+
+
 def _binary():
     for build in ("release", "debug"):
         candidates = [ROOT / ".build" / build / "savage-cli",
@@ -83,7 +92,7 @@ class CLIContractTests(unittest.TestCase):
     def _run_raw(self, *args):
         return subprocess.run(
             [str(self.binary), str(self.module), *args],
-            capture_output=True, text=True, timeout=120, env=dict(os.environ, LC_ALL="de_DE.UTF-8"))
+            capture_output=True, text=True, timeout=120, env=_locale_env("de_DE.UTF-8"))
 
     def test_explicit_help_succeeds_without_input(self):
         for locale, usage in [("de_DE.UTF-8", "<datei>"), ("en_US.UTF-8", "<file>")]:
@@ -91,7 +100,7 @@ class CLIContractTests(unittest.TestCase):
                 with self.subTest(locale=locale, option=option):
                     result = subprocess.run([str(self.binary), option],
                                             capture_output=True, text=True, timeout=5,
-                                            env=dict(os.environ, LC_ALL=locale))
+                                            env=_locale_env(locale))
                     self.assertEqual(result.returncode, EXIT_OK)
                     self.assertIn(f"savage-cli {usage}", result.stdout)
                     self.assertEqual(result.stderr, "")
@@ -213,7 +222,7 @@ class CLIContractTests(unittest.TestCase):
             with self.subTest(arguments=arguments):
                 result = subprocess.run(
                     [str(self.binary), str(fifo), *arguments],
-                    capture_output=True, text=True, timeout=5, env=dict(os.environ, LC_ALL="de_DE.UTF-8"))
+                    capture_output=True, text=True, timeout=5, env=_locale_env("de_DE.UTF-8"))
                 self.assertEqual(result.returncode, EXIT_RUNTIME)
                 self.assertIn("reguläre Datei", result.stderr)
 

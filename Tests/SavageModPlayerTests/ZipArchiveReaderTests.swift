@@ -487,6 +487,34 @@ final class ZipArchiveReaderTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: absoluteName))
     }
 
+    #if os(Windows)
+    func testWindows7zPreservesUnicodeNames() throws {
+        // Synthetisches 7z-Archiv aus „音楽 #1.mod“ (synthetic) und „ignore.txt“ (ignored).
+        let encoded = """
+        N3q8ryccAAMrcLC0oAAAAAAAAAAiAAAAAAAAACESYLsAOZ5KAQH8ovzUHSOvYmj0B+BWRi3/+vBAAAAAgTMHrg/PpC64D+vqngENYgON00xCPw52U3lHvIc6ZOTBpp4Kb6IrWHnAuxVclCtoHch9ohJsLQqB7Elvva/zhG7WiDQ3COhI5JugQAJEL2G/l2YLbG3jTrxEZlNhnLXJJxiuRAhmSk+9BYMjgWPtThtr5LEbPNrGrlf2eicB7f/+6QAAFwYaAQmAhgAHCwEAASMDAQEFXQAAgAAMgKQKAS4AIcQAAA==
+        """
+        let archive = workDir.appendingPathComponent("unicode.7z")
+        try XCTUnwrap(Data(base64Encoded: encoded)).write(to: archive)
+
+        let result = try PlaylistScanner.unpackArchive(archive, into: destination)
+        XCTAssertEqual(result.entryCount, 2)
+        XCTAssertEqual(result.totalUncompressedBytes, 16)
+        let files = try FileManager.default.contentsOfDirectory(at: destination, includingPropertiesForKeys: [])
+        XCTAssertEqual(files.map(\.lastPathComponent), ["音楽 #1.mod"])
+        XCTAssertEqual(try Data(contentsOf: XCTUnwrap(files.first)), Data("synthetic".utf8))
+    }
+    #endif
+
+    func testWindowsDeviceAndAlternateStreamNames() {
+        for name in ["NUL", "con.mod", "PRN .it", "AUX.xm", "LPT¹.mod", "com9.s3m", "x:stream",
+                     "file.", "file ", "x?y", "CONOUT$", "one/two", "a\u{1b}b"] {
+            XCTAssertFalse(ZipArchiveReader.isWindowsFilename(name), name)
+        }
+        for name in ["COM10.mod", "Auxiliary.xm", "März.it", "音楽.s3m", ".hidden"] {
+            XCTAssertTrue(ZipArchiveReader.isWindowsFilename(name), name)
+        }
+    }
+
     func testBackslashAndDriveLetterAreRejected() throws {
         for name in ["sub\\evil.mod", "C:/evil.mod", "C:\\evil.mod"] {
             let archive = try writeArchive(

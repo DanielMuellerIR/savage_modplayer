@@ -9,6 +9,8 @@ ApplicationWindow {
     property color accent: dark ? "#5cb3c2" : "#0055b5"
     property color backdrop: dark ? "#050608" : "#edf0f4"
     property bool compact: false
+    property bool launchHidden: false
+    readonly property bool windowsDesktop: Qt.platform.os === "windows"
     property string contextTrack: ""
     property bool dark: (prefs.theme || "Dark") !== "Light"
     property string errorMessage: ""
@@ -206,7 +208,9 @@ ApplicationWindow {
         return result;
     }
     function updateCompact() {
-        let next = compact ? !(window.width >= 900 && main.height >= 640) : window.width < 820 || main.height < 560;
+        if (main.width <= 0 || main.height <= 0)
+            return;
+        let next = compact ? !(main.width >= 900 && main.height >= 640) : main.width < 820 || main.height < 560;
         if (next !== compact) {
             compact = next;
         }
@@ -219,7 +223,7 @@ ApplicationWindow {
     onVisibilityChanged: syncVisualizerVisibility()
 
     color: backdrop
-    font.family: "sans-serif"
+    font.family: windowsDesktop ? "Segoe UI" : "sans-serif"
     font.pixelSize: 11 * window.fontScale
     height: 900
     minimumHeight: 560
@@ -235,15 +239,15 @@ ApplicationWindow {
     palette.text: primary
     palette.window: surface
     palette.windowText: primary
-    title: "Savage Mod Player"
-    visible: true
+    title: windowsDesktop ? "Savage Mod Player " + desktopVersion : "Savage Mod Player"
+    visible: !launchHidden
     width: 1440
 
     menuBar: MenuBar {
         font.pixelSize: 13
 
         Menu {
-            title: qsTr("Datei")
+            title: windowsDesktop ? qsTr("&Datei") : qsTr("Datei")
 
             MenuItem {
                 text: qsTr("Öffnen…")
@@ -274,7 +278,7 @@ ApplicationWindow {
             }
         }
         Menu {
-            title: qsTr("Wiedergabe")
+            title: windowsDesktop ? qsTr("&Wiedergabe") : qsTr("Wiedergabe")
 
             MenuItem {
                 text: qsTr("Abspielen/Pause")
@@ -310,7 +314,7 @@ ApplicationWindow {
             }
         }
         Menu {
-            title: qsTr("Darstellung")
+            title: windowsDesktop ? qsTr("Da&rstellung") : qsTr("Darstellung")
 
             MenuItem {
                 text: qsTr("Notenregen öffnen")
@@ -339,7 +343,7 @@ ApplicationWindow {
             }
         }
         Menu {
-            title: qsTr("Sammlung")
+            title: windowsDesktop ? qsTr("&Sammlung") : qsTr("Sammlung")
 
             MenuItem {
                 text: "Playlists…"
@@ -363,7 +367,7 @@ ApplicationWindow {
             }
         }
         Menu {
-            title: "Export"
+            title: windowsDesktop ? qsTr("E&xport") : "Export"
 
             MenuItem {
                 enabled: hasModule
@@ -385,7 +389,7 @@ ApplicationWindow {
             }
         }
         Menu {
-            title: qsTr("Hilfe")
+            title: windowsDesktop ? qsTr("&Hilfe") : qsTr("Hilfe")
 
             MenuItem {
                 text: qsTr("Tastenkürzel")
@@ -529,13 +533,40 @@ ApplicationWindow {
 
         onActivated: send("play")
     }
+    Shortcut {
+        enabled: windowsDesktop
+        sequence: "Ctrl+."
+
+        onActivated: send("stop")
+    }
+    Shortcut {
+        enabled: windowsDesktop
+        sequence: "Ctrl+Left"
+
+        onActivated: send("previous")
+    }
+    Shortcut {
+        enabled: windowsDesktop
+        sequence: "Ctrl+Right"
+
+        onActivated: send("next")
+    }
+    Shortcut {
+        enabled: windowsDesktop
+        sequence: "Ctrl+="
+
+        onActivated: option("zoom", Math.min(5, (prefs.zoom || 0) + 1))
+    }
     Item {
         anchors.fill: parent
         focus: true
 
         Keys.onPressed: event => {
+            if (event.modifiers !== Qt.NoModifier)
+                return;
             if (event.key === Qt.Key_Space) {
-                send("play");
+                if (!event.isAutoRepeat)
+                    send("play");
                 event.accepted = true;
             } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Up) {
                 send("previous");
@@ -558,25 +589,32 @@ ApplicationWindow {
             handle: Rectangle {
                 color: dark ? "#29424a" : "#c8d0db"
                 implicitWidth: 1
+                objectName: "sidebarHandle"
             }
 
             Rectangle {
                 id: sidebar
 
-                SplitView.maximumWidth: Math.min(640, window.width - 521)
+                SplitView.maximumWidth: Math.max(220, Math.min(640, split.width - 521))
                 SplitView.minimumWidth: 220
                 SplitView.preferredWidth: prefs.sidebarWidth || 260
                 color: surface
+                objectName: "sidebarPanel"
 
-                onWidthChanged: if (split.resizing)
-                    sidebarSave.restart()
+                onWidthChanged: {
+                    if (split.resizing) {
+                        sidebarSave.widthToSave = width;
+                        sidebarSave.restart();
+                    }
+                }
 
                 Timer {
                     id: sidebarSave
 
+                    property real widthToSave
                     interval: 500
 
-                    onTriggered: option("sidebarWidth", sidebar.width)
+                    onTriggered: option("sidebarWidth", widthToSave)
                 }
                 ColumnLayout {
                     anchors.fill: parent
@@ -657,6 +695,7 @@ ApplicationWindow {
                         Layout.rightMargin: 8
                         color: primary
                         font.pixelSize: 12 * window.fontScale
+                        placeholderTextColor: window.secondary
                         placeholderText: qsTr("⌕  Datei oder Metadaten…")
                         selectByMouse: true
                         text: (library.query || {}).search || ""
@@ -680,7 +719,7 @@ ApplicationWindow {
                         FormButton {
                             flat: true
                             font.pixelSize: 11 * window.fontScale
-                            implicitHeight: 14
+                            implicitHeight: Math.ceil(14 * window.fontScale)
                             padding: 0
                             text: qsTr("Anzeige und Filter…")
 
@@ -706,7 +745,7 @@ ApplicationWindow {
                             enabled: hasModule
                             flat: true
                             font.pixelSize: 11 * window.fontScale
-                            implicitHeight: 14
+                            implicitHeight: Math.ceil(14 * window.fontScale)
                             padding: 0
                             text: qsTr("♧  Songstellen…")
 
@@ -716,7 +755,7 @@ ApplicationWindow {
                             enabled: (library.visible || []).length > 0
                             flat: true
                             font.pixelSize: 11 * window.fontScale
-                            implicitHeight: 14
+                            implicitHeight: Math.ceil(14 * window.fontScale)
                             padding: 0
                             text: qsTr("Stapel-Export… (%1)").arg((library.visible || []).length)
 
@@ -1090,10 +1129,12 @@ ApplicationWindow {
                 id: main
 
                 SplitView.fillWidth: true
+                SplitView.minimumWidth: 520
                 color: backdrop
+                objectName: "mainPanel"
 
-                onHeightChanged: updateCompact()
-                onWidthChanged: updateCompact()
+                onHeightChanged: Qt.callLater(updateCompact)
+                onWidthChanged: Qt.callLater(updateCompact)
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -1511,6 +1552,7 @@ ApplicationWindow {
                             channels: m.displayChannels || [0, 1, 2, 3]
                             currentRow: s.row || 0
                             dark: window.dark
+                            fontFamily: windowsDesktop ? "Consolas" : "monospace"
                             markerRows: (m.markers || []).filter(v => v.address.position === s.position).map(v => v.address.row)
                             muted: stableMutes
                             pattern: desktop.pattern
@@ -1748,6 +1790,7 @@ ApplicationWindow {
                                 }
                                 PlayerButton {
                                     dark: window.dark
+                                    hint: qsTr("%1 Sekunden zurück").arg(30)
                                     iconName: "back30"
                                     round: true
                                     visible: !compact
@@ -1759,6 +1802,7 @@ ApplicationWindow {
                                 PlayerButton {
                                     dark: window.dark
                                     enabled: s.playing || false
+                                    hint: qsTr("%1 Sekunden zurück").arg(compact ? 30 : 10)
                                     iconName: compact ? "back30" : "back10"
                                     round: true
 
@@ -1769,6 +1813,7 @@ ApplicationWindow {
                                 PlayerButton {
                                     dark: window.dark
                                     enabled: s.playing || false
+                                    hint: qsTr("%1 Sekunden vor").arg(compact ? 30 : 10)
                                     iconName: compact ? "forward30" : "forward10"
                                     round: true
 
@@ -1778,6 +1823,7 @@ ApplicationWindow {
                                 }
                                 PlayerButton {
                                     dark: window.dark
+                                    hint: qsTr("%1 Sekunden vor").arg(30)
                                     iconName: "forward30"
                                     round: true
                                     visible: !compact
@@ -1957,7 +2003,7 @@ ApplicationWindow {
         font.pixelSize: 13
         modal: true
         standardButtons: Dialog.Ok
-        title: "Savage Mod Player"
+        title: windowsDesktop ? "Savage Mod Player " + desktopVersion : "Savage Mod Player"
         width: Math.min(560, window.width - 40)
 
         Label {
@@ -1977,6 +2023,9 @@ ApplicationWindow {
         secondary: window.secondary
         fontScale: window.fontScale
         updates: desktopUpdates
+        restartAvailable: window.windowsDesktop
+        writing: exportSession.exporting || exportSession.videoPreparing
+        playing: !!window.s.playing && !window.s.paused
         width: Math.min(520, window.width - 40)
         height: Math.min(implicitHeight, window.height - 40)
     }

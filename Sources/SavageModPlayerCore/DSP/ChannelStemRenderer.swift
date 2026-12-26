@@ -83,6 +83,17 @@ public enum ChannelStemRenderer {
             : []
         options.mutedChannels = Array(Set(options.mutedChannels ?? headerMutes)).sorted()
         options.soloChannels = Array(Set(options.soloChannels)).sorted()
+        #if os(Windows)
+        guard let destination = try? WindowsFileOperations.standardizedURL(destination),
+              !destination.lastPathComponent.isEmpty,
+              (try? WindowsFileOperations.isDirectory(at: destination.deletingLastPathComponent())) == true else {
+            throw ChannelStemExportError.invalidDestination
+        }
+        let parent = destination.deletingLastPathComponent()
+        guard try !WindowsFileOperations.entryExists(at: destination) else {
+            throw ChannelStemExportError.destinationExists
+        }
+        #else
         let destination = destination.standardizedFileURL
         let parent = destination.deletingLastPathComponent()
         var isDirectory: ObjCBool = false
@@ -93,6 +104,7 @@ public enum ChannelStemRenderer {
         guard !FileManager.default.fileExists(atPath: destination.path) else {
             throw ChannelStemExportError.destinationExists
         }
+        #endif
         if output == .stereoMix {
             return try exportMix(mod: mod, to: destination, options: options,
                                  maximumFrames: maximumFrames, progress: progress)
@@ -124,14 +136,22 @@ public enum ChannelStemRenderer {
 
         try Task.checkCancellation()
         let staging = parent.appendingPathComponent(".savage-stems-\(UUID().uuidString)", isDirectory: true)
-        guard mkdir(staging.path, 0o700) == 0 else { throw posixError() }
+        try createStagingDirectory(staging)
         var published = false
-        defer { if !published { try? FileManager.default.removeItem(at: staging) } }
         var writers: [StreamingFloatWAVWriter] = []
+        defer {
+            if !published {
+                for writer in writers { writer.close() }
+                try? FileManager.default.removeItem(at: staging)
+            }
+        }
+        // Die zweite Phase beginnt vor dem Öffnen der Dateien. In Windows
+        // sperren offene WAVs das Verzeichnis gegen Löschen oder Verschieben.
+        progress(0.5)
+        try Task.checkCancellation()
         for name in files + [report.referenceMixFile] {
             writers.append(try StreamingFloatWAVWriter(url: staging.appendingPathComponent(name), sampleRate: UInt32(options.sampleRate)))
         }
-        progress(0.5)
         let written = try render(mod: mod, options: options, maximumFrames: maximumFrames) { buffers, count, rendered in
             for channel in 0..<channelCount {
                 let offset = channel * buffers.capture.frameCapacity
@@ -148,7 +168,7 @@ public enum ChannelStemRenderer {
         for writer in writers { try writer.finish() }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(report).write(to: staging.appendingPathComponent("manifest.json"), options: .withoutOverwriting)
+        try writeManifest(encoder.encode(report), to: staging.appendingPathComponent("manifest.json"))
         try Task.checkCancellation()
         try publish(staging, to: destination)
         published = true
@@ -163,11 +183,12 @@ public enum ChannelStemRenderer {
         progress(0)
         let staging = destination.deletingLastPathComponent()
             .appendingPathComponent(".savage-stems-\(UUID().uuidString)", isDirectory: true)
-        guard mkdir(staging.path, 0o700) == 0 else { throw posixError() }
+        try createStagingDirectory(staging)
         var published = false
         defer { if !published { try? FileManager.default.removeItem(at: staging) } }
         let writer = try StreamingFloatWAVWriter(url: staging.appendingPathComponent("Mix.wav"),
                                                 sampleRate: UInt32(options.sampleRate))
+        defer { writer.close() }
         var peak: Float = 0
         let rendered = try render(mod: mod, options: options, maximumFrames: maximumFrames) { buffers, count, frames in
             for frame in 0..<count {
@@ -186,7 +207,7 @@ public enum ChannelStemRenderer {
                 "Stereo Float32 after tanh, without normalization. Mixer volume and the external LED output filter are not included."))
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(report).write(to: staging.appendingPathComponent("manifest.json"), options: .withoutOverwriting)
+        try writeManifest(encoder.encode(report), to: staging.appendingPathComponent("manifest.json"))
         try Task.checkCancellation()
         try publish(staging, to: destination)
         published = true
@@ -237,10 +258,30 @@ public enum ChannelStemRenderer {
         return (rendered, state.endReachedFrame <= rendered)
     }
 
+    private static func createStagingDirectory(_ directory: URL) throws {
+        #if os(Windows)
+        try WindowsFileOperations.createDirectoryExclusive(at: directory)
+        #else
+        guard mkdir(directory.path, 0o700) == 0 else { throw posixError() }
+        #endif
+    }
+
+    private static func writeManifest(_ data: Data, to destination: URL) throws {
+        #if os(Windows)
+        try WindowsFileOperations.createExclusive(data, at: destination)
+        #else
+        try data.write(to: destination, options: .withoutOverwriting)
+        #endif
+    }
+
     // Exklusives Umbenennen schützt auch ein erst während des Exports neu
     // angelegtes Ziel. Linux löst renameat2 zur Laufzeit auf, damit ältere
     // libc-Versionen einen erklärbaren Fehler statt eines Ladefehlers liefern.
     private static func publish(_ source: URL, to destination: URL) throws {
+        #if os(Windows)
+        do { try WindowsFileOperations.publish(source, to: destination) }
+        catch CocoaError.fileWriteFileExists { throw ChannelStemExportError.destinationExists }
+        #else
         let result: Int32
         #if canImport(Darwin)
         result = renamex_np(source.path, destination.path, UInt32(RENAME_EXCL))
@@ -260,9 +301,12 @@ public enum ChannelStemRenderer {
             if errno == EEXIST { throw ChannelStemExportError.destinationExists }
             throw posixError()
         }
+        #endif
     }
 
+    #if !os(Windows)
     private static func posixError() -> POSIXError { POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+    #endif
 }
 
 private final class StemRenderBuffers {
@@ -285,19 +329,29 @@ private final class StemRenderBuffers {
 }
 
 final class StreamingFloatWAVWriter {
+    #if os(Windows)
+    private let handle: WindowsFileHandle
+    #else
     private let handle: FileHandle
+    #endif
     private let sampleRate: UInt32
     private var frames: UInt64 = 0
 
     init(url: URL, sampleRate: UInt32) throws {
+        #if os(Windows)
+        handle = try WindowsFileOperations.createExclusiveFile(at: url)
+        #else
         let descriptor = open(url.path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
         guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        #endif
         self.sampleRate = sampleRate
         try handle.write(contentsOf: header(frames: 0))
     }
 
-    deinit { try? handle.close() }
+    deinit { close() }
+
+    func close() { try? handle.close() }
 
     func append(left: UnsafePointer<Float>, right: UnsafePointer<Float>, frames count: Int, gain: Float) throws {
         guard count >= 0, frames + UInt64(count) <= (UInt64(UInt32.max) - 50) / 8 else {

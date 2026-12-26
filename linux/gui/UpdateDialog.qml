@@ -8,6 +8,9 @@ Dialog {
     required property color secondary
     required property real fontScale
     required property var updates
+    property bool restartAvailable: false
+    property bool writing: false
+    property bool playing: false
     objectName: "updateDialog"
     anchors.centerIn: parent
     modal: true
@@ -52,10 +55,36 @@ Dialog {
             }
         }
     }
+    Dialog {
+        id: restartConfirmation
+        anchors.centerIn: parent
+        modal: true
+        width: Math.min(380, dialog.width - 24)
+        title: qsTr("Jetzt neu starten?")
+        standardButtons: Dialog.Yes | Dialog.No
+        Label {
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: dialog.playing ? qsTr("Der Neustart beendet die Wiedergabe. Fortfahren?")
+                                 : qsTr("Die neue Version von Savage Mod Player starten?")
+        }
+        onAccepted: if (!dialog.writing && !updates.busy && updates.installed) updates.restart()
+    }
     footer: DialogButtonBox {
         FormButton {
+            objectName: "restartUpdateButton"
+            text: qsTr("Jetzt neu starten")
+            visible: dialog.restartAvailable && updates.installed
+            enabled: !dialog.writing && !updates.busy
+            ToolTip.visible: hovered
+            ToolTip.text: dialog.writing ? qsTr("Warte, bis der Export abgeschlossen ist.")
+                                         : qsTr("Die installierte Version öffnen")
+            onClicked: restartConfirmation.open()
+        }
+        FormButton {
             objectName: "cancelUpdateButton"
-            text: updates.busy ? qsTr("Abbrechen") : qsTr("Schließen")
+            text: updates.busy ? qsTr("Abbrechen") : (dialog.restartAvailable && updates.installed
+                  ? qsTr("Beim nächsten Start") : qsTr("Schließen"))
             onClicked: updates.busy ? updates.cancel() : dialog.close()
         }
         FormButton {

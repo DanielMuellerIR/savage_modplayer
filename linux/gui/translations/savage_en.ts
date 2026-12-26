@@ -531,6 +531,20 @@ Standalone Swift playback engine · WTFPL</translation>
     <context>
         <name>Main</name>
         <message>
+            <source>%1 Sekunden zurück</source>
+            <translation>Back %1 seconds</translation>
+        </message>
+        <message>
+            <source>%1 Sekunden vor</source>
+            <translation>Forward %1 seconds</translation>
+        </message>
+    <message><source>&amp;Datei</source><translation>&amp;File</translation></message>
+    <message><source>&amp;Wiedergabe</source><translation>&amp;Playback</translation></message>
+    <message><source>Da&amp;rstellung</source><translation>&amp;View</translation></message>
+    <message><source>&amp;Sammlung</source><translation>&amp;Collection</translation></message>
+    <message><source>E&amp;xport</source><translation>E&amp;xport</translation></message>
+    <message><source>&amp;Hilfe</source><translation>&amp;Help</translation></message>
+        <message>
             <source>%1 von %2 indiziert</source>
             <translation>%1 of %2 indexed</translation>
         </message>
@@ -1616,6 +1630,34 @@ Esc                       Leave search</translation>
     <context>
         <name>UpdateDialog</name>
         <message>
+            <source>Jetzt neu starten?</source>
+            <translation>Restart now?</translation>
+        </message>
+        <message>
+            <source>Jetzt neu starten</source>
+            <translation>Restart now</translation>
+        </message>
+        <message>
+            <source>Der Neustart beendet die Wiedergabe. Fortfahren?</source>
+            <translation>Restarting stops playback. Continue?</translation>
+        </message>
+        <message>
+            <source>Die neue Version von Savage Mod Player starten?</source>
+            <translation>Launch the new version of Savage Mod Player?</translation>
+        </message>
+        <message>
+            <source>Warte, bis der Export abgeschlossen ist.</source>
+            <translation>Wait for the export to finish.</translation>
+        </message>
+        <message>
+            <source>Die installierte Version öffnen</source>
+            <translation>Open the installed version</translation>
+        </message>
+        <message>
+            <source>Beim nächsten Start</source>
+            <translation>On next launch</translation>
+        </message>
+        <message>
             <source>Abbrechen</source>
             <translation>Cancel</translation>
         </message>
@@ -1800,6 +1842,14 @@ Esc                       Leave search</translation>
     </context>
     <context>
         <name>DesktopBridge</name>
+    <message>
+        <source>Die Wiedergabe-Engine ist mit dieser Player-Version nicht kompatibel.</source>
+        <translation>The playback engine is incompatible with this version of the player.</translation>
+    </message>
+    <message>
+        <source>Die Prozessgruppe für die Wiedergabe-Engine konnte nicht gestartet werden (%1).</source>
+        <translation>Could not start the process group for the playback engine (%1).</translation>
+    </message>
         <message>
             <source>Sammlung importieren</source>
             <translation>Import Collection</translation>
@@ -1835,6 +1885,14 @@ Esc                       Leave search</translation>
     </context>
     <context>
         <name>DesktopMain</name>
+        <message>
+            <source>Starte die neue Version über das Startmenü.</source>
+            <translation>Launch the new version from the Start menu.</translation>
+        </message>
+    <message>
+        <source>Player und Engine mit einem leeren Testprofil starten</source>
+        <translation>Start the player and engine with an empty test profile</translation>
+    </message>
         <message>
             <source>Ansicht für eine Headless-Prüfaufnahme</source>
             <translation>View for a headless screenshot</translation>

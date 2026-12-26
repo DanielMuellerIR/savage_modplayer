@@ -11,6 +11,7 @@ Item {
     property int contextRow: 0
     property int currentRow: 0
     property bool dark: true
+    property string fontFamily: "monospace"
     readonly property real fontSize: needsScroll ? 11 : 12
     property var markerRows: []
     property var muted: []
@@ -41,6 +42,10 @@ Item {
     onChannelsChanged: painting.requestPaint()
     onCurrentRowChanged: follow()
     onDarkChanged: painting.requestPaint()
+    onFontFamilyChanged: {
+        painting.requestPaint();
+        numbers.requestPaint();
+    }
     onMarkerRowsChanged: {
         painting.requestPaint();
         numbers.requestPaint();
@@ -92,7 +97,7 @@ Item {
                     let c = getContext("2d");
                     c.reset();
                     c.translate(-scroller.contentX, -scroller.contentY);
-                    c.font = "600 " + grid.fontSize + "px monospace";
+                    c.font = "600 " + grid.fontSize + "px " + grid.fontFamily;
                     c.textBaseline = "middle";
                     let first = Math.max(0, Math.floor(scroller.contentY / grid.rowHeight)), end = Math.min(grid.rows.length, Math.ceil((scroller.contentY + height) / grid.rowHeight));
                     for (let r = first; r < end; ++r) {
@@ -171,7 +176,7 @@ Item {
                 onPaint: {
                     let c = getContext("2d");
                     c.reset();
-                    c.font = "600 " + (grid.fontSize - 1) + "px monospace";
+                    c.font = "600 " + (grid.fontSize - 1) + "px " + grid.fontFamily;
                     c.fillStyle = grid.dark ? "#9eb3c2" : "#0055b5";
                     c.textAlign = "center";
                     c.textBaseline = "middle";

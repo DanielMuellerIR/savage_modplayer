@@ -49,6 +49,7 @@ jobs:
             | python3 scripts/select-update-releases.py > selected-releases.json
           printf 'MACOS_TAG=%s\n' "$(jq -er .macos selected-releases.json)" >> "$GITHUB_ENV"
           printf 'LINUX_TAG=%s\n' "$(jq -er .linux selected-releases.json)" >> "$GITHUB_ENV"
+          printf 'WINDOWS_TAG=%s\n' "$(jq -er .windows selected-releases.json)" >> "$GITHUB_ENV"
 
       - name: Configure Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
@@ -94,7 +95,33 @@ jobs:
               NOTES_DE_ARG=(--notes-de linux-update/notes.de.txt)
             fi
           fi
-          python3 scripts/linux-update-manifest.py "linux-update/$archive" site/linux/stable.json --notes linux-update/notes.txt "${NOTES_DE_ARG[@]}" --version "${LINUX_TAG#v}"
+          python3 scripts/linux-update-manifest.py "linux-update/$archive" site/linux/stable.json --notes linux-update/notes.txt ${NOTES_DE_ARG[@]+"${NOTES_DE_ARG[@]}"} --version "${LINUX_TAG#v}"
+
+      - name: Prepare Windows update manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="savage-mod-player-${WINDOWS_TAG#v}-windows-x64.zip"
+          mkdir -p windows-update site/windows
+          gh release download "$WINDOWS_TAG" -R "$GITHUB_REPOSITORY" --pattern "$archive" --dir windows-update
+          gh release view "$WINDOWS_TAG" -R "$GITHUB_REPOSITORY" --json body --jq .body > windows-update/notes.txt
+          git fetch --no-tags --depth=1 origin "refs/tags/${WINDOWS_TAG}"
+          git show FETCH_HEAD:RELEASE_NOTES.de.md > windows-update/history.de.md || : > windows-update/history.de.md
+          python3 - "${WINDOWS_TAG#v}" <<'PYTHON'
+          from pathlib import Path
+          import re, sys
+          history = Path("windows-update/history.de.md").read_text(encoding="utf-8")
+          prefix = "Savage Mod Player " + sys.argv[1]
+          notes = Path("windows-update/notes.de.txt")
+          notes.write_text("", encoding="utf-8")
+          for part in re.split(r"\n\s*\n", history.strip()):
+              text = part.strip()
+              if text == prefix or text.startswith((prefix + " ", prefix + "\n")):
+                  notes.write_text(text + "\n", encoding="utf-8")
+                  break
+          PYTHON
+          python3 windows/update-manifest.py "windows-update/$archive" site/windows/stable.json \
+            --version "${WINDOWS_TAG#v}" --notes windows-update/notes.txt --notes-de windows-update/notes.de.txt
 
       # Paketmanifeste und Compiler laufen ohne den privaten Update-Schlüssel.
       - name: Prepare pinned Sparkle tools
@@ -126,6 +153,7 @@ jobs:
           printf '%s' "$private_key" | "$signer" --ed-key-file - \
             --disable-signing-warning site/appcast.xml
           printf '%s' "$private_key" | "$signer" --ed-key-file - -p site/linux/stable.json > site/linux/stable.json.sig
+          printf '%s' "$private_key" | "$signer" --ed-key-file - -p site/windows/stable.json > site/windows/stable.json.sig
           unset private_key
           NOTES_DE_ARG=()
           if [[ -s linux-update/notes.de.txt ]]; then
@@ -133,7 +161,11 @@ jobs:
           fi
           python3 scripts/linux-update-manifest.py \
             "linux-update/savage-mod-player-${LINUX_TAG#v}-linux-x86_64.tar.gz" site/linux/stable.json \
-            --notes linux-update/notes.txt "${NOTES_DE_ARG[@]}" --version "${LINUX_TAG#v}" --verify
+            --notes linux-update/notes.txt ${NOTES_DE_ARG[@]+"${NOTES_DE_ARG[@]}"} --version "${LINUX_TAG#v}" --verify
+          python3 windows/update-manifest.py \
+            "windows-update/savage-mod-player-${WINDOWS_TAG#v}-windows-x64.zip" site/windows/stable.json \
+            --version "${WINDOWS_TAG#v}" --notes windows-update/notes.txt --notes-de windows-update/notes.de.txt \
+            --verify --public-key config/sparkle-public-key.txt
           xmllint --noout site/appcast.xml
           dmg=(update/*.dmg)
           .build/verify-sparkle-feed site/appcast.xml .build/sparkle-release/Info.plist "${dmg[0]}"

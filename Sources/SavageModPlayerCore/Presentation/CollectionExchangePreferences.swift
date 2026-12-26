@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(CoreFoundation)
 import CoreFoundation
+#endif
 
 // Nur ausdrücklich benannte Schlüssel gehören zur Übernahme. Abwesende Werte
 // bleiben abwesend; registrierte Standardwerte werden nicht als Original gespeichert.
@@ -72,9 +74,17 @@ public enum CollectionExchangeSoundPreferences {
                   number.doubleValue == 0 || number.doubleValue == 1 else { throw CollectionExchangeError.invalidLocalState }
             return number.boolValue
         }
+        func isBoolean(_ number: NSNumber) -> Bool {
+            #if canImport(CoreFoundation)
+            return CFGetTypeID(number) == CFBooleanGetTypeID()
+            #else
+            // Die Windows-Foundation liefert für JSON-Bool einen eigenen NSNumber-Typ.
+            return type(of: number) == type(of: NSNumber(value: true))
+            #endif
+        }
         var separation = 0.8
         if let value = values[prefix + "stereoSeparation"] {
-            guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+            guard let number = value as? NSNumber, !isBoolean(number),
                   number.doubleValue.isFinite, (0...1).contains(number.doubleValue) else { throw CollectionExchangeError.invalidLocalState }
             separation = number.doubleValue
         }

@@ -1,5 +1,8 @@
 #include <QCoreApplication>
 #include "VideoRenderer.h"
+#ifdef Q_OS_WIN
+#include "WindowsGui.h"
+#endif
 #include <QFile>
 #include <QFontDatabase>
 #include <QImage>
@@ -203,12 +206,33 @@ int renderVideo(const QString &path) {
         const int width = options["width"].toInt(), height = options["height"].toInt(), fps = options["framesPerSecond"].toInt();
         const quint64 audioFrames = manifest["audioFrameCount"].toVariant().toULongLong();
         if (width<320 || width>1920 || height<180 || height>1080 || width%2 || height%2 || !QList<int>{24,25,30,60}.contains(fps) || audioFrames==0 || audioFrames>quint64(3600)*48000) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "Ungültige Videooptionen").toStdString());
-        auto executable=QStandardPaths::findExecutable("ffmpeg"); if (executable.isEmpty()) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "FFmpeg fehlt").toStdString());
-        QProcess encoder; encoder.setStandardOutputFile(QProcess::nullDevice()); encoder.setStandardErrorFile(QProcess::nullDevice());
+#ifdef Q_OS_WIN
+        // Nur den geprüften Encoder des Pakets ausführen, nie aus dem Arbeitsverzeichnis.
+        // Das Windows-Paket nutzt den Softwareencoder seines LGPL-FFmpeg-Baus.
+        const auto codec = QStringLiteral("libopenh264");
+        const auto executable = QStandardPaths::findExecutable("ffmpeg.exe", {QCoreApplication::applicationDirPath()});
+#else
+        const auto codec = QStringLiteral("libx264");
+        const auto executable = QStandardPaths::findExecutable("ffmpeg");
+#endif
+        if (executable.isEmpty()) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "FFmpeg fehlt").toStdString());
+#ifdef Q_OS_WIN
+        // Unter Windows kann die Engine den Renderer ohne Destruktoren beenden.
+        // Der eigene Job gibt auch dann die offene MOV-Datei des Encoders frei.
+        savage::windows::EngineJob encoderJob;
+#endif
+        QProcess encoder; encoder.setStandardOutputFile(QProcess::nullDevice()); encoder.setProcessChannelMode(QProcess::ForwardedErrorChannel);
         const double bits=options["quality"].toString()=="compact"?.08:.16;
         // FFmpeg darf für die hochauflösende Encoder-Zeitbasis keine Bilder
         // duplizieren; der MOV-Abschluss erwartet genau ein Bild je Schritt.
-        encoder.start(executable, {"-v","error","-nostdin","-n","-f","rawvideo","-pixel_format","bgra","-video_size",QString("%1x%2").arg(width).arg(height),"-framerate",QString::number(fps),"-i","pipe:0","-i",manifest["audioPath"].toString(),"-map","0:v:0","-map","1:a:0","-c:v","libx264","-bf","0","-pix_fmt","yuv420p","-b:v",QString::number(std::clamp(int(width*height*fps*bits),600000,24000000)),"-fps_mode","passthrough","-enc_time_base:v","1:48000","-video_track_timescale","48000","-movie_timescale","48000","-c:a","pcm_f32le",manifest["outputPath"].toString()});
+        const QStringList encoderArguments{"-v","error","-nostdin","-n","-f","rawvideo","-pixel_format","bgra","-video_size",QString("%1x%2").arg(width).arg(height),"-framerate",QString::number(fps),"-i","pipe:0","-i",manifest["audioPath"].toString(),"-map","0:v:0","-map","1:a:0","-c:v",codec,"-bf","0","-pix_fmt","yuv420p","-b:v",QString::number(std::clamp(int(width*height*fps*bits),600000,24000000)),"-fps_mode","passthrough","-enc_time_base:v","1:48000","-video_track_timescale","48000","-movie_timescale","48000","-c:a","pcm_f32le",manifest["outputPath"].toString()};
+#ifdef Q_OS_WIN
+        QString startError;
+        if (!encoderJob.start(encoder, executable, startError, encoderArguments))
+            throw std::runtime_error(("FFmpeg: " + startError).toStdString());
+#else
+        encoder.start(executable, encoderArguments);
+#endif
         if (!encoder.waitForStarted(5000)) throw std::runtime_error(QCoreApplication::translate("VideoRenderer", "FFmpeg startet nicht").toStdString());
         const quint32 step=48000/fps, frames=quint32((audioFrames+step-1)/step);
         QImage image(width,height,QImage::Format_ARGB32); int loaded=-1; QJsonArray notes;

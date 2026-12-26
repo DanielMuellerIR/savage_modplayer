@@ -399,7 +399,7 @@ enum ITOpenMPTExtensionParser {
         // Diese Songfelder sind höchstens UInt32 breit (OpenMPT Load_it.cpp).
         // Größere Payloads könnten beim bisherigen Int-Cast negativ werden.
         switch id {
-        case "..TD", "DTFR", ".BPR", ".MPR", "...C", ".APS", "VTSV", "..PR":
+        case "..TD", "DTFR", ".BPR", ".MPR", "...C", "..MT", ".MMP", ".VWC", "VWSL", ".APS", "VTSV", "..PR":
             guard (1...4).contains(payload.count) else {
                 throw ITParser.ParserError.invalidExtension(PresentationLanguage.current.text(
                     "ungueltige Zahlgroesse fuer \(id)",

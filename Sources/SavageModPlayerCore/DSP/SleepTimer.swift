@@ -3,6 +3,8 @@ import Foundation
 import Darwin
 #elseif canImport(Glibc)
 import Glibc
+#elseif os(Windows)
+import WinSDK
 #endif
 
 enum SleepTimerClock {
@@ -10,6 +12,9 @@ enum SleepTimerClock {
     static func now() -> UInt64 {
         #if canImport(Darwin)
         return clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)
+        #elseif os(Windows)
+        // GetTickCount64 zählt Standby mit. Das Ausblenden selbst läuft samplegenau.
+        return GetTickCount64() * 1_000_000
         #else
         var value = timespec()
         guard clock_gettime(CLOCK_BOOTTIME, &value) == 0 else { return 0 }

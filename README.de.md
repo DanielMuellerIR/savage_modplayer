@@ -7,15 +7,16 @@
 **🌐 Sprache / Language:** [English](README.md) · [Deutsch](README.de.md)
 
 <p align="center">
-  <strong>Tracker-Player für macOS, Linux und iPhone für MOD, S3M, XM und IT — mit unabhängiger Swift-Replay-Engine.</strong>
+  <strong>Tracker-Player für macOS, Linux, Windows und iPhone für MOD, S3M, XM und IT — mit unabhängiger Swift-Replay-Engine.</strong>
 </p>
 
-Ein eigenständiger Tracker-Modul-Player mit Desktop-Apps für macOS und Linux sowie einer nativen iOS-App:
+Ein eigenständiger Tracker-Modul-Player mit Desktop-Apps für macOS, Linux und Windows sowie einer nativen iOS-App:
 
 1. **Native macOS App (`Savage Mod Player.app`)** — SwiftUI-Desktop-Anwendung mit `AVAudioEngine`, `AVAudioSourceNode`, echten Echtzeit-Oszilloskopen und Pegel-Metern. Sie spielt ProTracker- und Multichannel-MODs (6/8/… Kanäle, u. a. `6CHN`/`8CHN`/`FLT8`), 15-Sample-Soundtracker-Module, **ScreamTracker 3 (`.s3m`)**, **FastTracker II (`.xm`)** und **Impulse Tracker (`.it`)** — und bringt ein **Quick-Look-Plugin** mit: Leertaste auf einer `.mod`/`.s3m`/`.xm`/`.it` im Finder öffnet eine abspielbare Audio-Vorschau.
 2. **Native iPhone-App (`ios/`)** — SwiftUI-App auf derselben Replay-Engine. Sie spielt bei gesperrtem Bildschirm weiter, lässt sich über Sperrbildschirm und Kopfhörer bedienen, zeigt die Bibliothek als echten Ordnerbaum und nimmt ganze Sammlungsordner auf einen Rutsch auf — ZIP-Archive inklusive, die sie selbst auspackt. Verteilt wird sie per Sideload mit eigenem Developer-Team.
 3. **Linux-Desktop-App (`savage-mod-player`)** — Qt-6-Oberfläche nach der macOS-Vorlage, mit demselben Swift-Wiedergabekoordinator. Voll- und Kompaktansicht, Themes, Tracker, Notenregen, Sammlung und Exporte stehen auch unter Linux bereit. [Bau und Plattformgrenzen](docs/linux-gui.md).
-4. **HTML5-Bonusplayer (`savage-mod-player.html`)** — Eine winzige einzelne HTML-Datei (unter 60 KB), die ohne Webserver direkt per Doppelklick aus dem Dateisystem funktioniert. Sie konzentriert sich bewusst auf klassische 4-Kanal-ProTracker-MODs.
+4. **Windows 11 x64** — dieselbe Qt-Oberfläche wie unter Linux mit WASAPI-Ausgabe, Medientasten, Bibliothek, Export und CLI. Das Setup installiert nur für das aktuelle Konto. [Bau, Installation und Updates](windows/README.md).
+5. **HTML5-Bonusplayer (`savage-mod-player.html`)** — Eine winzige einzelne HTML-Datei (unter 60 KB), die ohne Webserver direkt per Doppelklick aus dem Dateisystem funktioniert. Sie konzentriert sich bewusst auf klassische 4-Kanal-ProTracker-MODs.
 
 **Kein libopenmpt-Wrapper:** Die nativen Apps parsen, sequenzieren, synthetisieren und mischen MOD/S3M/XM/IT selbst in Swift. Sie binden weder `libopenmpt`, `libxmp`, `libmodplug`, DUMB noch eine andere Modul-Replay-Library ein. `openmpt123` dient ausschließlich als optionale externe Referenz bei Entwicklung und Tests.
 
@@ -57,7 +58,7 @@ Falls keine Vorschau erscheint:
 
 ## Funktionsumfang
 
-**Vollständige Lokalisierung auf Deutsch und Englisch.** Die Apps für macOS, iOS und Linux sowie Quick Look folgen den Spracheinstellungen des Systems. Der eigenständige Webplayer richtet sich nach der Browsersprache. Das Kommandozeilenprogramm bietet Hilfe in beiden Sprachen und berücksichtigt `LC_ALL`, `LC_MESSAGES` oder `LANG`, sofern gesetzt.
+**Vollständige Lokalisierung auf Deutsch und Englisch.** Die Apps für macOS, iOS, Windows und Linux sowie Quick Look folgen den Spracheinstellungen des Systems. Der eigenständige Webplayer richtet sich nach der Browsersprache. Das Kommandozeilenprogramm bietet Hilfe in beiden Sprachen und berücksichtigt `LC_ALL`, `LC_MESSAGES` oder `LANG`, sofern gesetzt.
 
 - **Unabhängige native Replay-Engine**: projekteigene Swift-Parser, Sequencer, Instrument-/Voice-Engines, Effekte, Filter, Resampling und Mixer. Hinter der Oberfläche steckt kein fremder Modul-Decoder.
 - **Formatvielfalt (macOS-App)**: ProTracker-MOD, Multichannel-MOD (`xCHN`/`xxCH`/`CD81`/`OKTA`/`FLT8`), 15-Sample-Soundtracker, ScreamTracker 3 (`.s3m`), FastTracker II (`.xm`) und Impulse-Tracker-Dateien bis `cmwt=0x0216` (`.it`) im Sample- oder Instrument-Modus. IT unterstützt 64 Pattern-Kanäle, einen vorallozierten 256-Voice-NNA-Pool, komprimierte 8-/16-Bit-Mono-/Stereo-Samples, Hüllkurven, Filter, Effekte und Sustain-Loops. Der HTML5-Player bleibt bewusst kompakt und spielt 4-Kanal-MODs.
@@ -84,7 +85,7 @@ Falls keine Vorschau erscheint:
 - **Sammlungen übertragen**: macOS und iPhone/iPad exportieren und importieren Playlists, Favoriten, Songstellen und Klang-Einstellungen als `.savagecollection`-Dateien. Am Mac öffnet **Sammlung → Sammlung übertragen…** den Dialog, auf iPhone/iPad **Sammlung übertragen** im Bibliotheksmenü. Lokale Titelzuordnungen prüfen, fehlende Titel zuordnen oder überspringen und Konflikte vor der Übernahme entscheiden. Musik, Lautstärke, laufende Timer und Warteschlange bleiben lokal. Unterbrochene Übernahmen werden vor dem Öffnen der Sammlung wiederhergestellt. [Formatdetails](docs/collection-exchange.md). **Sammlung → Sammlung abgleichen…** am Mac beziehungsweise **Sammlung abgleichen** in den iPhone/iPad-Einstellungen öffnet Einrichtung, Status, Titelzuordnung und Konfliktentscheidungen. Das macOS-Release 1.6.52 enthält CloudKit-Unterstützung; der Abgleich beginnt erst nach dem Einschalten und Bestätigen der ersten Titelzuordnung. Playlists, Favoriten, Songstellen und Klang-Einstellungen nutzen deine private iCloud-Datenbank. Musikdateien und Lautstärke bleiben auf dem jeweiligen Gerät. Synthetische Mac-/iPhone-Rundwege sowie Konflikt- und Löschprüfungen bestehen in Entwicklung und Produktion. Selbst gebaute Versionen lassen den Cloud-Zugriff ausgeschaltet, solange kein geprüftes CloudKit-Profil angegeben wird. [Abgleich und Voraussetzungen](docs/collection-sync.md).
 - **Komplette Tastatursteuerung (macOS-App)**: Leertaste für Play/Pause, Pfeiltasten links/rechts für Song-Positionen, Pfeiltasten oben/unten für Song-Wechsel in der Playlist.
 
-### Gespeicherte Playlists und Als Nächstes (macOS und Linux)
+### Gespeicherte Playlists und Als Nächstes (macOS, Linux und Windows)
 
 **Playlists…** in der Seitenleiste speichert die aktuell sichtbaren Titel als
 benannte Liste. Der Dialog öffnet Listen und erlaubt Umbenennen, Umsortieren und
@@ -100,7 +101,7 @@ Archivmitglieder, auch in verschachtelten Archiven. Diese Quellen müssen verfü
 bleiben. Fehlende Titel bleiben gespeichert und werden beim Öffnen gemeldet.
 Gleichnamige Dateien in verschiedenen Ordnern haben getrennte Favoriten. Alte
 Favoriten werden beim Auffinden übernommen; mehrdeutige Namen brauchen einen neuen
-Stern. Gespeicherte Playlists und die Warteschlange stehen unter macOS und Linux bereit.
+Stern. Gespeicherte Playlists und die Warteschlange stehen unter macOS, Linux und Windows bereit.
 
 ### Sample-Inspektor (Mac/iPhone/iPad)
 
@@ -219,7 +220,7 @@ werden vor der entsprechenden Pufferallokation abgelehnt.
 | Parser | `ModuleLoader` plus projekteigene MOD-/S3M-/XM-/IT-Parser (`SavageModPlayerCore`) | `modplayer.js` |
 | DSP / Mixer | Projekteigener Sequencer und DSP via `AVAudioSourceNode`, bis 64 logische Kanäle / 256 IT-Voices | `mod-player-worklet.js` (AudioWorklet) |
 | UI | SwiftUI + Canvas (`Sources/SavageModPlayerApp` auf macOS, `ios/SavageModPlayer` auf iOS) | Vanilla JS + CSS Grid |
-| Archive | `.zip` überall über den projekteigenen `ZipArchiveReader`; `.7z` nur auf macOS und Linux über `bsdtar` | — |
+| Archive | `.zip` überall über den projekteigenen `ZipArchiveReader`; `.7z` über `bsdtar` auf macOS und Linux, über libarchive auf Windows | — |
 | Bibliothek | `SavageModPlayerCore/Library` (Index, Import, Zurücksetzen) — von der iPhone-App genutzt | — |
 | Quick Look | `quicklook/PreviewProvider.swift` (Appex, WAV-Offline-Render) | — |
 
@@ -335,6 +336,30 @@ nächsten Titel, `b` oder Pfeil links zurück, `q` beendet. Ohne Terminal (Pipe,
 Cron, CI) läuft die Wiedergabe durch, sofern keine Linux-Mediensteuerung genutzt
 wird. Ctrl-C schließt die Audio-Ausgabe
 und endet mit Exit-Code 130.
+
+#### Windows 11 x64
+
+Das Setup legt im Startmenü „Savage Mod Player“ an. Im Explorer kannst du
+über „Öffnen mit“ MOD-, S3M-, XM- und IT-Dateien an den Player senden.
+Die Standardzuordnung bleibt erhalten. Die CLI liegt neben dem Starter in
+`%LOCALAPPDATA%\Programs\SavageModPlayer`. Mit `savage-cli.exe --help` siehst
+du die Optionen. Alternativ lässt sich das vollständig entpackte ZIP starten.
+
+Für die Übertragung zu anderen Geräten gibt es `.savagecollection`. Musikdateien
+werden separat benötigt. CloudKit-Synchronisierung und Quick Look sind unter
+Windows nicht verfügbar.
+
+Für integrierte Updates installiere die Datei mit der Endung `-windows-x64-setup.exe`
+aus den [GitHub-Releases](https://github.com/DanielMuellerIR/savage_modplayer/releases).
+Auf Windows 11 ARM64 läuft derselbe x64-Bau über Prism. Das Setup hat noch
+keine Windows-Herausgebersignatur. Die App prüft die signierte Updatebeschreibung
+und die Prüfsumme des Downloads. Im Hilfemenü kannst du jederzeit nach Updates
+suchen. Die tägliche Prüfung lässt sich in den Einstellungen abschalten.
+Die portable ZIP-Version hat keinen automatischen Updater.
+
+Wer 1.6.73 installiert hat, schließt und deinstalliert den Player einmalig
+vor dem neuen Setup. Bibliothek und Einstellungen bleiben erhalten.
+[Windows-Anleitung und Prüfgrenzen](windows/README.md)
 
 #### Linux
 

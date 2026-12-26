@@ -86,7 +86,7 @@ try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, option
 
 
 class ReleaseSelectionTests(unittest.TestCase):
-    def run_selection(self, *, draft=False, prerelease=False, tag="v1.6.32", linux=True):
+    def run_selection(self, *, draft=False, prerelease=False, tag="v1.6.32", linux=True, windows=True, sources=True):
         workflow = (ROOT / ".github/workflows/publish-appcast.yml").read_text()
         step = workflow.split("- name: Select current stable releases by platform\n", 1)[1].split("\n      - name:", 1)[0]
         body = step.split("        run: |\n", 1)[1]
@@ -99,6 +99,11 @@ class ReleaseSelectionTests(unittest.TestCase):
             [{"tag_name": "v1.6.32", "draft": False, "prerelease": False,
               "assets": [{"name": "savage-mod-player-1.6.32-linux-x86_64.tar.gz", "state": "uploaded"}] if linux else []}],
         ]
+        if windows:
+            releases[1].append({"tag_name": "v1.6.31", "draft": False, "prerelease": False,
+                                "assets": [{"name": "savage-mod-player-1.6.31-windows-x64" + suffix + checksum,
+                                            "state": "uploaded"} for suffix in (".zip", "-setup.exe", "-sources.zip")
+                                           if sources or suffix != "-sources.zip" for checksum in ("", ".sha256")]})
         with tempfile.TemporaryDirectory(prefix="savage-release-selection-") as temporary:
             folder = Path(temporary)
             gh = folder / "gh"
@@ -120,7 +125,7 @@ class ReleaseSelectionTests(unittest.TestCase):
     def test_latest_stable_is_chosen_independently_per_platform(self):
         result, environment = self.run_selection()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(environment, ["MACOS_TAG=v1.6.33", "LINUX_TAG=v1.6.32"])
+        self.assertEqual(environment, ["MACOS_TAG=v1.6.33", "LINUX_TAG=v1.6.32", "WINDOWS_TAG=v1.6.31"])
 
     def test_draft_is_rejected(self):
         result, environment = self.run_selection(draft=True)
@@ -134,6 +139,16 @@ class ReleaseSelectionTests(unittest.TestCase):
 
     def test_missing_platform_is_rejected(self):
         result, environment = self.run_selection(linux=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(environment, [])
+
+    def test_missing_windows_release_does_not_replace_pages(self):
+        result, environment = self.run_selection(windows=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(environment, [])
+
+    def test_incomplete_windows_release_does_not_replace_pages(self):
+        result, environment = self.run_selection(sources=False)
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(environment, [])
 

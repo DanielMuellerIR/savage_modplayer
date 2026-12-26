@@ -1,10 +1,92 @@
 import Foundation
-#if canImport(Darwin)
+#if os(Windows)
+import Synchronization
+import WinSDK
+#elseif canImport(Darwin)
 import Darwin
 #elseif canImport(Glibc)
 import Glibc
 #endif
 
+/// Was der Nutzer waehrend der Wiedergabe angefordert hat.
+enum PlaybackKeyCommand: Equatable {
+    case togglePause
+    case nextTrack
+    case previousTrack
+    case quit
+}
+
+#if os(Windows)
+/// Windows liefert Ctrl-C und Ctrl-Break auf einem eigenen Thread.
+enum InterruptWatch {
+    private static let requested = Atomic(false)
+
+    private static let installed = SetConsoleCtrlHandler({ event in
+        switch event {
+        case DWORD(CTRL_C_EVENT), DWORD(CTRL_BREAK_EVENT):
+            request()
+            return true
+        default:
+            return false
+        }
+    }, true)
+
+    static func install() { _ = installed }
+    static func request() { requested.store(true, ordering: .relaxed) }
+    static var wasRequested: Bool { requested.load(ordering: .relaxed) }
+}
+
+/// Liest einzelne Ereignisse aus der Konsole. ReadConsoleInputW umgeht
+/// die Zeilen- und Echomodi von ReadConsole, sodass die Shell ihren Modus behält.
+final class TerminalKeyboard {
+    private let input: HANDLE
+
+    private init(input: HANDLE) {
+        self.input = input
+    }
+
+    static func makeIfInteractive() -> TerminalKeyboard? {
+        guard let input = GetStdHandle(STD_INPUT_HANDLE), input != INVALID_HANDLE_VALUE else { return nil }
+        var pending: DWORD = 0
+        guard GetNumberOfConsoleInputEvents(input, &pending) else { return nil }
+        return TerminalKeyboard(input: input)
+    }
+
+    func restore() {}
+
+    func waitForCommand(timeoutMilliseconds: Int32) -> PlaybackKeyCommand? {
+        guard WaitForSingleObject(input, DWORD(max(0, timeoutMilliseconds))) == WAIT_OBJECT_0 else { return nil }
+        var record = INPUT_RECORD()
+        var count: DWORD = 0
+        guard ReadConsoleInputW(input, &record, 1, &count),
+              count == 1, record.EventType == WORD(KEY_EVENT) else { return nil }
+        let key = record.Event.KeyEvent
+        guard key.bKeyDown == true else { return nil }
+        switch key.wVirtualKeyCode {
+        case WORD(VK_RIGHT): return .nextTrack
+        case WORD(VK_LEFT): return .previousTrack
+        default: break
+        }
+        guard let character = UInt8(exactly: key.uChar.UnicodeChar) else { return nil }
+        switch character {
+        case 0x03:
+            // Ohne ENABLE_PROCESSED_INPUT kommt Ctrl-C als Zeichen an.
+            InterruptWatch.request()
+            return .quit
+        case UInt8(ascii: " "), UInt8(ascii: "p"), UInt8(ascii: "P"):
+            return .togglePause
+        case UInt8(ascii: "n"), UInt8(ascii: "N"):
+            return .nextTrack
+        case UInt8(ascii: "b"), UInt8(ascii: "B"):
+            return .previousTrack
+        case UInt8(ascii: "q"), UInt8(ascii: "Q"):
+            return .quit
+        default:
+            return nil
+        }
+    }
+}
+#else
 // ============================================================================
 // TerminalKeyboard — einzelne Tastendruecke waehrend der Wiedergabe lesen.
 //
@@ -69,14 +151,6 @@ enum InterruptWatch {
 
     /// Kam seit dem Start ein Ctrl-C oder `kill`?
     static var wasRequested: Bool { interruptRequested != 0 }
-}
-
-/// Was der Nutzer waehrend der Wiedergabe angefordert hat.
-enum PlaybackKeyCommand: Equatable {
-    case togglePause
-    case nextTrack
-    case previousTrack
-    case quit
 }
 
 /// Liest einzelne Tasten von einem echten Terminal.
@@ -159,3 +233,4 @@ final class TerminalKeyboard {
         return byte
     }
 }
+#endif

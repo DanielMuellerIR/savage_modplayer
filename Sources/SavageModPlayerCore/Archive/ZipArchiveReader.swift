@@ -130,6 +130,12 @@ public enum ZipArchiveError: Error, LocalizedError {
 // MARK: - Reader
 
 public enum ZipArchiveReader {
+    #if os(Windows)
+    private typealias ArchiveFileHandle = WindowsFileHandle
+    #else
+    private typealias ArchiveFileHandle = FileHandle
+    #endif
+
 
     // MARK: Grenzen
 
@@ -301,7 +307,6 @@ public enum ZipArchiveReader {
         isCancelled: () -> Bool = { false }
     ) throws -> ExtractionResult {
         try limits.validated()
-        let fileManager = FileManager.default
         let handle = try openForReading(archive)
         defer { try? handle.close() }
 
@@ -314,11 +319,16 @@ public enum ZipArchiveReader {
             maxEntryCount: limits.maxEntryCount
         )
 
-        try fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
+        #if os(Windows)
+        let root = try WindowsFileOperations.standardizedURL(destination, isDirectory: true)
+        try WindowsFileOperations.createDirectories(at: root)
+        #else
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
         // Die Wurzel EINMAL aufloesen und danach nur noch diese Fassung
         // verwenden. Auf macOS ist z.B. /tmp ein Symlink auf /private/tmp —
         // ohne Aufloesung wuerde jeder spaetere Vergleich scheitern.
         let root = destination.standardizedFileURL.resolvingSymlinksInPath()
+        #endif
 
         var extractedFiles: [URL] = []
         var skippedEntries = 0
@@ -472,7 +482,11 @@ public enum ZipArchiveReader {
     /// `fstat` auf den offenen Deskriptor prueft danach am selben Objekt statt
     /// am Pfad — zwischen einer Pfadpruefung und dem Oeffnen liesse sich sonst
     /// tauschen.
-    private static func openForReading(_ archive: URL) throws -> FileHandle {
+    private static func openForReading(_ archive: URL) throws -> ArchiveFileHandle {
+        #if os(Windows)
+        do { return try WindowsFileOperations.openRegularFile(archive) }
+        catch { throw ZipArchiveError.cannotOpenArchive(archive.lastPathComponent) }
+        #else
         let descriptor = archive.withUnsafeFileSystemRepresentation { path -> Int32 in
             guard let path else { return -1 }
             return open(path, O_RDONLY | O_NONBLOCK)
@@ -493,6 +507,7 @@ public enum ZipArchiveReader {
         // die normalen Flags, damit sich der FileHandle wie ueblich verhaelt.
         _ = fcntl(descriptor, F_SETFL, 0)
         return FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        #endif
     }
 
     /// Sucht das EOCD, liest das Central Directory am Stueck und zerlegt es.
@@ -500,7 +515,7 @@ public enum ZipArchiveReader {
     /// praeparierter 64-MiB-Katalog nicht erst Hunderttausende Records samt
     /// Namens-Strings alloziert, bevor irgendwer das Limit prueft.
     private static func readCentralDirectory(
-        handle: FileHandle,
+        handle: ArchiveFileHandle,
         archiveName: String,
         maxEntryCount: Int
     ) throws -> [CentralRecord] {
@@ -615,7 +630,7 @@ public enum ZipArchiveReader {
         return records
     }
 
-    private static func centralDirectoryLocation(handle: FileHandle) throws -> (UInt32, UInt32, UInt16) {
+    private static func centralDirectoryLocation(handle: ArchiveFileHandle) throws -> (UInt32, UInt32, UInt16) {
         let fileSize = Int64(try handle.seekToEnd())
         guard fileSize >= 22 else { throw ZipArchiveError.notAZipArchive }
 
@@ -673,7 +688,7 @@ public enum ZipArchiveReader {
     /// Kopf genommen. Sie duerfen sich von den Angaben im Central Directory
     /// unterscheiden (viele Packer schreiben dort andere Extra-Felder), und wer
     /// die falschen Werte nimmt, landet mitten in den Daten.
-    private static func dataOffsetForEntry(handle: FileHandle, record: CentralRecord) throws -> UInt64 {
+    private static func dataOffsetForEntry(handle: ArchiveFileHandle, record: CentralRecord) throws -> UInt64 {
         let header = try readExactly(handle: handle, at: UInt64(record.localHeaderOffset), count: 30)
         guard readUInt32(header, 0) == signatureLocalFileHeader else {
             throw ZipArchiveError.corruptArchive(PresentationLanguage.current.text(
@@ -691,7 +706,7 @@ public enum ZipArchiveReader {
     /// aus dem Zielordner herausfuehren koennte. Bewusst ablehnen statt
     /// bereinigen: ein Archiv mit solchen Namen ist entweder kaputt oder
     /// boesartig, und in beiden Faellen will man es nicht auspacken.
-    private static func safeRelativeComponents(for name: String) throws -> [String] {
+    static func safeRelativeComponents(for name: String) throws -> [String] {
         guard !name.isEmpty else {
             throw ZipArchiveError.unsafeEntryPath(
                 PresentationLanguage.current.text("(leerer Name)", "(empty name)"))
@@ -707,7 +722,25 @@ public enum ZipArchiveReader {
         for component in components where component == ".." || component == "." {
             throw ZipArchiveError.unsafeEntryPath(name)
         }
+        #if os(Windows)
+        for part in components where !isWindowsFilename(part) {
+            throw ZipArchiveError.unsafeEntryPath(name)
+        }
+        #endif
         return components
+    }
+
+    // Win32 behandelt auch „NUL.mod“ als Gerät und „name:stream“ als
+    // alternativen Datenstrom. Abschließende Punkte/Leerzeichen erzeugen Aliase.
+    static func isWindowsFilename(_ part: String) -> Bool {
+        guard !part.isEmpty, part.last != ".", part.last != " ",
+              !part.utf16.contains(where: { $0 < 32 }),
+              part.rangeOfCharacter(from: CharacterSet(charactersIn: "<>:\"/\\|?*")) == nil else { return false }
+        let stem = part.prefix { $0 != "." }.trimmingCharacters(in: .whitespaces).uppercased()
+        if ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"].contains(stem) { return false }
+        if stem.count == 4, stem.hasPrefix("COM") || stem.hasPrefix("LPT"),
+           let digit = stem.last, "123456789¹²³".contains(digit) { return false }
+        return true
     }
 
     /// Erkennt "C:\…" bzw. "C:/…" — ein Windows-Laufwerk hat im Archiv nichts
@@ -720,8 +753,20 @@ public enum ZipArchiveReader {
 
     /// Baut die Ziel-URL, legt die Elternordner an und stellt sicher, dass das
     /// Ergebnis wirklich unterhalb der Wurzel liegt.
-    private static func prepareTargetURL(root: URL, components: [String], name: String) throws -> URL {
+    static func prepareTargetURL(root: URL, components: [String], name: String) throws -> URL {
         let target = components.reduce(root) { $0.appendingPathComponent($1) }
+        #if os(Windows)
+        guard try WindowsFileOperations.relativePath(of: target, under: root) != nil else {
+            throw ZipArchiveError.unsafeEntryPath(name)
+        }
+        let parent = target.deletingLastPathComponent()
+        do {
+            try WindowsFileOperations.rejectReparsePoints(in: parent)
+            try WindowsFileOperations.createDirectories(at: parent)
+        } catch CocoaError.fileReadInvalidFileName {
+            throw ZipArchiveError.unsafeEntryPath(name)
+        } catch { throw ZipArchiveError.writeFailed(parent.lastPathComponent) }
+        #else
         // Rein rechnerische Kontrolle (kann nach der Namenspruefung eigentlich
         // nicht mehr fehlschlagen — als zweites Netz trotzdem da).
         guard isInside(root: root, candidate: target.standardizedFileURL) else {
@@ -741,6 +786,7 @@ public enum ZipArchiveReader {
         guard isInside(root: root, candidate: resolvedParent) else {
             throw ZipArchiveError.unsafeEntryPath(name)
         }
+        #endif
         return target
     }
 
@@ -761,17 +807,22 @@ public enum ZipArchiveReader {
     private static func writeEntry(
         record: CentralRecord,
         dataOffset: UInt64,
-        from handle: FileHandle,
+        from handle: ArchiveFileHandle,
         to target: URL,
         limits: Limits,
         alreadyWritten: Int64,
         isCancelled: () -> Bool
     ) throws -> Int64 {
-        let fileManager = FileManager.default
         // O_EXCL: Die Zieldatei wird exklusiv NEU angelegt statt eine
         // vorhandene zu ueberschreiben. Zusammen mit der Pfad-Reservierung im
         // Aufrufer faengt das auch Kollisionen ab, die erst das Dateisystem
         // sieht (Case-/Normalisierungs-Varianten).
+        #if os(Windows)
+        let output: WindowsFileHandle
+        do { output = try WindowsFileOperations.createExclusiveFile(at: target) }
+        catch CocoaError.fileWriteFileExists { throw ZipArchiveError.duplicateEntryPath(record.name) }
+        catch { throw ZipArchiveError.writeFailed(target.lastPathComponent) }
+        #else
         let descriptor = open(target.path, O_WRONLY | O_CREAT | O_EXCL, 0o644)
         guard descriptor >= 0 else {
             throw errno == EEXIST
@@ -779,13 +830,20 @@ public enum ZipArchiveReader {
                 : ZipArchiveError.writeFailed(target.lastPathComponent)
         }
         let output = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        #endif
 
         var completed = false
         defer {
             try? output.close()
             // Kein halbfertiger Torso auf der Platte: bei Abbruch, Bombe oder
             // CRC-Fehler verschwindet die Datei wieder.
-            if !completed { try? fileManager.removeItem(at: target) }
+            if !completed {
+                #if os(Windows)
+                try? WindowsFileOperations.removeFile(at: target)
+                #else
+                try? FileManager.default.removeItem(at: target)
+                #endif
+            }
         }
 
         var checksum = ZipCRC32()
@@ -854,7 +912,7 @@ public enum ZipArchiveReader {
 
     /// Methode 0: unkomprimiert, also nur blockweise durchreichen.
     private static func copyStored(
-        from handle: FileHandle,
+        from handle: ArchiveFileHandle,
         byteCount: Int64,
         emit: (UnsafePointer<UInt8>, Int, Int64) throws -> Void,
         isCancelled: () -> Bool
@@ -916,7 +974,7 @@ public enum ZipArchiveReader {
     /// ausdruecklich verlangen.
 #if canImport(Compression)
     private static func inflate(
-        from handle: FileHandle,
+        from handle: ArchiveFileHandle,
         compressedSize: Int64,
         name: String,
         emit: (UnsafePointer<UInt8>, Int, Int64) throws -> Void,
@@ -994,7 +1052,7 @@ public enum ZipArchiveReader {
     }
 #else
     private static func inflate(
-        from handle: FileHandle,
+        from handle: ArchiveFileHandle,
         compressedSize: Int64,
         name: String,
         emit: (UnsafePointer<UInt8>, Int, Int64) throws -> Void,
@@ -1108,7 +1166,7 @@ public enum ZipArchiveReader {
 
     /// Liest exakt `count` Bytes ab `offset` — oder wirft. ZIP-Strukturen sind
     /// festlaengig, kurze Lesevorgaenge bedeuten immer ein kaputtes Archiv.
-    private static func readExactly(handle: FileHandle, at offset: UInt64, count: Int) throws -> Data {
+    private static func readExactly(handle: ArchiveFileHandle, at offset: UInt64, count: Int) throws -> Data {
         guard count > 0 else { return Data() }
         do {
             try handle.seek(toOffset: offset)

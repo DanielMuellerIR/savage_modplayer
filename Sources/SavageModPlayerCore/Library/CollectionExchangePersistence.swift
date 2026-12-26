@@ -1,7 +1,7 @@
 import Foundation
 #if canImport(Darwin)
 import Darwin
-#else
+#elseif canImport(Glibc)
 import Glibc
 #endif
 
@@ -72,18 +72,32 @@ public struct CollectionExchangePersistence: Sendable {
     public init(playlistsURL: URL, markersURL: URL, trackSettingsURL: URL, journalURL: URL,
                 syncStateURL: URL? = nil) throws {
         guard journalURL.isFileURL else { throw CollectionExchangePersistenceError.invalidLocations }
+        #if os(Windows)
+        let urls = [playlistsURL, markersURL, trackSettingsURL] + (syncStateURL.map { [$0] } ?? [])
+        let targets = try urls.map { try WindowsFileOperations.standardizedURL($0) }
+        let journal = try WindowsFileOperations.standardizedURL(journalURL, isDirectory: true)
+        let canonical = try targets.map(WindowsFileOperations.canonicalKey)
+        let journalPath = try WindowsFileOperations.canonicalKey(journal)
+        let separator = "\\"
+        #else
         let targets = ([playlistsURL, markersURL, trackSettingsURL] + (syncStateURL.map { [$0] } ?? [])).map(\.standardizedFileURL)
         let journal = URL(fileURLWithPath: journalURL.standardizedFileURL.path, isDirectory: true)
         let canonical = targets.map { $0.resolvingSymlinksInPath().path }
         let journalPath = journal.resolvingSymlinksInPath().path
+        let separator = "/"
+        #endif
         guard (targets + [journal]).allSatisfy({ $0.isFileURL && !$0.path.contains("\0") }),
               Set(canonical).count == targets.count,
-              canonical.allSatisfy({ $0 != journalPath && !$0.hasPrefix(journalPath + "/") && !journalPath.hasPrefix($0 + "/") }),
-              canonical.allSatisfy({ a in !canonical.contains { b in a != b && a.hasPrefix(b + "/") } }) else {
+              canonical.allSatisfy({ $0 != journalPath && !$0.hasPrefix(journalPath + separator) && !journalPath.hasPrefix($0 + separator) }),
+              canonical.allSatisfy({ a in !canonical.contains { b in a != b && a.hasPrefix(b + separator) } }) else {
             throw CollectionExchangePersistenceError.invalidLocations
         }
         locations = targets; self.journalURL = journal
+        #if os(Windows)
+        write = { @Sendable data, url in try WindowsFileOperations.writeAtomically(data, to: url) }
+        #else
         write = { @Sendable data, url in try data.write(to: url, options: .atomic) }
+        #endif
     }
 
     init(copying other: Self, write: @escaping @Sendable (Data, URL) throws -> Void) {
@@ -96,7 +110,7 @@ public struct CollectionExchangePersistence: Sendable {
 
     public func snapshot() throws -> CollectionExchangeDiskSnapshot {
         try withLock {
-            guard !FileManager.default.fileExists(atPath: pending.path) else { throw CollectionExchangePersistenceError.recoveryRequired }
+            guard try !entryExists(pending) else { throw CollectionExchangePersistenceError.recoveryRequired }
             let images = try readCurrent()
             return CollectionExchangeDiskSnapshot(documents: try decode(images), images: images, locations: locations + [journalURL])
         }
@@ -132,12 +146,12 @@ public struct CollectionExchangePersistence: Sendable {
     }
 
     public func recover(replaceAuxiliary: (Data, Data) throws -> Void) throws -> Recovery {
-        guard FileManager.default.fileExists(atPath: journalURL.path) else { return .none }
+        guard try entryExists(journalURL) else { return .none }
         return try withLock {
-            guard FileManager.default.fileExists(atPath: pending.path) else { return .none }
+            guard try entryExists(pending) else { return .none }
             try validatePendingShape()
             let manifestURL = pending.appendingPathComponent("manifest.json")
-            guard FileManager.default.fileExists(atPath: manifestURL.path) else {
+            guard try entryExists(manifestURL) else {
                 // Vor dem Manifest wurde noch keine Originaldatei verändert.
                 try removePending(); return .preparationDiscarded
             }
@@ -182,7 +196,7 @@ public struct CollectionExchangePersistence: Sendable {
 
     func prepare(_ documents: CollectionExchangeStoredDocuments, replacing snapshot: CollectionExchangeDiskSnapshot,
                  auxiliaryBefore: Data, auxiliaryAfter: Data) throws -> Prepared {
-        guard !FileManager.default.fileExists(atPath: pending.path) else { throw CollectionExchangePersistenceError.recoveryRequired }
+        guard try !entryExists(pending) else { throw CollectionExchangePersistenceError.recoveryRequired }
         guard snapshot.locations == locations + [journalURL] else { throw CollectionExchangePersistenceError.staleState }
         guard auxiliaryBefore.count <= Self.maximumAuxiliaryBytes, auxiliaryAfter.count <= Self.maximumAuxiliaryBytes else {
             throw CollectionExchangePersistenceError.oversized
@@ -199,7 +213,11 @@ public struct CollectionExchangePersistence: Sendable {
             }
         } else if documents.syncState != nil { throw CollectionExchangePersistenceError.invalidLocations }
         guard try readCurrent() == snapshot.images else { throw CollectionExchangePersistenceError.staleState }
+        #if os(Windows)
+        try WindowsFileOperations.createDirectoryExclusive(at: pending)
+        #else
         try FileManager.default.createDirectory(at: pending, withIntermediateDirectories: false)
+        #endif
         let prepared = Prepared(manifest: Manifest(locations: (locations + [journalURL]).map(\.absoluteString),
                                                    beforeExists: snapshot.images.map(\.exists), beforeSizes: snapshot.images.map { $0.data.count },
                                                    afterSizes: after.map { $0.data.count }, afterExists: after.map(\.exists),
@@ -207,8 +225,8 @@ public struct CollectionExchangePersistence: Sendable {
                                 before: snapshot.images, after: after)
         do {
             for index in locations.indices {
-                if prepared.before[index].exists { try prepared.before[index].data.write(to: journalFile("before", index), options: .withoutOverwriting) }
-                if prepared.after[index].exists { try prepared.after[index].data.write(to: journalFile("after", index), options: .withoutOverwriting) }
+                if prepared.before[index].exists { try writeJournalImage(prepared.before[index].data, to: journalFile("before", index)) }
+                if prepared.after[index].exists { try writeJournalImage(prepared.after[index].data, to: journalFile("after", index)) }
             }
             try saveManifest(prepared.manifest)
             return prepared
@@ -220,9 +238,13 @@ public struct CollectionExchangePersistence: Sendable {
             throw CollectionExchangePersistenceError.staleState
         }
         if prepared.after[index].exists {
+            #if os(Windows)
+            try WindowsFileOperations.createDirectories(at: locations[index].deletingLastPathComponent())
+            #else
             try FileManager.default.createDirectory(at: locations[index].deletingLastPathComponent(), withIntermediateDirectories: true)
+            #endif
             try write(prepared.after[index].data, locations[index])
-        } else if prepared.before[index].exists { try FileManager.default.removeItem(at: locations[index]) }
+        } else if prepared.before[index].exists { try removeLocation(locations[index]) }
     }
     func markCompleted(_ prepared: Prepared) throws {
         var manifest = prepared.manifest; manifest.completed = true; try saveManifest(manifest)
@@ -238,7 +260,7 @@ public struct CollectionExchangePersistence: Sendable {
             guard current == prepared.before[index] || current == prepared.after[index] else { throw CollectionExchangePersistenceError.staleState }
             if current == prepared.before[index] { continue }
             if prepared.before[index].exists { try write(prepared.before[index].data, locations[index]) }
-            else { try FileManager.default.removeItem(at: locations[index]) }
+            else { try removeLocation(locations[index]) }
         }
         try replaceAuxiliary(prepared.manifest.auxiliaryAfter, prepared.manifest.auxiliaryBefore)
     }
@@ -253,6 +275,14 @@ public struct CollectionExchangePersistence: Sendable {
         return .init(playlists: playlists, markers: markers, trackSettings: settings,
                      syncState: images.count == 4 && images[3].exists ? images[3].data : nil)
     }
+    private func entryExists(_ url: URL) throws -> Bool {
+        #if os(Windows)
+        try WindowsFileOperations.entryExists(at: url)
+        #else
+        FileManager.default.fileExists(atPath: url.path)
+        #endif
+    }
+
     private func readCurrent() throws -> [Image] { try locations.indices.map { try readImage(locations[$0], limit: limit($0)) } }
     private func limit(_ index: Int) -> Int {
         index == 3 ? Self.maximumSyncStateBytes : (index == 0 ? SavedPlaylistStore.maximumBytes : TrackPlaybackSettingsStore.maximumBytes)
@@ -260,23 +290,57 @@ public struct CollectionExchangePersistence: Sendable {
     private func journalFile(_ prefix: String, _ index: Int) -> URL {
         pending.appendingPathComponent("\(prefix)-\(File.allCases[index].rawValue).json")
     }
+    private func writeJournalImage(_ data: Data, to url: URL) throws {
+        #if os(Windows)
+        try WindowsFileOperations.createExclusive(data, at: url)
+        #else
+        try data.write(to: url, options: .withoutOverwriting)
+        #endif
+    }
+
+    private func removeLocation(_ url: URL) throws {
+        #if os(Windows)
+        try WindowsFileOperations.removeFile(at: url)
+        #else
+        try FileManager.default.removeItem(at: url)
+        #endif
+    }
+
     private func saveManifest(_ manifest: Manifest) throws {
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         let data = try encoder.encode(manifest)
         guard data.count <= Self.maximumManifestBytes else { throw CollectionExchangePersistenceError.oversized }
         let next = pending.appendingPathComponent("manifest.next")
+        let manifestURL = pending.appendingPathComponent("manifest.json")
+        #if os(Windows)
+        do {
+            // Ein Abbruch kann die nächste Fassung hinterlassen. Die gültige
+            // Fassung bleibt bis zur erfolgreichen Veröffentlichung erhalten.
+            if try WindowsFileOperations.entryExists(at: next) { try WindowsFileOperations.removeFile(at: next) }
+            try WindowsFileOperations.createExclusive(data, at: next)
+            try WindowsFileOperations.publish(next, to: manifestURL, replacing: true)
+        } catch { throw CollectionExchangePersistenceError.invalidJournal }
+        #else
         try data.write(to: next)
-        guard rename(next.path, pending.appendingPathComponent("manifest.json").path) == 0 else {
-            throw CollectionExchangePersistenceError.invalidJournal
-        }
+        guard rename(next.path, manifestURL.path) == 0 else { throw CollectionExchangePersistenceError.invalidJournal }
+        #endif
     }
     private func validatePendingShape() throws {
+        #if os(Windows)
+        guard try WindowsFileOperations.isDirectory(at: pending) else { throw CollectionExchangePersistenceError.invalidJournal }
+        #else
         let values = try pending.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         guard values.isDirectory == true, values.isSymbolicLink != true else { throw CollectionExchangePersistenceError.invalidJournal }
+        #endif
         let allowed = Set(["manifest.json", "manifest.next"] + File.allCases.prefix(locations.count).flatMap { ["before-\($0.rawValue).json", "after-\($0.rawValue).json"] })
         for url in try FileManager.default.contentsOfDirectory(at: pending, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey]) {
+            #if os(Windows)
+            let regular = try WindowsFileOperations.regularFileStamp(at: url) != nil
+            #else
             let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-            guard allowed.contains(url.lastPathComponent), values.isRegularFile == true, values.isSymbolicLink != true else {
+            let regular = values.isRegularFile == true && values.isSymbolicLink != true
+            #endif
+            guard allowed.contains(url.lastPathComponent), regular else {
                 throw CollectionExchangePersistenceError.invalidJournal
             }
         }
@@ -284,6 +348,11 @@ public struct CollectionExchangePersistence: Sendable {
     private func removePending() throws { try validatePendingShape(); try FileManager.default.removeItem(at: pending) }
 
     func withLock<T>(_ body: () throws -> T) throws -> T {
+        #if os(Windows)
+        try WindowsFileOperations.createDirectories(at: journalURL)
+        guard try WindowsFileOperations.isDirectory(at: journalURL) else { throw CollectionExchangePersistenceError.invalidJournal }
+        return try WindowsFileOperations.withJournalLock(at: journalURL.appendingPathComponent("lock"), body)
+        #else
         try FileManager.default.createDirectory(at: journalURL, withIntermediateDirectories: true)
         let values = try journalURL.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         guard values.isDirectory == true, values.isSymbolicLink != true else { throw CollectionExchangePersistenceError.invalidJournal }
@@ -295,9 +364,30 @@ public struct CollectionExchangePersistence: Sendable {
         guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { throw CollectionExchangePersistenceError.busy }
         defer { _ = flock(fd, LOCK_UN) }
         return try body()
+        #endif
     }
 
     private func readImage(_ url: URL, limit: Int) throws -> Image {
+        #if os(Windows)
+        do {
+            try WindowsFileOperations.rejectReparsePoints(in: url)
+            let (file, before) = try WindowsFileOperations.openStampedFile(url, rejectReparsePoints: true)
+            defer { try? file.close() }
+            guard before.size <= limit else { throw CollectionExchangePersistenceError.oversized }
+            var data = Data()
+            while data.count <= limit,
+                  let chunk = try file.read(upToCount: min(limit - data.count, 256 * 1024 - 1) + 1), !chunk.isEmpty {
+                data.append(chunk)
+            }
+            guard data.count <= limit else { throw CollectionExchangePersistenceError.oversized }
+            guard try WindowsFileOperations.regularFileStamp(at: url) == before, data.count == before.size else {
+                throw CollectionExchangePersistenceError.staleState
+            }
+            return Image(exists: true, data: data)
+        } catch CocoaError.fileNoSuchFile { return Image(exists: false, data: Data()) }
+        catch let error as CollectionExchangePersistenceError { throw error }
+        catch { throw CollectionExchangePersistenceError.unreadable }
+        #else
         var original = stat()
         guard lstat(url.path, &original) == 0 else {
             if errno == ENOENT { return Image(exists: false, data: Data()) }
@@ -325,5 +415,6 @@ public struct CollectionExchangePersistence: Sendable {
             #endif
             return Image(exists: true, data: data)
         } catch LibraryFileReadError.oversized { throw CollectionExchangePersistenceError.oversized }
+        #endif
     }
 }

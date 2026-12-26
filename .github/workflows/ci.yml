@@ -43,10 +43,11 @@ jobs:
           python3 Tests/desktop_entry_tests.py
           python3 Tests/reference_compare_tests.py
 
-      - name: Linux update validation
+      - name: Linux and Windows update validation
         run: |
           brew list --versions openssl@3 >/dev/null || brew install openssl@3
           export PATH="$(brew --prefix openssl@3)/bin:$PATH"
+          python3 Tests/windows_package_tests.py
           python3 Tests/linux_update_tests.py
 
       - name: Swift Version

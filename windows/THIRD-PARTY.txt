@@ -1,0 +1,48 @@
+Savage Mod Player for Windows
+=============================
+The Windows installer and the extracted ZIP use the same application files.
+The project license applies to Savage Mod Player. Each dependency keeps its
+own license. See the accompanying license files and the Windows source
+archive on the same release page as this package.
+
+Qt 6.8.3 (MSVC 2022 x64)
+------------------------
+This product uses the dynamically linked, unmodified Qt libraries and
+plugins from The Qt Company and contributors under GNU LGPL version 3.
+See Qt-LICENSE.txt and GPL-3.0-only.txt. Library replacement and reverse
+engineering for debugging changes to these libraries are permitted. With
+the application closed, compatible DLLs and plugins can be substituted in
+the extracted or installed version directory. Use a separate copy when
+testing modifications so an update will not replace them.
+
+Qt sources and third-party attributions are in the corresponding Qt source
+archives. See each module's LICENSES, qt_attribution.json files and license
+texts under src/3rdparty.
+https://download.qt.io/archive/qt/6.8/6.8.3/submodules/
+
+FFmpeg
+------
+This software uses libraries from the FFmpeg project under the LGPL.
+The Qt multimedia plugin uses FFmpeg 7.1 shared libraries supplied with Qt.
+For export, the standalone ffmpeg.exe is the Windows x64 LGPL build from
+FFmpeg-Builds, FFmpeg revision aa9f7a5289e6f597d472ac07999080a699975ce7.
+See ffmpeg/LICENSE.txt, ffmpeg/version.txt and the source archive, which
+includes the build scripts, patches and dependency instructions at
+a205323295fe2ab7b3b7c459c73cd5b025fdce48. The build uses libopenh264.
+The application invokes the executable as a separate process. A compatible
+replacement must support H.264 via libopenh264 and PCM float audio.
+https://ffmpeg.org/
+https://github.com/FFmpeg-Builds/FFmpeg-Builds
+https://github.com/cisco/openh264
+
+Runtime libraries
+-----------------
+Swift 6.4.4 and Swift Foundation, Apache 2.0 with Runtime Library Exception
+https://github.com/swiftlang/swift
+https://github.com/swiftlang/swift-foundation
+OpenSSL 3.5.10, Apache 2.0, https://openssl-library.org/
+libarchive 3.8.12, BSD license, https://www.libarchive.org/
+XZ Utils 5.8.5, liblzma, https://tukaani.org/xz/
+zlib 1.4, zlib license, https://zlib.net/
+Microsoft Visual C++ Redistributable for Visual Studio 2022, x64 runtime
+https://learn.microsoft.com/visualstudio/releases/2022/redistribution

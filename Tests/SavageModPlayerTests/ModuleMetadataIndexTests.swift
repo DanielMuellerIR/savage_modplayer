@@ -142,6 +142,7 @@ final class ModuleMetadataIndexTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: blocker), Data("keep".utf8))
     }
 
+    #if !os(Windows)
     func testNamedPipeDoesNotBlockIndexing() async throws {
         let fifo = work.appendingPathComponent("pipe.mod")
         XCTAssertEqual(mkfifo(fifo.path, 0o600), 0)
@@ -164,6 +165,7 @@ final class ModuleMetadataIndexTests: XCTestCase {
         XCTAssertTrue(finishedWithoutWriter)
         XCTAssertEqual(result.records["fifo"]?.failure, .unavailable)
     }
+    #endif
 
     func testCacheCannotOverwriteAnInputOrItsSymbolicLinkAlias() async throws {
         let source = try input("keep.mod")

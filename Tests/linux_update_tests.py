@@ -291,33 +291,55 @@ class UpdateTests(unittest.TestCase):
                 bad_res = subprocess.run(["bash", str(ROOT / script), "--invalid-flag"], capture_output=True, text=True, env=env, timeout=10)
                 self.assertEqual(bad_res.returncode, 2)
                 self.assertIn(expected_unknown, bad_res.stderr)
-        # Verify GNU LANGUAGE precedence in shell installers as well
+        # Verify GNU LANGUAGE precedence, whitespace trimming, multi-line handling, and real glob-safety
         gnu_env = {k: v for k, v in os.environ.items() if k not in ("SAVAGE_DESKTOP_LANGUAGE", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")}
         gnu_env["LANG"] = "en_US.UTF-8"
-        gnu_env["LANGUAGE"] = "de:en"
+        gnu_env["LANGUAGE"] = "fr\n: de : en "
         for script in ("linux/install.sh", "linux/install-gui.sh"):
             gnu_res = subprocess.run(["bash", str(ROOT / script), "--invalid-flag"], capture_output=True, text=True, env=gnu_env, timeout=10)
             self.assertEqual(gnu_res.returncode, 2)
             self.assertIn("Unbekannte Option: --invalid-flag", gnu_res.stderr)
+        glob_dir = self.root / "glob-trap"
+        glob_dir.mkdir()
+        (glob_dir / "en").write_text("")
+        glob_env = dict(gnu_env, LANGUAGE="*:de")
+        glob_res = subprocess.run(
+            ["bash", "-c", f'source "{ROOT / "linux/locale-lib.sh"}" && is_german'],
+            cwd=glob_dir, capture_output=True, text=True, env=glob_env, timeout=10,
+        )
+        self.assertEqual(glob_res.returncode, 0, "Glob * darf nicht zur Datei 'en' expandieren")
         c_env = dict(gnu_env, LC_ALL="C")
         for script in ("linux/install.sh", "linux/install-gui.sh"):
             c_res = subprocess.run(["bash", str(ROOT / script), "--invalid-flag"], capture_output=True, text=True, env=c_env, timeout=10)
             self.assertEqual(c_res.returncode, 2)
             self.assertIn("Unknown option: --invalid-flag", c_res.stderr)
-        # Verify update.py translates malformed JSON offer errors in both languages
+        # Verify linux/install.sh --help works from subdirectories (linux/ and outside) in DE and EN
+        for lang, expected_help in [
+            ("de_DE.UTF-8", "Installiert savage-cli samt Desktop-Eintrag"),
+            ("en_US.UTF-8", "Installs savage-cli and its Linux desktop entry"),
+        ]:
+            help_env = {k: v for k, v in os.environ.items() if k not in ("SAVAGE_DESKTOP_LANGUAGE", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")}
+            help_env["LANG"] = lang
+            for cwd, script_arg in [(ROOT / "linux", "install.sh"), (self.root, str(ROOT / "linux/install.sh"))]:
+                help_res = subprocess.run(["bash", script_arg, "--help"], cwd=cwd, capture_output=True, text=True, env=help_env, timeout=10)
+                self.assertEqual(help_res.returncode, 0, help_res.stderr)
+                self.assertIn(expected_help, help_res.stdout)
+                self.assertNotIn("#!/bin/bash", help_res.stdout)
+        # Verify update.py translates malformed or incomplete JSON offer errors in both languages
         for lang, expected_msg in [
             ("de", "Ungültiges Updateangebot."),
             ("en", "Invalid update offer."),
         ]:
             env = {k: v for k, v in os.environ.items() if k not in ("SAVAGE_DESKTOP_LANGUAGE", "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG")}
             env["SAVAGE_DESKTOP_LANGUAGE"] = lang
-            res = subprocess.run(
-                [sys.executable, str(ROOT / "linux/update.py"), "--bundle", str(self.bundle), "--action", "install"],
-                input="{broken", capture_output=True, text=True, env=env, timeout=10,
-            )
-            self.assertEqual(res.returncode, 1)
-            payload = json.loads(res.stdout.strip())
-            self.assertEqual(payload, {"event": "error", "message": expected_msg})
+            for bad_offer in ("{broken", "{}", json.dumps({"version": "1.6.99"}), json.dumps({"version": "xyz", "sha256": "xyz"})):
+                res = subprocess.run(
+                    [sys.executable, str(ROOT / "linux/update.py"), "--bundle", str(self.bundle), "--action", "install"],
+                    input=bad_offer, capture_output=True, text=True, env=env, timeout=10,
+                )
+                self.assertEqual(res.returncode, 1)
+                payload = json.loads(res.stdout.strip())
+                self.assertEqual(payload, {"event": "error", "message": expected_msg})
         # Verify optional notes_de validation in verify_manifest and deduplication in check output
         with_de = dict(self.data, notes_de="Deutsche Hinweise")
         self.assertEqual(self.updater.verify_manifest(*self.signed(with_de))["notes_de"], "Deutsche Hinweise")
@@ -325,6 +347,7 @@ class UpdateTests(unittest.TestCase):
             self.updater.verify_manifest(*self.signed(dict(self.data, notes_de=123)))
         for lang, expected_notes in [("de", "Deutsche Hinweise"), ("en", "Synthetic release")]:
             with patch.dict(os.environ, {"SAVAGE_DESKTOP_LANGUAGE": lang}), \
+                 patch("signal.signal"), \
                  patch.object(update.Updater, "check", return_value=dict(with_de)), \
                  patch.object(sys, "argv", ["update.py", "--bundle", str(self.bundle), "--action", "check"]), \
                  patch("sys.stdout", new_callable=io.StringIO) as out:
@@ -333,6 +356,54 @@ class UpdateTests(unittest.TestCase):
                 self.assertEqual(payload["event"], "offer")
                 self.assertEqual(payload["offer"]["notes"], expected_notes)
                 self.assertNotIn("notes_de", payload["offer"])
+        # Verify scripts/linux-update-manifest.py handles --notes-de and --verify
+        pkg_dir = self.root / "manifest-pkg" / "savage-mod-player-linux"
+        pkg_dir.mkdir(parents=True)
+        for name in installer.FILES:
+            p = pkg_dir / name
+            if name == "VERSION":
+                p.write_text("1.6.99\n")
+            elif name == "update-public-key.txt":
+                p.write_bytes((ROOT / "config/sparkle-public-key.txt").read_bytes())
+            elif name in ("savage-mod-player", "savage-desktop-engine"):
+                p.write_bytes(b"\x7fELF\x02\x01" + b"\x00" * 12 + b"\x3e\x00" + b"\x00" * 16)
+            else:
+                p.write_text("x")
+        pkg_tar = self.root / "savage-mod-player-1.6.99-linux-x86_64.tar.gz"
+        with tarfile.open(pkg_tar, "w:gz") as tar:
+            tar.add(pkg_dir, arcname="savage-mod-player-linux")
+        notes_en = self.root / "notes.en.txt"
+        notes_de = self.root / "notes.de.txt"
+        notes_en.write_text("English release notes\n")
+        notes_de.write_text("Deutsche Versionshinweise\n")
+        manifest_out = self.root / "stable.json"
+        gen_res = subprocess.run(
+            [sys.executable, str(ROOT / "scripts/linux-update-manifest.py"),
+             str(pkg_tar), str(manifest_out), "--notes", str(notes_en),
+             "--notes-de", str(notes_de), "--version", "1.6.99"],
+            capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(gen_res.returncode, 0, gen_res.stderr)
+        manifest_doc = json.loads(manifest_out.read_text())
+        self.assertEqual(manifest_doc["notes"], "English release notes\n")
+        self.assertEqual(manifest_doc["notes_de"], "Deutsche Versionshinweise\n")
+        # Sign raw bytes produced by script so signature matches exact bytes
+        manifest_sig_res = subprocess.run(
+            ["openssl", "pkeyutl", "-sign", "-inkey", str(self.private), "-rawin", "-in", str(manifest_out)],
+            capture_output=True, check=True, timeout=10,
+        )
+        sig_out = manifest_out.with_suffix(".json.sig")
+        sig_out.write_bytes(base64.b64encode(manifest_sig_res.stdout))
+        verify_code = (
+            "import pathlib, sys, importlib.util; "
+            f"spec = importlib.util.spec_from_file_location('m', {str(ROOT / 'scripts/linux-update-manifest.py')!r}); "
+            "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); "
+            f"orig = m.verify_signature; m.verify_signature = lambda r, s, _k: orig(r, s, pathlib.Path({str(self.bundle / 'update-public-key.txt')!r})); "
+            f"sys.argv = ['m', {str(pkg_tar)!r}, {str(manifest_out)!r}, '--notes', {str(notes_en)!r}, '--notes-de', {str(notes_de)!r}, '--version', '1.6.99', '--verify']; "
+            "m.main()"
+        )
+        ver_res = subprocess.run([sys.executable, "-c", verify_code], capture_output=True, text=True, timeout=10)
+        self.assertEqual(ver_res.returncode, 0, ver_res.stderr)
 
 
 if __name__=='__main__': unittest.main(verbosity=2)

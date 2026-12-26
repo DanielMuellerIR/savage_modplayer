@@ -36,7 +36,7 @@ let appTargets: [Target] = []
 #endif
 
 #if os(Linux)
-let linuxTargets: [Target] = [
+let platformTargets: [Target] = [
     .systemLibrary(
         name: "CDBus",
         path: "Sources/CDBus",
@@ -59,7 +59,7 @@ let linuxTargets: [Target] = [
             .apt(["libasound2-dev"])
         ]
     ),
-    // zlib (nur Linux; siehe Sources/CZlib/module.modulemap). Auf Apple
+    // zlib (Linux über pkg-config; siehe Sources/CZlib/module.modulemap). Auf Apple
     // uebernimmt das Framework Compression, dort wird dieses Modul nicht
     // eingebunden. Braucht auf dem Build-Rechner das Paket zlib1g-dev.
     .systemLibrary(
@@ -74,8 +74,20 @@ let linuxTargets: [Target] = [
 let cliDependencies: [Target.Dependency] = ["SavageModPlayerCore", "CMPRIS"]
 let corePlatformDependencies: [Target.Dependency] = ["CALSA", "CZlib"]
 let testPlatformDependencies: [Target.Dependency] = ["CZlib"]
+#elseif os(Windows)
+// Die Windows-Bibliotheken kommen aus demselben x64-Präfix wie der Qt-Bau.
+let platformTargets: [Target] = [
+    .systemLibrary(name: "CZlib", path: "Sources/CZlib"),
+    .systemLibrary(name: "CArchive", path: "Sources/CArchive"),
+    .target(name: "CWinFiles", publicHeadersPath: "include"),
+    .target(name: "CWASAPI", publicHeadersPath: "include",
+            linkerSettings: [.linkedLibrary("ole32"), .linkedLibrary("avrt")])
+]
+let cliDependencies: [Target.Dependency] = ["SavageModPlayerCore"]
+let corePlatformDependencies: [Target.Dependency] = ["CZlib", "CArchive", "CWinFiles", "CWASAPI"]
+let testPlatformDependencies: [Target.Dependency] = ["CZlib"]
 #else
-let linuxTargets: [Target] = []
+let platformTargets: [Target] = []
 let corePlatformDependencies: [Target.Dependency] = []
 let testPlatformDependencies: [Target.Dependency] = []
 let cliDependencies: [Target.Dependency] = ["SavageModPlayerCore"]
@@ -97,7 +109,7 @@ let package = Package(
         .library(name: "SavageModPlayerCore", targets: ["SavageModPlayerCore"])
     ],
     dependencies: appDependencies,
-    targets: appTargets + linuxTargets + [
+    targets: appTargets + platformTargets + [
         // Kleine C11-Atomik-Bruecke fuer den Echtzeit-Renderzustand. Swifts
         // Synchronization.Atomic ist erst ab macOS 15 verfuegbar; die App
         // unterstuetzt weiterhin macOS 13 und Linux.

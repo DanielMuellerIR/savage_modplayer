@@ -3,7 +3,7 @@ import Foundation
 // Gemeinsame Live-Wiedergabe: AVAudioEngine-Anbindung, UI-Zustand und die
 // Instrument-Vorschau. Der plattformneutrale Renderkern liegt in
 // RenderEngine.swift — CLI und Offline-Render (Quick Look, WAV) laufen ohne
-// den Koordinator. Unter Linux verwendet der gemeinsame Koordinator einen PCMSink;
+// den Koordinator. Unter Linux und Windows verwendet der Koordinator einen PCMSink;
 // die Qt-Oberfläche liest denselben Zustand über ihren Prozesskanal.
 #if canImport(AVFoundation)
 import AVFoundation
@@ -183,15 +183,15 @@ public final class ModPlayerCoordinator: ObservableObject {
     private var previewEngine: AVAudioEngine?
     private var previewSourceNode: AVAudioSourceNode?
     #else
-    private var linuxOutput: DesktopPCMOutput?
-    private var linuxPreview: DesktopPCMOutput?
+    private var desktopOutput: DesktopPCMOutput?
+    private var desktopPreview: DesktopPCMOutput?
     #endif
 
     private var outputSampleRate: Double {
         #if canImport(AVFoundation)
         return audioEngine?.mainMixerNode.outputFormat(forBus: 0).sampleRate ?? 44100
         #else
-        return linuxOutput?.sampleRate ?? 44100
+        return desktopOutput?.sampleRate ?? 44100
         #endif
     }
     
@@ -201,7 +201,7 @@ public final class ModPlayerCoordinator: ObservableObject {
             #if canImport(AVFoundation)
             lowPassFilterNode?.bypass = !ledFilterActive
             #else
-            linuxOutput?.setOptions(volume: lastVolume, ledFilter: ledFilterActive)
+            desktopOutput?.setOptions(volume: lastVolume, ledFilter: ledFilterActive)
             #endif
         }
     }
@@ -406,7 +406,7 @@ public final class ModPlayerCoordinator: ObservableObject {
             self.playbackError = message
             self.stop()
         }
-        linuxOutput = output
+        desktopOutput = output
         let sampleRate = output.sampleRate
         #endif
         if let prepared = pendingSectionLoop, prepared.sampleRate != sampleRate {
@@ -416,7 +416,7 @@ public final class ModPlayerCoordinator: ObservableObject {
             #if canImport(AVFoundation)
             audioEngine = nil
             #else
-            linuxOutput = nil
+            desktopOutput = nil
             #endif
             return
         }
@@ -510,7 +510,7 @@ public final class ModPlayerCoordinator: ObservableObject {
 
         self.playbackState = state
         self.playbackSampleRate = sampleRate
-        #if os(macOS) || os(Linux)
+        #if os(macOS) || os(Linux) || os(Windows)
         let noteExchange = NotePreviewExchange()
         state.notePreviewExchange = noteExchange
         notePreviewSource = NotePreviewSource(
@@ -604,8 +604,8 @@ public final class ModPlayerCoordinator: ObservableObject {
         audioEngine = nil
         sourceNode = nil
         #else
-        linuxOutput?.stop()
-        linuxOutput = nil
+        desktopOutput?.stop()
+        desktopOutput = nil
         #endif
         isPlaying = false
         isPaused = false
@@ -631,7 +631,7 @@ public final class ModPlayerCoordinator: ObservableObject {
         guard let engine = audioEngine else { return }
         engine.pause()
         #else
-        do { try linuxOutput?.pause() }
+        do { try desktopOutput?.pause() }
         catch { playbackError = error.localizedDescription; stop(); return }
         #endif
         isPaused = true
@@ -648,7 +648,7 @@ public final class ModPlayerCoordinator: ObservableObject {
             guard let engine = audioEngine else { return }
             try engine.start()
             #else
-            try linuxOutput?.resume()
+            try desktopOutput?.resume()
             #endif
             isPaused = false
             startVUUpdates()
@@ -672,8 +672,8 @@ public final class ModPlayerCoordinator: ObservableObject {
         audioEngine?.mainMixerNode.outputVolume = v * v // Psychoacoustic scaling
         previewEngine?.mainMixerNode.outputVolume = v * v
         #else
-        linuxOutput?.setOptions(volume: v, ledFilter: ledFilterActive)
-        linuxPreview?.setOptions(volume: v, ledFilter: false)
+        desktopOutput?.setOptions(volume: v, ledFilter: ledFilterActive)
+        desktopPreview?.setOptions(volume: v, ledFilter: false)
         #endif
     }
     
@@ -1049,7 +1049,7 @@ public final class ModPlayerCoordinator: ObservableObject {
     }
     
     private func startVUUpdates() {
-        #if os(Linux)
+        #if os(Linux) || os(Windows)
         vuUpdateTask?.cancel()
         let interval = vuUpdateInterval
         vuUpdateTask = Task { [weak self] in
@@ -1256,7 +1256,7 @@ public final class ModPlayerCoordinator: ObservableObject {
         do {
             try output.start(block: renderBlock, sleepTimer: sleepTimer.signal,
                              volume: lastVolume, ledFilter: false, initiallyPaused: false)
-            linuxPreview = output
+            desktopPreview = output
         } catch { playbackError = error.localizedDescription }
         #endif
     }
@@ -1271,8 +1271,8 @@ public final class ModPlayerCoordinator: ObservableObject {
         previewEngine = nil
         previewSourceNode = nil
         #else
-        linuxPreview?.stop()
-        linuxPreview = nil
+        desktopPreview?.stop()
+        desktopPreview = nil
         #endif
     }
 

@@ -10,8 +10,12 @@ public struct PlaylistTrackSource: Codable, Hashable, Sendable {
     private let canonicalLocation: URL
 
     public init(location: URL, archiveMembers: [String] = []) {
+        #if os(Windows)
+        self.location = (try? WindowsFileOperations.standardizedURL(location)) ?? location
+        #else
         self.location = location.standardizedFileURL
-        self.canonicalLocation = location.standardizedFileURL.resolvingSymlinksInPath()
+        #endif
+        self.canonicalLocation = Self.canonicalFileURL(location)
         self.archiveMembers = archiveMembers
     }
 
@@ -88,7 +92,16 @@ public struct PlaylistTrackSource: Codable, Hashable, Sendable {
         location = try values.decode(URL.self, forKey: .location)
         archiveMembers = try values.decode([String].self, forKey: .archiveMembers)
         canonicalLocation = try values.decodeIfPresent(URL.self, forKey: .canonicalLocation)
-            ?? (location.isFileURL ? location.standardizedFileURL.resolvingSymlinksInPath() : location)
+            ?? Self.canonicalFileURL(location)
+    }
+
+    private static func canonicalFileURL(_ url: URL) -> URL {
+        guard url.isFileURL else { return url }
+        #if os(Windows)
+        return WindowsFileOperations.resolvedURL(url)
+        #else
+        return url.standardizedFileURL.resolvingSymlinksInPath()
+        #endif
     }
 
     public var id: String {

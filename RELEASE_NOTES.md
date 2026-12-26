@@ -1,3 +1,9 @@
+Savage Mod Player 1.6.74 is the first public Windows release. Setup supports Windows 11 x64 and Windows 11 ARM64 through Prism. The installed player can check GitHub for signed updates and return to the previous version if startup fails. Windows Setup does not yet have a publisher signature. Uninstall the 1.6.73 preview once before running Setup. Your library and settings are kept. The desktop layout now responds to the space beside the sidebar. This release also includes fixes for archives, IT files and language selection on Linux.
+
+Savage Mod Player 1.6.73 introduces a Windows 11 x64 preview with a Qt interface, WASAPI, media controls, CLI, archive import, and exports. Setup and the updater support versioned installations and rollback. The public Windows update channel is still inactive. The desktop layout now switches to compact mode based on the width of the main panel. ZIP links use the selected name to choose the archive reader.
+
+Savage Mod Player 1.6.72 hardens the macOS appcast workflow for empty German release notes under Bash 3.2, fixes German `--help` and glob-safe `LANGUAGE` parsing in the Linux shell installers, deduplicates Linux shell and Python locale helpers, validates `version` and `sha256` fields on Linux update offers, enforces 1..4 byte widths on the remaining numeric OpenMPT STPM song chunks (`..MT`, `.MMP`, `.VWC`, `VWSL`), and uses a positive loop-type check in the Linux sample waveform view.
+
 Savage Mod Player 1.6.71 completes English and German localization across macOS, Linux, and the shared core: fixes the remaining metadata progress label and adds `en.lproj/InfoPlist.strings` on macOS, translates remaining library, audio output, video/stem export, and OpenMPT diagnostic messages, localizes Linux installer and updater error messages, and updates English menu labels and the Linux GUI guide (`docs/linux-gui.en.md`).
 
 Savage Mod Player 1.6.70 translates the macOS Instruments tab when the app is set to English.

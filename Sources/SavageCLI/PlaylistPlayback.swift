@@ -1,6 +1,8 @@
 import Foundation
 import SavageModPlayerCore
-#if canImport(Darwin)
+#if os(Windows)
+import WinSDK
+#elseif canImport(Darwin)
 import Darwin
 #elseif canImport(Glibc)
 import Glibc
@@ -31,6 +33,7 @@ private enum TrackOutcome {
 enum RegularInputError: Error, LocalizedError {
     case openFailed(String)
     case inspectFailed(String)
+    case readFailed(String)
     case notRegular
     case configureFailed(String)
 
@@ -40,6 +43,8 @@ enum RegularInputError: Error, LocalizedError {
             return PresentationLanguage.current.text("Datei liess sich nicht oeffnen: \(detail)", "Could not open file: \(detail)")
         case .inspectFailed(let detail):
             return PresentationLanguage.current.text("Dateityp liess sich nicht bestimmen: \(detail)", "Could not determine the file type: \(detail)")
+        case .readFailed(let detail):
+            return PresentationLanguage.current.text("Datei ließ sich nicht lesen: \(detail)", "Could not read the file: \(detail)")
         case .notRegular:
             return PresentationLanguage.current.text("Quelle ist keine reguläre Datei.", "The input is not a regular file.")
         case .configureFailed(let detail):
@@ -48,11 +53,43 @@ enum RegularInputError: Error, LocalizedError {
     }
 }
 
-/// Oeffnet direkte CLI-Eingaben zunaechst nichtblockierend und prueft danach
-/// mit `fstat` GENAU den geoeffneten Deskriptor. Eine FIFO mit Modulendung darf
-/// dadurch weder schon in `open` auf einen Schreiber warten noch zwischen einer
-/// Pfadpruefung und dem eigentlichen Lesen untergeschoben werden.
+/// Prüft den geöffneten Dateityp, bevor Daten gelesen werden. Unter POSIX
+/// verhindert O_NONBLOCK das Warten auf einen Schreiber, falls der Pfad eine FIFO ist.
 func readRegularInput(at url: URL) throws -> Data {
+    #if os(Windows)
+    let path = Array(try WindowsFileOperations.fileSystemPath(url, extended: true).utf16) + [0]
+    let handle = path.withUnsafeBufferPointer {
+        CreateFileW($0.baseAddress, GENERIC_READ, DWORD(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE),
+                    nil, DWORD(OPEN_EXISTING), DWORD(FILE_ATTRIBUTE_NORMAL), nil)
+    }
+    guard let handle, handle != INVALID_HANDLE_VALUE else {
+        throw RegularInputError.openFailed("Win32 \(GetLastError())")
+    }
+    defer { _ = CloseHandle(handle) }
+
+    // CreateFileW wartet nicht auf eine freie Named-Pipe-Instanz. Eine
+    // geöffnete Pipe oder ein Zeichengerät wird vor dem ersten Lesen abgelehnt.
+    let type = GetFileType(handle)
+    guard type != DWORD(FILE_TYPE_UNKNOWN) else {
+        throw RegularInputError.inspectFailed("Win32 \(GetLastError())")
+    }
+    guard type == DWORD(FILE_TYPE_DISK) else { throw RegularInputError.notRegular }
+
+    var data = Data()
+    var buffer = [UInt8](repeating: 0, count: 64 * 1024)
+    while true {
+        var count: DWORD = 0
+        try buffer.withUnsafeMutableBytes { bytes in
+            guard ReadFile(handle, bytes.baseAddress, DWORD(bytes.count), &count, nil) else {
+                let error = GetLastError()
+                if error == DWORD(ERROR_HANDLE_EOF) { return }
+                throw RegularInputError.readFailed("Win32 \(error)")
+            }
+            data.append(contentsOf: bytes.prefix(Int(count)))
+        }
+        if count == 0 { return data }
+    }
+    #else
     let descriptor = url.path.withCString { path in
         open(path, O_RDONLY | O_NONBLOCK)
     }
@@ -79,6 +116,7 @@ func readRegularInput(at url: URL) throws -> Data {
     let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
     descriptorNeedsClose = false
     return try handle.readToEnd() ?? Data()
+    #endif
 }
 
 /// Sammelt alle spielbaren Module unterhalb eines Ordners, sortiert nach Pfad.
@@ -149,12 +187,13 @@ func runRealtimePlayback(
     var mode = PlaybackMode.playing
     let media = DesktopMediaControls.make(format: format)
 
-    while index >= 0 && index < modules.count {
+    while index >= 0 && index < modules.count && !InterruptWatch.wasRequested {
         let url = modules[index]
         guard let mod = loadModule(at: url) else {
             index += 1
             continue
         }
+        if InterruptWatch.wasRequested { break }
         let position = modules.count > 1 ? "[\(index + 1)/\(modules.count)] " : ""
         let title = mod.name.isEmpty ? url.lastPathComponent : mod.name
         media?.setTrack(title: title, url: url.absoluteString, index: index, count: modules.count)
@@ -194,6 +233,10 @@ func runRealtimePlayback(
         }
     }
 
+    if InterruptWatch.wasRequested {
+        report(PresentationLanguage.current.text("Wiedergabe beendet.", "Playback ended."), quiet: quiet)
+        return 130
+    }
     if !playedAnything {
         // Die einzelnen Gruende stehen schon oben; hier bleibt nur das Fazit,
         // damit der Exit-Code 1 nicht unerklaert dasteht.
@@ -248,12 +291,11 @@ private func playSingleTrack(
         // Ohne Tastatur wartet die Schleife hier kurz; mit Tastatur uebernimmt
         // das die Tastenabfrage weiter unten.
         let pollInterval: DispatchTime = keyboard == nil ? .now() + 0.1 : .now()
-        if finished.wait(timeout: pollInterval) == .success {
-            return outcome(for: sink.waitUntilFinished())
-        }
+        let trackFinished = finished.wait(timeout: pollInterval) == .success
         if InterruptWatch.wasRequested {
             return stopAndReport(sink, as: .quitRequested)
         }
+        if trackFinished { return outcome(for: sink.waitUntilFinished()) }
         var command = media?.poll()
         if command == nil, let key = keyboard?.waitForCommand(timeoutMilliseconds: 100) {
             switch key {
@@ -327,7 +369,7 @@ private func loadModule(at url: URL) -> Mod? {
     do {
         data = try readRegularInput(at: url)
     } catch {
-        reportError(PresentationLanguage.current.text("Datei nicht lesbar: \(url.path): \(error.localizedDescription)", "Could not read file \(url.path): \(error.localizedDescription)"))
+        reportError(PresentationLanguage.current.text("Datei nicht lesbar: \(cliPath(url)): \(error.localizedDescription)", "Could not read file \(cliPath(url)): \(error.localizedDescription)"))
         return nil
     }
     do {
@@ -346,5 +388,5 @@ private func report(_ message: String, quiet: Bool) {
 /// Alle Meldungen gehen nach stderr — stdout bleibt fuer Nutzdaten frei
 /// (`--stdout`, `--list`).
 private func reportError(_ message: String) {
-    FileHandle.standardError.write(Data((message + "\n").utf8))
+    writeCLIText(message + "\n", to: .standardError)
 }

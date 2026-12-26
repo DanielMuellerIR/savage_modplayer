@@ -1,41 +1,91 @@
-"""Prüft Linux-GUI-Abläufe am echten Swift-Prozess, ohne Desktop-Fokus."""
+"""Prüft Desktop-Abläufe am echten Swift-Prozess, ohne Desktop-Fokus."""
+from collections import deque
 import json
 import os
 from pathlib import Path
-import selectors
+from queue import Empty, Queue
 import shutil
 import subprocess
+import sys
 import tempfile
+import threading
 import time
 import unittest
-from urllib.parse import unquote, urlsplit
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 from mpris_contract_tests import silent_mod
 
 ROOT = Path(__file__).resolve().parents[1]
-BINARY = Path(os.environ.get("SAVAGE_DESKTOP_ENGINE", ROOT / ".build/debug/savage-desktop-engine"))
+EXECUTABLE = "savage-desktop-engine.exe" if os.name == "nt" else "savage-desktop-engine"
+BINARY = Path(os.environ.get("SAVAGE_DESKTOP_ENGINE", ROOT / ".build/debug" / EXECUTABLE))
+MAX_LINE_BYTES = 32 * 1024 * 1024
 
 
 class Engine:
     def __init__(self, root, data=None, environment=None):
         self.root = Path(root)
         self.data = data or self.root / "data"
-        config = self.root / "alsa-null.conf"
-        config.write_text("pcm.!default { type null }\n")
-        env = dict(os.environ, SAVAGE_DESKTOP_DATA=str(self.data), ALSA_CONFIG_PATH=str(config))
+        env = dict(os.environ, SAVAGE_DESKTOP_DATA=str(self.data))
+        if sys.platform.startswith("linux"):
+            config = self.root / "alsa-null.conf"
+            config.write_text("pcm.!default { type null }\n", encoding="utf-8")
+            env["ALSA_CONFIG_PATH"] = str(config)
         env.update(environment or {})
         self.process = subprocess.Popen([str(BINARY)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=subprocess.PIPE, env=env)
-        self.selector = selectors.DefaultSelector()
-        self.selector.register(self.process.stdout, selectors.EVENT_READ)
-        self.buffer = b""
+        self.lines = Queue()
+        self.diagnostics = deque(maxlen=32)
+        self.diagnostics_lock = threading.Lock()
+        self.stdout_reader = threading.Thread(target=self._read_stdout, daemon=True)
+        self.stderr_reader = threading.Thread(target=self._read_stderr, daemon=True)
+        self.stdout_reader.start()
+        self.stderr_reader.start()
         self.events = []
         self.visualizer_count = 0
         self.library = {}
-        self.ready = self.wait("ready")
+        try:
+            self.ready = self.wait("ready")
+        except Exception:
+            self.close()
+            raise
+
+    def _read_stdout(self):
+        # Windows-Selektoren unterstützen keine anonymen Prozess-Pipes. Ein
+        # Leser hält die vollständige binäre Zeile bis zur Auswertung in der Queue.
+        try:
+            while line := self.process.stdout.readline(MAX_LINE_BYTES + 2):
+                if len(line) > MAX_LINE_BYTES + 1 or not line.endswith(b"\n"):
+                    self.lines.put(AssertionError(f"Unvollständige oder zu lange JSONL-Zeile: {line[:200]!r}"))
+                    return
+                self.lines.put(line)
+        except OSError as error:
+            self.lines.put(error)
+        finally:
+            self.lines.put(None)
+
+    def _read_stderr(self):
+        # Diagnosen auch während des Wartens abholen, damit eine volle
+        # stderr-Pipe den Engine-Prozess nicht blockiert.
+        while line := self.process.stderr.readline(8192):
+            with self.diagnostics_lock:
+                self.diagnostics.append(line)
+
+    def _diagnostic_text(self):
+        with self.diagnostics_lock:
+            return b"".join(self.diagnostics).decode("utf-8", errors="replace")
+
+    @staticmethod
+    def _decode(line):
+        if isinstance(line, Exception):
+            raise AssertionError("Fehler beim Lesen des Desktop-Protokolls") from line
+        try:
+            return json.loads(line.decode("utf-8"))
+        except ValueError as error:
+            raise AssertionError(f"Nicht-JSON auf dem Desktop-Protokoll: {line[:200]!r}") from error
 
     def send(self, command, **values):
-        self.process.stdin.write((json.dumps(dict(command=command, **values)) + "\n").encode())
+        self.process.stdin.write((json.dumps(dict(command=command, **values)) + "\n").encode("utf-8"))
         self.process.stdin.flush()
 
     def wait(self, event, predicate=lambda value: True, timeout=15):
@@ -44,49 +94,94 @@ class Engine:
             for i, message in enumerate(self.events):
                 if message.get("event") == event and predicate(message):
                     return self.events.pop(i)
-            if not self.selector.select(min(0.2, max(0, deadline - time.monotonic()))):
+            try:
+                line = self.lines.get(timeout=max(0, deadline - time.monotonic()))
+            except Empty:
+                break
+            if line is None:
+                raise AssertionError("Desktop-Engine hat stdout geschlossen: " + self._diagnostic_text())
+            message = self._decode(line)
+            if message.get("event") == "visualizer":
+                self.visualizer_count += 1
+            if message.get("event") == "libraryBegin":
+                self.library = dict(message, tracks=[], visible=[])
+            elif message.get("event") == "libraryTracks":
+                self.library["tracks"].extend(message["tracks"])
+            elif message.get("event") == "libraryVisible":
+                self.library["visible"].extend(message["ids"])
+            elif message.get("event") == "libraryEnd":
+                message = dict(self.library, event="library")
+            if message.get("event", "").startswith("library") and message.get("event") != "library":
                 continue
-            chunk = os.read(self.process.stdout.fileno(), 65536)
-            if not chunk:
-                raise AssertionError("Desktop engine exited: " + self.process.stderr.read().decode(errors="replace"))
-            self.buffer += chunk
-            while b"\n" in self.buffer:
-                line, self.buffer = self.buffer.split(b"\n", 1)
-                try:
-                    message = json.loads(line)
-                except ValueError as error:
-                    raise AssertionError("Nicht-JSON auf dem Desktop-Protokoll: "+repr(line[:200])) from error
-                if message.get("event") == "visualizer":
-                    self.visualizer_count += 1
-                if message.get("event") == "libraryBegin":
-                    self.library = dict(message, tracks=[], visible=[])
-                elif message.get("event") == "libraryTracks":
-                    self.library["tracks"].extend(message["tracks"])
-                elif message.get("event") == "libraryVisible":
-                    self.library["visible"].extend(message["ids"])
-                elif message.get("event") == "libraryEnd":
-                    message = dict(self.library, event="library")
-                if message.get("event", "").startswith("library") and message.get("event") != "library":
-                    continue
-                if message.get("event") == event and predicate(message):
-                    return message
-                if message.get("event") not in ("state", "visualizer"):
-                    self.events.append(message)
-            assert len(self.buffer) < 32 * 1024 * 1024
+            if message.get("event") == event and predicate(message):
+                return message
+            if message.get("event") not in ("state", "visualizer"):
+                self.events.append(message)
         summary = [(v.get("event"), v.get("message", "")) for v in self.events if v.get("event") != "pattern"]
-        raise AssertionError(f"Missing {event}: {summary[-12:]}")
+        raise AssertionError(f"Missing {event}: {summary[-12:]}\n{self._diagnostic_text()}")
+
+    def finish_input(self, timeout=5):
+        """Schließt stdin und liefert die bisher nicht abgeholten Meldungen."""
+        self.process.stdin.close()
+        self.process.wait(timeout=timeout)
+        messages = self.events.copy()
+        for line in iter(lambda: self.lines.get(timeout=timeout), None):
+            messages.append(self._decode(line))
+        self.stderr_reader.join(timeout)
+        return messages, self._diagnostic_text()
 
     def close(self):
         if self.process.poll() is None:
+            if not self.process.stdin.closed:
+                try:
+                    self.send("quit")
+                except OSError:
+                    pass
             try:
-                self.send("quit")
-                self.process.communicate(timeout=5)
-            except (BrokenPipeError, subprocess.TimeoutExpired):
+                self.process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
                 self.process.kill()
-                self.process.communicate(timeout=3)
-        self.selector.close()
+                self.process.wait(timeout=3)
+        self.stdout_reader.join()
+        self.stderr_reader.join()
         for pipe in (self.process.stdin, self.process.stdout, self.process.stderr):
             pipe.close()
+
+
+@unittest.skipUnless(BINARY.is_file(), "savage-desktop-engine fehlt")
+class DesktopProtocolTests(unittest.TestCase):
+    def exchange(self, wire):
+        with tempfile.TemporaryDirectory(prefix="savage-desktop-wire-") as directory:
+            result = subprocess.run(
+                [str(BINARY)], input=wire, capture_output=True,
+                env=dict(os.environ, SAVAGE_DESKTOP_DATA=directory), timeout=20,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", errors="replace"))
+        self.assertTrue(result.stdout.endswith(b"\n"), "Unvollständige JSONL-Ausgabe")
+        self.assertTrue(b"\r" not in result.stdout, "JSONL-Ausgabe wurde in CRLF umgewandelt")
+        return [json.loads(line.decode("utf-8")) for line in result.stdout[:-1].split(b"\n")]
+
+    @staticmethod
+    def option(key, value):
+        return json.dumps({"command": "option", "text": key, "setting": value},
+                          ensure_ascii=False).encode("utf-8")
+
+    def test_binary_jsonl_preserves_utf8_and_processes_the_last_line_at_eof(self):
+        label = "Grüße 日本語"
+        # 0x1A darf stdin im Windows-CRT nicht als DOS-Dateiende abschneiden.
+        wire = b"\x1a\r\n" + self.option("autoplayFolder", label) + b"\r\n" + self.option("sidebarWidth", 420)
+        events = self.exchange(wire)
+        settings = [event for event in events if event["event"] == "preferences"]
+        self.assertEqual([event["autoplayFolder"] for event in settings], [label, label])
+        self.assertNotIn("sidebarWidth", settings[0])
+        self.assertEqual(settings[1]["sidebarWidth"], 420)
+
+    def test_oversized_jsonl_is_discarded_and_the_next_command_is_processed(self):
+        command = self.option("sidebarWidth", 500)
+        oversized = command.ljust(MAX_LINE_BYTES + 1, b" ")
+        wire = self.option("sidebarWidth", 420) + b"\n" + oversized + b"\n" + self.option("sidebarWidth", 440) + b"\n"
+        events = self.exchange(wire)
+        self.assertEqual([event["sidebarWidth"] for event in events if event["event"] == "preferences"], [420, 440])
 
 
 @unittest.skipUnless(BINARY.is_file(), "savage-desktop-engine fehlt")
@@ -100,21 +195,26 @@ class DesktopEngineTests(unittest.TestCase):
         self.engine = Engine(self.root)
         self.addCleanup(self.engine.close)
 
-    def open(self):
-        self.engine.send("open", paths=[str(self.track)])
+    def open(self, auto_play=True):
+        self.engine.send("open", paths=[str(self.track)], autoPlay=auto_play)
         module = self.engine.wait("module")
         self.assertEqual(module["title"], "MPRIS silent 01")
         library = self.engine.wait("library", lambda v: bool(v.get("currentID")))
         return library["currentID"]
 
     def test_optional_fields_and_query_type_errors_keep_the_session_usable(self):
-        self.open()
+        self.open(auto_play=False)
         self.engine.send("query", query="invalid")
         self.engine.wait("error", lambda v: v.get("command") == "query")
         self.engine.send("playlistSave", text="List from visible tracks")
         saved = self.engine.wait("library", lambda v: len(v["playlists"]) == 1)
         references = [track["source"]["canonicalLocation"] for track in saved["playlists"][0]["tracks"]]
-        paths = [Path(unquote(urlsplit(reference).path)).resolve() for reference in references]
+        paths = []
+        for reference in references:
+            url = urlsplit(reference)
+            self.assertEqual(url.scheme, "file")
+            authority = f"//{url.netloc}" if url.netloc.lower() not in ("", "localhost") else ""
+            paths.append(Path(url2pathname(authority + url.path)).resolve())
         self.assertEqual(paths, [self.track.resolve()])
 
     def test_note_preview_keeps_qml_payload_fields(self):
@@ -171,7 +271,7 @@ class DesktopEngineTests(unittest.TestCase):
         other.send("open", paths=[str(self.track)])
         other.wait("module")
         other.wait("state", lambda v: v["playing"])
-        self.assertEqual(json.loads(other.data.joinpath("preferences.json").read_text())["visualizerHz"], 15)
+        self.assertEqual(json.loads(other.data.joinpath("preferences.json").read_text(encoding="utf-8"))["visualizerHz"], 15)
 
     def test_selection_starts_first_result_and_playlist_reindexes_after_restart(self):
         source = self.open()
@@ -259,9 +359,9 @@ class DesktopEngineTests(unittest.TestCase):
         collection = self.root / "test.savagecollection"
         self.engine.send("collectionExport", path=str(collection))
         self.engine.wait("complete")
-        document = json.loads(collection.read_text())
+        document = json.loads(collection.read_text(encoding="utf-8"))
         self.assertEqual(len(document["playlists"]), 1)
-        self.assertNotIn(str(self.root), collection.read_text())
+        self.assertNotIn(str(self.root), collection.read_text(encoding="utf-8"))
         self.engine.send("collectionImport", path=str(collection))
         preview = self.engine.wait("collectionPreview")
         self.assertTrue(preview["ready"], preview)
@@ -295,14 +395,15 @@ class DesktopEngineTests(unittest.TestCase):
         second = self.root / "current.mod"
         second.write_bytes(silent_mod())
         self.engine.send("open", paths=[str(second)])
-        current = self.engine.wait("module", lambda v: v["sourceID"] != first)["sourceID"]
-        library = self.engine.wait("library", lambda v: v["currentID"] == current)
-        self.assertEqual([t["name"] for t in library["tracks"]], ["current.mod"])
-        # Der erste Titel war schon aktiv. Gepufferte Snapshots davon gehören vor den nächsten Befehl.
-        self.engine.events[:] = [event for event in self.engine.events if event["event"] != "library"]
+        second_id = self.engine.wait("module", lambda v: v["sourceID"] != first)["sourceID"]
+        self.engine.wait("library", lambda v: v["currentID"] == second_id)
         self.engine.send("recentLoad", text=first)
         self.engine.wait("module", lambda v: v["sourceID"] == first)
-        library = self.engine.wait("library", lambda v: v["currentID"] == first)
+        # Ältere Bibliotheksmeldungen mit dem ersten Titel kennen den zweiten
+        # Titel im Verlauf noch nicht und dürfen den History-Aufruf nicht quittieren.
+        library = self.engine.wait(
+            "library", lambda v: v["currentID"] == first and any(item["id"] == second_id for item in v["recent"])
+        )
         self.assertEqual([t["name"] for t in library["tracks"]], ["current.mod"])
         self.assertEqual(library["recent"][0]["id"], first)
 
@@ -315,6 +416,8 @@ class DesktopEngineTests(unittest.TestCase):
         self.engine.wait("state", lambda v: not v["playing"])
         self.engine.send("resume")
         self.engine.wait("library", lambda v: bool(v["tracks"]) and v["tracks"][0]["heard"])
+        # Frühere Snapshots können den Titel vor dem Abspielen als ungehört melden.
+        self.engine.events = [message for message in self.engine.events if message.get("event") != "library"]
         self.engine.send("markUnheard", text=source)
         self.engine.wait("library", lambda v: bool(v["tracks"]) and not v["tracks"][0]["heard"])
 
@@ -396,7 +499,7 @@ class DesktopEngineTests(unittest.TestCase):
         engine = Engine(self.root, data=protected)
         self.addCleanup(engine.close)
         engine.send("playlistSave", text="Must not overwrite")
-        engine.wait("error")
+        engine.wait("error", lambda v: v.get("command") == "playlistSave")
         self.assertEqual((protected / "preferences.json").read_bytes(), content)
         self.assertFalse((protected / "playlists.json").exists())
 

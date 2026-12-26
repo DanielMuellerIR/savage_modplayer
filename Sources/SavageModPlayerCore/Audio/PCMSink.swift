@@ -33,7 +33,7 @@ public enum PCMSinkError: Error, LocalizedError {
         case .deviceUnavailable(let detail):
             return PresentationLanguage.current.text("Audio-Ausgabe nicht verfügbar: \(detail)", "Audio output unavailable: \(detail)")
         case .unsupportedFormat(let format):
-            return PresentationLanguage.current.text("Audio-Format nicht unterstützt: \(Int(format.sampleRate)) Hz, \(format.channels) Kanäle", "Unsupported audio format: \(Int(format.sampleRate)) Hz, \(format.channels) channels")
+            return PresentationLanguage.current.text("Audio-Format nicht unterstützt: \(Int(exactly: format.sampleRate).map(String.init) ?? String(format.sampleRate)) Hz, \(format.channels) Kanäle", "Unsupported audio format: \(Int(exactly: format.sampleRate).map(String.init) ?? String(format.sampleRate)) Hz, \(format.channels) channels")
         case .ioFailure(let detail):
             return PresentationLanguage.current.text("Audio-Ausgabefehler: \(detail)", "Audio output error: \(detail)")
         case .invalidState(let detail):

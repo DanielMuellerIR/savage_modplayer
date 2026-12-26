@@ -1,5 +1,8 @@
 import Foundation
 import SavageModPlayerCore
+#if os(Windows)
+import CRT
+#endif
 
 // Kopflose Kommandozeilen-Schnittstelle zum Core: lädt ein Tracker-Modul (MOD/
 // S3M/XM/IT), rendert es mit DERSELBEN DSP-Engine wie die App zu einer WAV-Datei
@@ -210,12 +213,12 @@ func printUsageAndExit(_ status: Int32 = 2) -> Never {
       savage-cli --list ~/mods --play
 
     """
-    output.write(Data(PresentationLanguage.current.text(german, english).utf8))
+    writeCLIText(PresentationLanguage.current.text(german, english), to: output)
     exit(status)
 }
 
 func log(_ s: String, quiet: Bool) {
-    if !quiet { FileHandle.standardError.write(Data((s + "\n").utf8)) }
+    if !quiet { writeCLIText(s + "\n", to: .standardError) }
 }
 
 // ---- Struktur-Ausgabe (--info) ----------------------------------------------
@@ -453,7 +456,7 @@ let opts: Options
 do {
     opts = try parseArgs(Array(CommandLine.arguments.dropFirst()))
 } catch {
-    FileHandle.standardError.write(Data(PresentationLanguage.current.text("Argumentfehler: \(error.localizedDescription)\n", "Argument error: \(error.localizedDescription)\n").utf8))
+    writeCLIText(PresentationLanguage.current.text("Argumentfehler: \(error.localizedDescription)\n", "Argument error: \(error.localizedDescription)\n"), to: .standardError)
     exit(2)
 }
 
@@ -461,19 +464,24 @@ do {
 // Pfad je Zeile, damit die Ausgabe pipe-/skriptfreundlich bleibt); mit --play
 // werden sie der Reihe nach abgespielt. Beides braucht keine Eingabedatei.
 if let listDir = opts.listDir {
-    let dirURL = URL(fileURLWithPath: listDir)
+    let dirURL = cliURL(listDir, isDirectory: true)
+    #if os(Windows)
+    let isDirectory = (try? WindowsFileOperations.isDirectory(at: dirURL, followingLinks: true)) == true
+    #else
     var isDir: ObjCBool = false
-    guard FileManager.default.fileExists(atPath: dirURL.path, isDirectory: &isDir), isDir.boolValue else {
-        FileHandle.standardError.write(Data(PresentationLanguage.current.text("Fehler: Kein Ordner: \(listDir)\n", "Error: Not a folder: \(listDir)\n").utf8))
+    let isDirectory = FileManager.default.fileExists(atPath: dirURL.path, isDirectory: &isDir) && isDir.boolValue
+    #endif
+    guard isDirectory else {
+        writeCLIText(PresentationLanguage.current.text("Fehler: Kein Ordner: \(listDir)\n", "Error: Not a folder: \(listDir)\n"), to: .standardError)
         exit(1)
     }
     guard let modules = playableModules(in: dirURL) else {
-        FileHandle.standardError.write(Data(PresentationLanguage.current.text("Fehler: Ordner nicht lesbar: \(listDir)\n", "Error: Could not read folder: \(listDir)\n").utf8))
+        writeCLIText(PresentationLanguage.current.text("Fehler: Ordner nicht lesbar: \(listDir)\n", "Error: Could not read folder: \(listDir)\n"), to: .standardError)
         exit(1)
     }
     if opts.play {
         guard !modules.isEmpty else {
-            FileHandle.standardError.write(Data(PresentationLanguage.current.text("Fehler: Keine spielbaren Module in \(listDir)\n", "Error: No playable modules in \(listDir)\n").utf8))
+            writeCLIText(PresentationLanguage.current.text("Fehler: Keine spielbaren Module in \(listDir)\n", "Error: No playable modules in \(listDir)\n"), to: .standardError)
             exit(1)
         }
         log(PresentationLanguage.current.text("\(modules.count) spielbare Module in \(listDir)", "\(modules.count) playable modules in \(listDir)"), quiet: opts.quiet)
@@ -484,7 +492,7 @@ if let listDir = opts.listDir {
             quiet: opts.quiet
         ))
     }
-    for url in modules { print(url.path) }
+    for url in modules { print(cliPath(url)) }
     log(PresentationLanguage.current.text("\(modules.count) spielbare Module in \(listDir)", "\(modules.count) playable modules in \(listDir)"), quiet: opts.quiet)
     exit(modules.isEmpty ? 1 : 0)
 }
@@ -497,20 +505,20 @@ guard let inputPath = opts.input else { printUsageAndExit() }
 // die Datei sonst zweimal gelesen wuerde.
 if opts.play {
     exit(runRealtimePlayback(
-        modules: [URL(fileURLWithPath: inputPath)],
+        modules: [cliURL(inputPath)],
         seconds: opts.seconds,
         useInterpolation: opts.interpolation,
         quiet: opts.quiet
     ))
 }
 
-let inputURL = URL(fileURLWithPath: inputPath)
+let inputURL = cliURL(inputPath)
 let data: Data
 do {
     data = try readRegularInput(at: inputURL)
 } catch {
-    FileHandle.standardError.write(Data(
-        PresentationLanguage.current.text("Fehler: Datei nicht lesbar: \(inputPath): \(error.localizedDescription)\n", "Error: Could not read file \(inputPath): \(error.localizedDescription)\n").utf8))
+    writeCLIText(
+        PresentationLanguage.current.text("Fehler: Datei nicht lesbar: \(inputPath): \(error.localizedDescription)\n", "Error: Could not read file \(inputPath): \(error.localizedDescription)\n"), to: .standardError)
     exit(1)
 }
 
@@ -518,7 +526,7 @@ let mod: Mod
 do {
     mod = try ModuleLoader.parse(data: data)
 } catch {
-    FileHandle.standardError.write(Data(PresentationLanguage.current.text("Parse-Fehler: \(error.localizedDescription)\n", "Could not parse module: \(error.localizedDescription)\n").utf8))
+    writeCLIText(PresentationLanguage.current.text("Parse-Fehler: \(error.localizedDescription)\n", "Could not parse module: \(error.localizedDescription)\n"), to: .standardError)
     exit(1)
 }
 
@@ -544,7 +552,7 @@ if opts.toStdout {
             maxDurationSeconds: maxDuration
         )
     } catch {
-        FileHandle.standardError.write(Data(PresentationLanguage.current.text("Render-Fehler: \(error.localizedDescription)\n", "Render error: \(error.localizedDescription)\n").utf8))
+        writeCLIText(PresentationLanguage.current.text("Render-Fehler: \(error.localizedDescription)\n", "Render error: \(error.localizedDescription)\n"), to: .standardError)
         exit(1)
     }
     let source = ModulePCMSource(
@@ -557,7 +565,7 @@ if opts.toStdout {
     do {
         try sink.start(render: source.renderBlock())
     } catch {
-        FileHandle.standardError.write(Data(PresentationLanguage.current.text("Render-Fehler: \(error.localizedDescription)\n", "Render error: \(error.localizedDescription)\n").utf8))
+        writeCLIText(PresentationLanguage.current.text("Render-Fehler: \(error.localizedDescription)\n", "Render error: \(error.localizedDescription)\n"), to: .standardError)
         exit(1)
     }
     let reason = sink.waitUntilFinished()
@@ -577,10 +585,10 @@ if opts.toStdout {
     case .stopped:
         exit(0)
     case .failed(let detail):
-        FileHandle.standardError.write(Data(PresentationLanguage.current.text("Render-Fehler: \(detail)\n", "Render error: \(detail)\n").utf8))
+        writeCLIText(PresentationLanguage.current.text("Render-Fehler: \(detail)\n", "Render error: \(detail)\n"), to: .standardError)
         exit(1)
     case .notStarted:
-        FileHandle.standardError.write(Data(PresentationLanguage.current.text("Render-Fehler: Stream startete nicht.\n", "Render error: Stream did not start.\n").utf8))
+        writeCLIText(PresentationLanguage.current.text("Render-Fehler: Stream startete nicht.\n", "Render error: Stream did not start.\n"), to: .standardError)
         exit(1)
     }
 }
@@ -595,7 +603,7 @@ do {
         useInterpolation: opts.interpolation
     )
 } catch {
-    FileHandle.standardError.write(Data(PresentationLanguage.current.text("Render-Fehler: \(error.localizedDescription)\n", "Render error: \(error.localizedDescription)\n").utf8))
+    writeCLIText(PresentationLanguage.current.text("Render-Fehler: \(error.localizedDescription)\n", "Render error: \(error.localizedDescription)\n"), to: .standardError)
     exit(1)
 }
 let elapsed = Date().timeIntervalSince(started)
@@ -606,9 +614,9 @@ let renderedSeconds = Double(audioBytes) / (opts.rate * 4.0) // 16-Bit-Stereo = 
 
 let outPath = opts.output ?? (inputPath + ".wav")
 do {
-    try wav.write(to: URL(fileURLWithPath: outPath))
+    try wav.write(to: cliURL(outPath))
 } catch {
-    FileHandle.standardError.write(Data(PresentationLanguage.current.text("Schreib-Fehler: \(error.localizedDescription)\n", "Write error: \(error.localizedDescription)\n").utf8))
+    writeCLIText(PresentationLanguage.current.text("Schreib-Fehler: \(error.localizedDescription)\n", "Write error: \(error.localizedDescription)\n"), to: .standardError)
     exit(1)
 }
 
