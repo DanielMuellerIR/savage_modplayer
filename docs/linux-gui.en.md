@@ -43,7 +43,7 @@ installations are preserved.
 
 ## GitHub Updates and Prebuilt Linux Packages
 
-Starting with 1.6.58, each release includes
+Linux desktop releases with the updater provide
 `savage-mod-player-<version>-linux-x86_64.tar.gz` and its matching SHA-256
 checksum file. This archive bundles the Qt app, the static Swift engine, and the
 installer; neither Docker nor Swift is needed to install it. The CLI AppImage is
@@ -55,7 +55,8 @@ On Ubuntu 24.04, the following runtime packages are required:
 sudo apt install python3 openssl libasound2t64 libdbus-1-3 libqt6widgets6t64 \
   qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
   qml6-module-qtquick-window qml6-module-qtmultimedia \
-  qml6-module-qtqml-workerscript qml6-module-qtquick-templates
+  qml6-module-qtqml-workerscript qml6-module-qtquick-templates \
+  gstreamer1.0-plugins-base gstreamer1.0-plugins-good
 ```
 
 Download the archive and checksum from the same GitHub release page, verify the

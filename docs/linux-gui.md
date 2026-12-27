@@ -42,7 +42,7 @@ erhalten.
 
 ## GitHub-Updates und fertige Linux-Pakete
 
-Ab 1.6.58 enthält jedes Release `savage-mod-player-<Version>-linux-x86_64.tar.gz`
+Linux-Desktop-Releases mit Updater enthalten `savage-mod-player-<Version>-linux-x86_64.tar.gz`
 und die zugehörige SHA-256-Datei. Dieses Archiv enthält die Qt-App, die statische
 Swift-Engine und den Installer; es benötigt weder Docker noch Swift zum Installieren.
 Das CLI-AppImage ist eine gesonderte Ausgabe und besitzt keinen GUI-Updater.
@@ -53,7 +53,8 @@ Auf Ubuntu 24.04 werden folgende Laufzeitpakete benötigt:
 sudo apt install python3 openssl libasound2t64 libdbus-1-3 libqt6widgets6t64 \
   qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts \
   qml6-module-qtquick-window qml6-module-qtmultimedia \
-  qml6-module-qtqml-workerscript qml6-module-qtquick-templates
+  qml6-module-qtqml-workerscript qml6-module-qtquick-templates \
+  gstreamer1.0-plugins-base gstreamer1.0-plugins-good
 ```
 
 Archiv und Prüfsumme von derselben GitHub-Release-Seite herunterladen, die

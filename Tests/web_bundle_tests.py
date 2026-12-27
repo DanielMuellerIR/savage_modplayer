@@ -32,6 +32,12 @@ class InlineScripts(HTMLParser):
 
 
 class WebBundleTests(unittest.TestCase):
+    def test_shipped_player_includes_the_original_license(self):
+        license_comment = b"\n<!--\n" + (ROOT / "LICENSE").read_bytes() + b"-->\n"
+        with (ROOT / "savage-mod-player.html").open("rb") as html:
+            html.seek(-len(license_comment), 2)
+            self.assertEqual(html.read(), license_comment)
+
     def test_shipped_inline_program_and_worklet_parse(self):
         html = (ROOT / "savage-mod-player.html").read_text(encoding="utf-8")
         script, = InlineScripts(html).scripts

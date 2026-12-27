@@ -10,15 +10,15 @@
   <strong>Savage Mod Player spielt MOD, S3M, XM und IT auf macOS, Windows, Linux, iPhone und iPad.</strong>
 </p>
 
-[Desktop-Apps und Browserplayer herunterladen](https://github.com/DanielMuellerIR/savage_modplayer/releases/latest) · [Für iPhone oder iPad bauen](#app-für-iphone-und-ipad-1)
+[Desktop-Apps und Browserplayer herunterladen](https://github.com/DanielMuellerIR/savage_modplayer/releases) · [Für iPhone oder iPad bauen](#app-für-iphone-und-ipad-1)
 
-1. **Native macOS App (`Savage Mod Player.app`)** — SwiftUI-Desktop-Anwendung mit `AVAudioEngine`, `AVAudioSourceNode`, echten Echtzeit-Oszilloskopen und Pegel-Metern. Sie spielt ProTracker- und Multichannel-MODs (6/8/… Kanäle, u. a. `6CHN`/`8CHN`/`FLT8`), 15-Sample-Soundtracker-Module, **ScreamTracker 3 (`.s3m`)**, **FastTracker II (`.xm`)** und **Impulse Tracker (`.it`)** — und bringt ein **Quick-Look-Plugin** mit: Leertaste auf einer `.mod`/`.s3m`/`.xm`/`.it` im Finder öffnet eine abspielbare Audio-Vorschau.
-2. **Native App für iPhone und iPad (`ios/`)** — SwiftUI-App auf derselben Replay-Engine. Sie spielt bei gesperrtem Bildschirm weiter, lässt sich über Sperrbildschirm und Kopfhörer bedienen, zeigt die Bibliothek als echten Ordnerbaum und nimmt ganze Sammlungsordner auf einen Rutsch auf — ZIP-Archive inklusive, die sie selbst auspackt. Verteilt wird sie per Sideload mit eigenem Developer-Team.
+1. **macOS 13 oder neuer.** Die App spielt MOD, S3M, XM und IT. Wähle im Finder ein Modul aus und drücke die Leertaste für eine Quick-Look-Audiovorschau.
+2. **iPhone und iPad mit iOS oder iPadOS 17 oder neuer.** Die App importiert Ordner und ZIP-Archive in die Bibliothek und lässt sich über den Sperrbildschirm bedienen. Du baust und installierst sie mit deinem eigenen Apple-Developer-Team.
 3. **Linux-Desktop-App (`savage-mod-player`)** — Qt-6-Oberfläche nach der macOS-Vorlage, mit demselben Swift-Wiedergabekoordinator. Voll- und Kompaktansicht, Themes, Tracker, Notenregen, Sammlung und Exporte stehen auch unter Linux bereit. [Bau und Plattformgrenzen](docs/linux-gui.md).
 4. **Windows 11 x64** — dieselbe Qt-Oberfläche wie unter Linux mit WASAPI-Ausgabe, Medientasten, Bibliothek, Export und CLI. Das Setup installiert nur für das aktuelle Konto. [Bau, Installation und Updates](windows/README.md).
-5. **HTML5-Bonusplayer (`savage-mod-player.html`)** — Eine winzige einzelne HTML-Datei (unter 60 KB), die ohne Webserver direkt per Doppelklick aus dem Dateisystem funktioniert. Sie konzentriert sich bewusst auf klassische 4-Kanal-ProTracker-MODs.
+5. **Browserplayer (`savage-mod-player.html`).** Öffne die HTML-Datei lokal, um klassische ProTracker-MODs mit vier Kanälen abzuspielen.
 
-**Kein libopenmpt-Wrapper:** Die nativen Apps parsen, sequenzieren, synthetisieren und mischen MOD/S3M/XM/IT selbst in Swift. Sie binden weder `libopenmpt`, `libxmp`, `libmodplug`, DUMB noch eine andere Modul-Replay-Library ein. `openmpt123` dient ausschließlich als optionale externe Referenz bei Entwicklung und Tests.
+Die nativen Apps verwenden denselben Swift-Kern, um MOD, S3M, XM und IT zu lesen, abzuspielen und zu mischen. Die optionalen Vergleichstests verwenden `openmpt123` als Referenz.
 
 Keine Variante enthält Moduldateien. Musikstücke werden per Drag & Drop, Datei-Dialog oder auf dem iPhone und iPad per Ordnerimport geladen.
 
@@ -28,9 +28,11 @@ Keine Variante enthält Moduldateien. Musikstücke werden per Drag & Drop, Datei
 
 ---
 
+[Versionshinweise](RELEASE_NOTES.de.md)
+
 ## Download
 
-Fertige Builds der macOS-App stehen als notarisierte DMGs auf der [Releases-Seite](https://github.com/DanielMuellerIR/savage_modplayer/releases) bereit. DMG herunterladen, öffnen und die App in den Programme-Ordner ziehen.
+Fertige Builds der macOS-App stehen als notarisierte DMGs auf der [Releases-Seite](https://github.com/DanielMuellerIR/savage_modplayer/releases) bereit. DMG herunterladen, öffnen und die App in den Programme-Ordner ziehen. Wähle den Release, der die Datei für deine Plattform enthält.
 
 Ab 1.6.32 enthält die macOS-App Sparkle-Updates: **Savage Mod Player → Nach Updates suchen…** prüft manuell, unter **Einstellungen → Updates** lassen sich automatische Prüfungen steuern. Jede Installation braucht eine Bestätigung. Downloads und Update-Feed sind signiert; Systemprofildaten werden nicht übertragen. Ältere Versionen brauchen einmalig eine manuelle DMG-Installation. Die Release-Einrichtung steht unter [Sparkle-Releases](docs/sparkle-release.md).
 
@@ -199,8 +201,6 @@ Für FastTracker II fährt die Engine ein eigenes Instrument-Voice-Modell: Der M
 
 Für Impulse Tracker trennt die Engine 64 logische Pattern-Kanäle von einem vorallozierten Pool mit 256 Wiedergabe-Voices. Implementiert sind Sample- und Instrument-Modus, NNA/DCT/DCA, 120er Sample-Maps, IT-2.14-/2.15-Kompression, Stereo- und Sustain-Loops, Pitch-/Pan-/Filter-Hüllkurven, resonante Filter pro Voice, Sample-Vibrato, Surround, IT-Effekt-Memory sowie die Profile `Old Effects` und `Compatible Gxx`. Von OpenMPT erzeugte IT-Dateien verwenden zusätzlich strukturiertes XTPM-/STPM-Parsing, klassische/alternative/moderne Tempoformeln, gespeicherte Preamp-/Mix-Werte, Restart-Position, erweiterten Filterbereich und die jeweils zutreffenden PCM-`PlayBehaviour`-Flags.
 
-Version 1.6.55 ergänzt eine Linux-Desktop-App mit Qt 6 und dem gemeinsamen Swift-Wiedergabekoordinator. Der Menüstart öffnet jetzt die grafische Oberfläche.
-
 Kompatibilitätsmeldungen entstehen aus einer Capability-Analyse. `cwtv` identifiziert den erstellenden Tracker, `cmwt` steuert dagegen die erforderliche IT-Semantik; eine neuere OpenMPT-Erstellerversion ist allein kein Warnungsgrund. Metadaten, inaktive MIDI-Flags, unbenutzte Plugin-Definitionen und markerähnliche Bytes im PCM bleiben still. Eine Warnung erscheint nur, wenn ein Pattern der abgespielten Order-Liste tatsächlich ein nicht unterstütztes klangrelevantes Merkmal erreicht, soweit möglich mit Instrument, Kanal, Plugin-Slot oder Chunk-ID. `savage-cli --info` zeigt die vollständige strukturierte Diagnose.
 
 ### Bekannte Impulse-Tracker-Einschränkungen
@@ -229,7 +229,9 @@ werden vor der entsprechenden Pufferallokation abgelehnt.
 
 ## Build
 
-### macOS App
+### macOS-App
+
+Für den Build brauchst du die Swift-6-Toolchain und das macOS-SDK.
 
 ```bash
 ./build.sh                        # → "Savage Mod Player.app" (inkl. Quick-Look-Appex; Wrapper auf build_app.sh)
@@ -238,16 +240,7 @@ werden vor der entsprechenden Pufferallokation abgelehnt.
 `build_app.sh` kompiliert neben der App auch die Quick-Look-Extension
 (`quicklook/`) und legt sie im App-Bundle unter `Contents/PlugIns/` ab.
 
-Die App befüllt die Playlist beim Start aus dem Autoplay-Ordner, der im Einstellungs-Fenster (Cmd+,) konfiguriert ist. Ist keiner gesetzt, sucht sie nach einem `audio/`-Verzeichnis neben der Anwendung und lädt dort gefundene `.mod`-/`.s3m`-/`.xm`-/`.it`-Dateien (oder `mod.*`-Dateien) automatisch in die Playlist. Diese Dateien sind nur lokale Testdaten und gehören nicht ins Git-Repository.
-
-Die Linux-Desktop-App prüft beim Start und während des Betriebs höchstens einmal
-täglich auf signierte GitHub-Updates. Automatische Prüfungen lassen sich in den
-Einstellungen abschalten; **Hilfe → Nach Updates suchen…** prüft manuell.
-Download und Installation benötigen eine Bestätigung. Die Wiedergabe läuft
-weiter, die neue Version wird beim nächsten Start verwendet. Version 1.6.58
-enthält den ersten Linux-Updater: Ältere Installationen müssen einmal manuell
-aus dem Linux-GUI-Archiv aktualisiert werden. Siehe
-[Linux-Installation und Updates](docs/linux-gui.md).
+Die App befüllt die Playlist beim Start aus dem Autoplay-Ordner, der im Einstellungs-Fenster (Cmd+,) konfiguriert ist. Ist keiner gesetzt, sucht sie nach einem `audio/`-Verzeichnis neben der Anwendung und lädt dort gefundene `.mod`-/`.s3m`-/`.xm`-/`.it`-Dateien (oder `mod.*`-Dateien) automatisch in die Playlist. Diesen Ordner kannst du für deine lokale Sammlung nutzen.
 
 Auf macOS, Linux und Windows laufen die Visualizer standardmäßig mit 60 Bildern pro
 Sekunde. Die Einstellungen bieten außerdem 15 Bilder/s (Sparmodus) sowie 30,
@@ -311,7 +304,8 @@ Prüfungen ohne GUI. Die CLI liest pro Modul höchstens 64 MiB, auch bei der
 Wiedergabe einer Playlist.
 
 ```bash
-swift build                                  # → .build/debug/savage-cli
+swift build -c release --product savage-cli
+export PATH="$PWD/.build/release:$PATH"
 savage-cli song.it --info                    # strukturierte Moduldiagnose, kein Render
 savage-cli song.mod -o out.wav -s 30         # 30 s als WAV rendern
 savage-cli song.mod --play                   # Echtzeit-Wiedergabe (CoreAudio / ALSA / WASAPI)
@@ -411,6 +405,15 @@ Bestehende `savage-cli.desktop`-Zuordnungen werden auf die GUI weitergeführt.
 Sammlungsdaten liegen unter `$XDG_DATA_HOME/savage-mod-player` oder
 `~/.local/share/savage-mod-player` und bleiben bei der Deinstallation erhalten.
 
+Die Linux-Desktop-App prüft beim Start und während des Betriebs höchstens einmal
+täglich auf signierte GitHub-Updates. Automatische Prüfungen lassen sich in den
+Einstellungen abschalten; **Hilfe → Nach Updates suchen…** prüft manuell.
+Download und Installation benötigen eine Bestätigung. Die Wiedergabe läuft
+weiter, die neue Version wird beim nächsten Start verwendet. Version 1.6.58
+enthält den ersten Linux-Updater: Ältere Installationen müssen einmal manuell
+aus dem Linux-GUI-Archiv aktualisiert werden. Siehe
+[Linux-Installation und Updates](docs/linux-gui.md).
+
 Die separate Terminalausgabe bleibt verfügbar:
 
 ```bash
@@ -453,19 +456,25 @@ Die erzeugte Single-File-Variante `savage-mod-player.html` ist Teil des
 Repositories, damit der kompakte Player auch ohne lokalen Build direkt genutzt
 werden kann.
 
-### DMG (für Releases)
+### Installieren und Release bauen
 
 ```bash
-bash build_dmg.sh                 # → build/Savage Mod Player.dmg
-bash build_dmg.sh --notarize      # DMG signieren, notarisieren und stapeln
+./build.sh                         # App im Projektordner bauen
+./install.sh                       # App bauen, notarisieren und in /Applications installieren
+./release.sh                       # App bauen und notarisiertes DMG packen
 ```
 
-Das DMG enthält ein Retina-kompatibles Hintergrundbild (1x/2x TIFF via `tiffutil`).
-Für die Notarisierung wird ein Keychain-Profil erwartet, standardmäßig
-`SavageModPlayerNotary`. Es kann einmalig interaktiv angelegt werden:
+`install.sh` und `release.sh` notarisieren die App und heften ihr das Ticket
+an. `release.sh` notarisiert zusätzlich das DMG und heftet dessen Ticket an.
+Für den direkten DMG-Bau gibt es `bash build_dmg.sh` und
+`bash build_dmg.sh --notarize`.
+
+Für die Notarisierung nutzt das Skript das Schlüsselbundprofil aus
+`NOTARY_PROFILE` oder aus der lokalen Git-Einstellung dieses Klons.
 
 ```bash
-xcrun notarytool store-credentials SavageModPlayerNotary
+xcrun notarytool store-credentials "mein-notary-profil"
+git config --local savageModPlayer.notaryProfile "mein-notary-profil"
 ```
 
 ### Tests
@@ -507,10 +516,9 @@ bash publish_github.sh --dry-run --release
 bash publish_github.sh --release
 ```
 
-Das Veröffentlichungsskript setzt `origin` auf
-`https://github.com/DanielMuellerIR/savage_modplayer.git`, blockt
-versehentlich getrackte Audio- und Release-Artefakte und erzeugt bei
-`--release` den passenden GitHub-Release-Eintrag mit DMG-Asset.
+Das Skript gleicht das GitHub-Ziel mit der konfigurierten Push-URL ab und
+weist versehentlich getrackte Audio- oder Release-Artefakte zurück. Mit
+`--release` erstellt es den Release-Eintrag und hängt das DMG an.
 
 ## Herkunft
 
@@ -525,4 +533,6 @@ Mitgelieferte Moduldateien sind nicht Teil dieses Repositories.
 
 ## Lizenz
 
-**WTFPL** (Do What The Fuck You Want To Public License) — siehe [LICENSE](LICENSE).
+Der Projektcode steht unter der [WTFPL](LICENSE). Die
+[Drittanbieterhinweise](THIRD-PARTY-NOTICES.md) beschreiben die Bestandteile
+der einzelnen Builds.

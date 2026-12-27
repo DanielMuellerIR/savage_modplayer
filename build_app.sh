@@ -73,6 +73,8 @@ ditto "$SPARKLE_SOURCE" "$SPARKLE_FRAMEWORK"
 # Nur die Quick-Look-Extension ist sandboxed; die App braucht keine Sparkle-XPC-Dienste.
 rm -rf "$SPARKLE_FRAMEWORK/Versions/B/XPCServices" "$SPARKLE_FRAMEWORK/XPCServices"
 cp "$SPARKLE_LICENSE" "$RESOURCES_DIR/Sparkle-LICENSE.txt"
+install -m 0644 LICENSE "$RESOURCES_DIR/LICENSE"
+cmp LICENSE "$RESOURCES_DIR/LICENSE"
 
 # --- Quick-Look-Extension (Appex) bauen -------------------------------------
 # SwiftPM kann keine .appex-Bundles erzeugen, deshalb kompiliert swiftc die

@@ -104,6 +104,7 @@ def build(minify: bool = True, debug: bool = False) -> Path:
         inline_src = minify_js(inline_src)
 
     worklet_literal = json.dumps(worklet_src).replace("<", r"\u003c")
+    license_text = (HERE / 'LICENSE').read_text(encoding='utf-8')
     html = (
         '<!doctype html>'
         '<html lang="en">'
@@ -124,6 +125,7 @@ def build(minify: bool = True, debug: bool = False) -> Path:
         '</script>'
         '</body>'
         '</html>'
+        f'\n<!--\n{license_text}-->\n'
     )
 
     out = HERE / 'savage-mod-player.html'
