@@ -17,6 +17,29 @@ COMMIT = "1" * 40
 
 
 class PublishContractTests(unittest.TestCase):
+    def test_release_paragraph_matches_only_the_exact_version(self):
+        paragraph = runpy.run_path(str(ROOT / "scripts/release-paragraph.py"))["paragraph"]
+        history = "Savage Mod Player 1.6.750 neu\n\nSavage Mod Player 1.6.75\nzweite Zeile\n\nAlt"
+        self.assertEqual(paragraph(history, "1.6.75"), "Savage Mod Player 1.6.75\nzweite Zeile\n")
+        self.assertEqual(paragraph(history, "1.6.7"), "")
+        self.assertEqual(paragraph("", "1.6.75"), "")
+
+    def test_existing_assets_are_never_replaced(self):
+        missing = runpy.run_path(str(ROOT / "scripts/missing-release-assets.py"))["missing_assets"]
+        with tempfile.TemporaryDirectory() as folder:
+            package = Path(folder) / "player-windows-x64.zip"
+            setup = Path(folder) / "player-windows-x64-setup.exe"
+            package.write_bytes(b"published")
+            asset = dict(name=package.name, state="uploaded",
+                         digest="sha256:" + hashlib.sha256(package.read_bytes()).hexdigest())
+            self.assertEqual(missing([asset], [package, setup]), [setup])
+            package.write_bytes(b"rebuilt")
+            with self.assertRaises(ValueError):
+                missing([asset], [setup, package])
+            del asset["digest"]
+            with self.assertRaises(ValueError):
+                missing([asset], [package])
+
     def run_publish(self, appimage=False, checksum=True, windows=False, **variables):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -32,7 +55,7 @@ class PublishContractTests(unittest.TestCase):
                         hashlib.sha256(asset.read_bytes()).hexdigest() + "  " + asset.name + "\n")
             for folder in ['scripts','linux','config']:
                 (root/folder).mkdir()
-            for file in ['scripts/linux-update-manifest.py','linux/update.py','linux/install.py','config/sparkle-public-key.txt']:
+            for file in ['scripts/missing-release-assets.py','scripts/linux-update-manifest.py','linux/update.py','linux/install.py','config/sparkle-public-key.txt']:
                 shutil.copyfile(ROOT/file,root/file)
             archive=root/'build/savage-mod-player-1.2.3-linux-x86_64.tar.gz'
             with tarfile.open(archive,'w:gz') as tar:
@@ -60,7 +83,8 @@ root=pathlib.Path(os.environ['FIXTURE'])
 with (root/'calls.jsonl').open('a') as log:
  log.write(json.dumps([pathlib.Path(sys.argv[0]).name,*args])+'\\n')
 if pathlib.Path(sys.argv[0]).name=='gh':
- sys.exit(1 if args[:2]==['release','view'] else 0)
+ if args[0]=='api': print(os.environ['RELEASE_JSON'])
+ sys.exit(1 if args[:2]==['release','view'] and 'RELEASE_JSON' not in os.environ else 0)
 if args[0]=='remote': print(os.environ.get('EFFECTIVE_URL','https://github.com/DanielMuellerIR/savage_modplayer.git'))
 elif args[0]=='rev-parse': print(os.environ.get('LOCAL_TAG', '1'*40) if 'tags/' in args[1] else '1'*40)
 elif args[0]=='symbolic-ref': print('refs/heads/main')
@@ -79,6 +103,23 @@ elif args[0]=='ls-remote': print(os.environ.get('REMOTE_TAG','1'*40)+'\\trefs/ta
                                     env=environment, capture_output=True, text=True, timeout=10)
             calls = [json.loads(line) for line in (root / "calls.jsonl").read_text().splitlines()]
             return result, calls
+
+    def test_appending_assets_rebuilds_feeds_and_preserves_existing_dmg(self):
+        image = dict(name="Savage.Mod.Player.dmg", state="uploaded",
+                     digest="sha256:" + hashlib.sha256(b"").hexdigest())
+        result, calls = self.run_publish(RELEASE_JSON=json.dumps({"assets": [image]}))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        uploads = [args for args in calls if args[:3] == ["gh", "release", "upload"]]
+        self.assertEqual(len(uploads), 1)
+        self.assertNotIn("--clobber", uploads[0])
+        self.assertNotIn("build/Savage Mod Player.dmg", uploads[0])
+        self.assertIn("savage-mod-player.html", uploads[0])
+        self.assertTrue(any(args[:4] == ["gh", "workflow", "run", "publish-appcast.yml"]
+                            and "tag=v1.2.3" in args for args in calls))
+        image["digest"] = "sha256:" + "0" * 64
+        result, calls = self.run_publish(RELEASE_JSON=json.dumps({"assets": [image]}))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(any(args[:3] == ["gh", "release", "upload"] for args in calls))
 
     def test_platform_feeds_select_complete_stable_versions_independently(self):
         select = runpy.run_path(str(ROOT / "scripts/select-update-releases.py"))["select_releases"]

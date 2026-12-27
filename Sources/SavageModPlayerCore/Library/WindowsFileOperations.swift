@@ -8,12 +8,14 @@ public struct WindowsFileStamp: Equatable, Sendable {
     let idLow: UInt64
     let idHigh: UInt64
     let modifiedTicks: Int64
+    let createdTicks: Int64
 
     fileprivate init(_ value: SWFStamp) {
         size = value.size
         volume = value.volume
         idLow = value.id_low
         idHigh = value.id_high
+        createdTicks = value.created_ticks
         modifiedTicks = value.modified_ticks
     }
 }
@@ -176,26 +178,27 @@ public enum WindowsFileOperations {
     }
 
     static func resolvedURL(_ url: URL) -> URL {
-        guard let path = try? Path(url).extended else { return url }
-        let fallback = self.url(filePath: path, isDirectory: url.hasDirectoryPath)
-        do {
-            return try withWidePath(path) { input in
-                func resolve(capacity: Int) throws -> (length: Int, path: String?) {
-                    try withUnsafeTemporaryAllocation(of: UInt16.self, capacity: capacity) { buffer in
-                        var length: UInt32 = 0
-                        try check(swf_resolve(input, buffer.baseAddress, UInt32(capacity), &length))
-                        guard length < capacity else { return (Int(length), nil) }
-                        return (Int(length), String(decoding: buffer.prefix(Int(length)), as: UTF16.self))
-                    }
+        (try? existingURL(url)) ?? (try? standardizedURL(url)) ?? url
+    }
+
+    static func existingURL(_ url: URL) throws -> URL {
+        try withWidePath(Path(url).extended) { input in
+            func resolve(capacity: Int) throws -> (length: Int, path: String?) {
+                try withUnsafeTemporaryAllocation(of: UInt16.self, capacity: capacity) { buffer in
+                    var length: UInt32 = 0
+                    try check(swf_resolve(input, buffer.baseAddress, UInt32(capacity), &length))
+                    guard length < capacity else { return (Int(length), nil) }
+                    return (Int(length), String(decoding: buffer.prefix(Int(length)), as: UTF16.self))
                 }
-                let first = try resolve(capacity: 512)
-                let resolved: String?
-                if let path = first.path { resolved = path }
-                else if first.length <= 32_768 { resolved = try resolve(capacity: first.length).path }
-                else { resolved = nil }
-                return resolved.map { self.url(filePath: $0, isDirectory: url.hasDirectoryPath) } ?? fallback
             }
-        } catch { return fallback }
+            let first = try resolve(capacity: 512)
+            let resolved: String?
+            if let path = first.path { resolved = path }
+            else if first.length <= 32_768 { resolved = try resolve(capacity: first.length).path }
+            else { resolved = nil }
+            guard let resolved else { throw CocoaError(.fileReadInvalidFileName) }
+            return self.url(filePath: resolved, isDirectory: url.hasDirectoryPath)
+        }
     }
 
     static func relativePath(of url: URL, under root: URL) throws -> String? {
@@ -326,6 +329,37 @@ public enum WindowsFileOperations {
 
     public static func removeFile(at url: URL) throws {
         try check(withWidePath(Path(url).extended) { swf_remove_file($0) })
+    }
+
+    /// Prüfen, sichern und entfernen immer am selben Dateihandle. Auch bei einer
+    /// Kollision während des Wechsels wird kein neuer Zielname überschrieben.
+    public static func publish(_ source: URL, to destination: URL, matching expected: WindowsFileStamp) throws {
+        func openForRename(_ url: URL) throws -> (SWFHandle, WindowsFileStamp) {
+            var handle: SWFHandle?
+            var stamp = SWFStamp()
+            try check(withWidePath(Path(url).extended) { swf_open_for_rename($0, &handle, &stamp) })
+            guard let handle else { throw CocoaError(.fileWriteUnknown) }
+            return (handle, WindowsFileStamp(stamp))
+        }
+        let (replacement, _) = try openForRename(source)
+        defer { _ = swf_close(replacement) }
+        let (original, actual) = try openForRename(destination)
+        defer { _ = swf_close(original) }
+        guard actual == expected, actual.idLow != 0 || actual.idHigh != 0 else {
+            throw CocoaError(.fileWriteFileExists)
+        }
+        let target = try Path(destination).extended
+        let backup = destination.deletingLastPathComponent().appendingPathComponent("Savage-Backup-\(UUID()).wav")
+        let backupPath = try fileSystemPath(backup)
+        try check(withWidePath(Path(backup).extended) { swf_rename_exclusive(original, $0) })
+        let result = withWidePath(target) { swf_rename_exclusive(replacement, $0) }
+        if result != 0 {
+            if withWidePath(target, { swf_rename_exclusive(original, $0) }) == 0 { try check(result) }
+        } else if swf_delete_open_file(original) == 0 { return }
+        let detail = result == 0
+            ? PresentationLanguage.current.text("Export gespeichert. Sicherung bleibt unter", "Export saved. Backup retained at")
+            : PresentationLanguage.current.text("Ziel belegt. Original gesichert unter", "Destination busy. Original saved at")
+        throw NSError(domain: "SavageDesktop", code: 3, userInfo: [NSLocalizedDescriptionKey: "\(detail) \(backupPath)"])
     }
 
     public static func publish(_ source: URL, to destination: URL, replacing: Bool = false) throws {

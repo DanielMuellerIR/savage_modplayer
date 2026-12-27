@@ -14,19 +14,7 @@ void notify(const wchar_t *german, const wchar_t *english) {
 #endif
 }
 
-void initialize(const fs::path &root, const std::string &candidate) {
-    const auto lock = takeLock(root);
-    const auto state = readState(root);
-    const auto directory = versionDirectory(root, candidate);
-    verifyBundle(directory, candidate);
-    if (state && state->active == candidate) return;
-    if (state && !eligible(*state, candidate)) throw Error("not_newer");
-    preflight(directory);
-    if (state) writeState(root, {candidate, state->active, state->rejected, true, {}});
-    else writeState(root, {candidate, {}, {}, false, {}});
-}
-
-enum class Startup { confirmed, failed, forwarded };
+enum class Startup { confirmed, failed, forwarded, badArguments, profileBusy, retry };
 
 Startup startPending(const fs::path &root, const fs::path &directory, State state,
     const std::vector<std::wstring> &arguments) {
@@ -39,7 +27,8 @@ Startup startPending(const fs::path &root, const fs::path &directory, State stat
     limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
     if (!job || !SetInformationJobObject(job.get(), JobObjectExtendedLimitInformation, &limits, sizeof(limits)))
         throw Error("startup_job");
-    writeState(root, state);
+    try { writeState(root, state); }
+    catch (const Error &) { return Startup::retry; }
     if (!SetEnvironmentVariableW(readyVariable, name.c_str())) throw Error("startup_event");
 
     Handle process;
@@ -53,10 +42,16 @@ Startup startPending(const fs::path &root, const fs::path &directory, State stat
     SetEnvironmentVariableW(readyVariable, nullptr);
     const HANDLE handles[] = {process.get(), ready.get()};
     const auto result = WaitForMultipleObjects(2, handles, FALSE, startupTimeoutMs);
-    if (result == WAIT_OBJECT_0 && processExitCode(process.get()) == 82) {
-        state.attempt.clear();
-        writeState(root, state);
-        return Startup::forwarded;
+    if (result == WAIT_OBJECT_0) {
+        const auto code = processExitCode(process.get());
+        if (code == 82 || code == 83 || code == 84) {
+            state.attempt.clear();
+            // Der gespeicherte Versuch bleibt auch bei einer Schreibsperre wiederholbar.
+            try { writeState(root, state); } catch (const Error &) {}
+            if (code == 83) return Startup::badArguments;
+            if (code == 84) return Startup::profileBusy;
+            return Startup::forwarded;
+        }
     }
     if (result != WAIT_OBJECT_0 + 1 || WaitForSingleObject(process.get(), 0) != WAIT_TIMEOUT) {
         TerminateJobObject(job.get(), 1);
@@ -67,7 +62,12 @@ Startup startPending(const fs::path &root, const fs::path &directory, State stat
     // Solange die Zusage nicht gespeichert ist, beendet ein Launcher-Absturz auch die gestartete App.
     state.attempt.clear();
     state.pending = false;
-    writeState(root, state);
+    try { writeState(root, state); }
+    catch (const Error &) {
+        TerminateJobObject(job.get(), 1);
+        WaitForSingleObject(process.get(), 5000);
+        return Startup::retry;
+    }
     limits.BasicLimitInformation.LimitFlags = 0;
     if (!SetInformationJobObject(job.get(), JobObjectExtendedLimitInformation, &limits, sizeof(limits))) {
         TerminateJobObject(job.get(), 1);
@@ -82,8 +82,10 @@ Startup startPending(const fs::path &root, const fs::path &directory, State stat
 bool diagnosticInvocation(const std::vector<std::wstring> &arguments) {
     for (const auto &arg : arguments) {
         if (arg == L"--") break;
-        if (arg == L"-h" || arg == L"--help" || arg == L"--help-all" || arg == L"-?" ||
-            arg == L"-v" || arg == L"--version" || arg == L"--update-self-test" ||
+        // Qt erlaubt auch mehrere Kurzoptionen in einem Argument, etwa -hv.
+        if (arg.size() > 1 && arg[0] == L'-' && arg.find_first_not_of(L"h?v", 1) == std::wstring::npos)
+            return true;
+        if (arg == L"--help" || arg == L"--help-all" || arg == L"--version" || arg == L"--update-self-test" ||
             arg == L"--render-video" || arg == L"--screenshot" || arg.rfind(L"--screenshot=", 0) == 0)
             return true;
     }
@@ -110,10 +112,26 @@ void launchGui(const fs::path &root, const std::vector<std::wstring> &arguments)
         // Auch fehlende Dateien in der neuen Version führen zum Rückfall.
         directory.clear();
     }
-    if (!directory.empty() && startPending(root, directory, *state, arguments) != Startup::failed)
+    const auto result = directory.empty() ? Startup::failed : startPending(root, directory, *state, arguments);
+    if (result == Startup::confirmed || result == Startup::forwarded) return;
+    if (result == Startup::badArguments || result == Startup::profileBusy) {
+        lock.reset();
+        if (result == Startup::badArguments)
+            notify(L"Ungültige Startparameter. Prüfe den Aufruf.", L"Invalid arguments. Check the command line.");
+        else
+            notify(L"Die Sammlung ist gesperrt oder nicht beschreibbar. Die Übergabe wurde nicht bestätigt.",
+                L"The library is locked or not writable. File forwarding was not confirmed.");
         return;
+    }
     const auto previous = versionDirectory(root, state->previous);
     verifyBundle(previous, state->previous);
+    if (result == Startup::retry) {
+        startProgram(previous / L"savage-mod-player.exe", arguments);
+        lock.reset();
+        notify(L"Der Versionswechsel konnte nicht gespeichert werden. Die Vorversion läuft bis zum nächsten Versuch.",
+            L"Could not save the update state. The previous version is running until the next attempt.");
+        return;
+    }
     bool recorded = true;
     try {
         writeState(root, {state->previous, {}, state->active, false, {}});
@@ -171,14 +189,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             checkSetupBundle(narrow(arguments[1]));
             return 0;
         }
-        installer = !arguments.empty() && arguments.front() == L"--initialize";
-        const auto root = installRoot();
-        if (installer) {
-            if (arguments.size() != 2) throw Error("arguments");
-            initialize(root, narrow(arguments[1]));
-        } else {
-            launchGui(root, arguments);
-        }
+        launchGui(installRoot(), arguments);
         return 0;
     } catch (const std::exception &) {
         if (!installer) {

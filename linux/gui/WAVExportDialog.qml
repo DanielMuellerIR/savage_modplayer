@@ -12,7 +12,10 @@ Dialog {
     required property var fileDialogs
     required property var moduleInfo
 
-    property bool validFolder: exportFolder.text.trim().length > 0 && exportFolder.text !== "." && exportFolder.text !== ".." && !/[\/\x00:]/.test(exportFolder.text)
+    readonly property string folderName: exportFolder.text.trim()
+    readonly property bool validFolder: folderName.length > 0 && folderName.length <= 255
+        && !/[\\\/\x00-\x1f:*?"<>|]/.test(folderName) && !folderName.endsWith(".")
+        && !/^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³]) *(\.|$)/i.test(folderName)
 
     anchors.centerIn: parent
     font.pixelSize: 11 * dialog.fontScale
@@ -23,7 +26,7 @@ Dialog {
         session.exportProgress = 0;
         session.exportResult = "";
         send("prepareExport");
-        exportFolder.text = (moduleInfo.title || qsTr("Modul")).replace(/[\/:]/g, "_") + qsTr("-Kanalspuren");
+        exportFolder.text = (moduleInfo.title || qsTr("Modul")).replace(/[\\\/\x00-\x1f:*?"<>|]/g, "_") + qsTr("-Kanalspuren");
     }
 
     ColumnLayout {
@@ -122,13 +125,12 @@ Dialog {
                 text: qsTr("Ziel wählen …")
 
                 onClicked: {
-                    let path = exportKind.currentIndex === 0 ? fileDialogs.saveFile(qsTr("Song als WAV exportieren"), session.exportTitle.replace(/[\/:]/g, "_") + ".wav", "WAV (*.wav)", true) : fileDialogs.chooseFolder(qsTr("Zielverzeichnis für Kanalspuren"));
+                    let path = exportKind.currentIndex === 0 ? fileDialogs.saveFile(qsTr("Song als WAV exportieren"), session.exportTitle.replace(/[\\\/\x00-\x1f:*?"<>|]/g, "_") + ".wav", "WAV (*.wav)", true) : fileDialogs.chooseFolder(qsTr("Zielverzeichnis für Kanalspuren"));
                     if (path) {
-                        if (exportKind.currentIndex === 1)
-                            path += "/" + exportFolder.text.trim();
                         session.exporting = true;
                         send("export", {
                             path: path,
+                            folderName: dialog.folderName,
                             kind: exportKind.currentIndex ? "stems" : "mix",
                             overwrite: exportKind.currentIndex === 0 && fileDialogs.overwriteApproved(path),
                             seconds: exportSeconds.currentValue

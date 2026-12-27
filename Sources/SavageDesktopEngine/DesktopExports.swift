@@ -11,7 +11,11 @@ final class DesktopExports {
     private let player: ModPlayerCoordinator
     private let temporary: URL
     private let emit: @MainActor (DesktopEvent, [String: Any]) -> Void
-    private var exportTask: Task<Void, Never>?
+    private var exportTask: Task<Void, Never>? {
+        didSet { reportState() }
+    }
+
+    func reportState() { emit(.exportState, ["active": isRunning]) }
     private var exportModule: Mod?
     private var exportOptions = ChannelStemExportOptions()
 
@@ -37,7 +41,7 @@ final class DesktopExports {
     func finish() async { await exportTask?.value }
 
     func beginWAV(_ v: DesktopRequest) {
-        guard !isRunning, let mod = exportModule ?? player.activeMod, let path = v[.path]?.string else { return }
+        guard !isRunning, let mod = exportModule ?? player.activeMod, let basePath = v[.path]?.string else { return }
         let output: ChannelStemRenderer.Output = (v[.kind]?.string == "stems") ? .channelStems : .stereoMix
         let duration = v[.seconds]?.number ?? 180
         guard (0...600).contains(duration) else {
@@ -47,14 +51,38 @@ final class DesktopExports {
         var options = exportOptions
         options.maximumSeconds = duration
         let capturedOptions = options
-        #if os(Windows)
-        let destination = WindowsFileOperations.url(filePath: path)
-        #else
-        let destination = URL(fileURLWithPath: path)
-        #endif
+        let destination: URL
+        let path: String
         let expected: WAVStamp?
-        do { expected = try Self.wavStamp(destination, overwrite: output == .stereoMix && v[.overwrite]?.bool == true) }
-        catch { emit(.error, ["message": error.localizedDescription]); return }
+        do {
+            #if os(Windows)
+            let base = WindowsFileOperations.url(filePath: basePath, isDirectory: output == .channelStems)
+            #else
+            let base = URL(fileURLWithPath: basePath, isDirectory: output == .channelStems)
+            #endif
+            if output == .channelStems {
+                guard let name = v[.folderName]?.string, !name.isEmpty, name != ".", name != "..",
+                      name == name.trimmingCharacters(in: .whitespacesAndNewlines),
+                      !name.hasSuffix("."), name.utf16.count <= 255,
+                      name.rangeOfCharacter(from: CharacterSet(charactersIn: "/\\:*?\"<>|").union(.controlCharacters)) == nil,
+                      name.range(of: #"(?i)^(con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³]) *(?:\.|$)"#,
+                                 options: .regularExpression) == nil else { throw CocoaError(.fileWriteInvalidFileName) }
+                destination = base.appendingPathComponent(name, isDirectory: true)
+                #if os(Windows)
+                guard try WindowsFileOperations.fileSystemPath(destination.deletingLastPathComponent()) ==
+                          WindowsFileOperations.fileSystemPath(base) else { throw CocoaError(.fileWriteInvalidFileName) }
+                path = try WindowsFileOperations.fileSystemPath(destination)
+                #else
+                guard destination.deletingLastPathComponent().standardizedFileURL.path == base.standardizedFileURL.path
+                    else { throw CocoaError(.fileWriteInvalidFileName) }
+                path = destination.path
+                #endif
+            } else {
+                destination = base
+                path = basePath
+            }
+            expected = try Self.wavStamp(destination, overwrite: output == .stereoMix && v[.overwrite]?.bool == true)
+        } catch { emit(.error, ["message": error.localizedDescription]); return }
         let owner = self
         let coordinator = player
         exportTask = Task { [weak self] in
@@ -116,14 +144,45 @@ final class DesktopExports {
             }
         }
         #if os(Windows)
-        try WindowsFileOperations.publish(source, to: destination, replacing: expected != nil)
+        if let expected { try WindowsFileOperations.publish(source, to: destination, matching: expected) }
+        else { try WindowsFileOperations.publish(source, to: destination) }
         #else
-        if expected != nil {
-            let result = source.path.withCString { from in destination.path.withCString { to in rename(from, to) } }
-            guard result == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        } else { try FileManager.default.linkItem(at: source, to: destination) }
+        let manager = FileManager.default
+        guard let expected else { return try manager.linkItem(at: source, to: destination) }
+        // Die tatsächlich verdrängte Datei prüfen. Ein inzwischen von einem
+        // anderen Schreiber belegter Name darf auch beim Rückstellen nicht weichen.
+        let directory = destination.deletingLastPathComponent().appendingPathComponent(".savage-backup-\(UUID())")
+        guard mkdir(directory.path, 0o700) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        defer { _ = rmdir(directory.path) }
+        // Ohne Hardlinks wäre auch der Rückweg versperrt. Die neue Datei
+        // vor jeder Änderung am Original im selben Verzeichnisbaum verlinken.
+        let staged = directory.appendingPathComponent("export.wav")
+        guard link(source.path, staged.path) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        defer { _ = unlink(staged.path) }
+        let backup = directory.appendingPathComponent("original.wav")
+        guard rename(destination.path, backup.path) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        do {
+            guard try wavStamp(backup, overwrite: true) == expected else { throw CocoaError(.fileWriteFileExists) }
+            guard link(staged.path, destination.path) == 0 else {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+        } catch {
+            if link(backup.path, destination.path) == 0 {
+                _ = unlink(backup.path)
+                throw error
+            }
+            throw backupError(backup)
+        }
+        guard try wavStamp(backup, overwrite: true) == expected, unlink(backup.path) == 0 else {
+            throw backupError(backup)
+        }
         #endif
     }
+    private nonisolated static func backupError(_ url: URL) -> NSError {
+        let detail = PresentationLanguage.current.text("Konflikt beim Speichern. Sicherung unter", "Save conflict. Backup at")
+        return NSError(domain: "SavageDesktop", code: 3, userInfo: [NSLocalizedDescriptionKey: "\(detail) \(url.path)"])
+    }
+
     func beginVideo(_ v: DesktopRequest, preview: Bool = false, light: Bool) {
         guard !isRunning, let mod = exportModule ?? player.activeMod else { return }
         let previewURL = temporary.appendingPathComponent("preview-\(UUID()).mov")

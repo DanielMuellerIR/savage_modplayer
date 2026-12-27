@@ -35,7 +35,9 @@ Release Notes, abgeschlossenen Tasks und `archive/`.
    bei fokussiertem und minimiertem Fenster prüfen, einschließlich Zielwahl
    bei mehreren Playern. D-Bus-Prüfungen ersetzen diesen Zustellweg nicht.
 
-0. **Zeitgrenze der 20.000-Titel-Einrichtung auf geteilten CI-Runnern prüfen.**
+0. **Zeitgrenze der 20.000-Titel-Einrichtung auf geteilten CI-Runnern und lokal prüfen.**
+   Die Grenze wurde auch in lokalen macOS-Debug-Läufen mit 1.6.74 und
+   1.6.75 überschritten. Der vollständige Release-Lauf mit 1.6.75 bestand.
    Mit 1.6.52 benötigten GitHub-Runner etwa 54–77 Sekunden bei einer
    unveränderten 60-Sekunden-Grenze. Funktions- und Datenprüfungen bestehen,
    ebenso die gemessene Hauptthread-Reaktion. Der getrennte Linux-Renderpfad

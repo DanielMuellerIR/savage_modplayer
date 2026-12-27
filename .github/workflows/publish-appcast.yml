@@ -77,25 +77,10 @@ jobs:
           mkdir -p linux-update
           gh release download "$LINUX_TAG" -R "$GITHUB_REPOSITORY" --pattern "$archive" --dir linux-update
           gh release view "$LINUX_TAG" -R "$GITHUB_REPOSITORY" --json body --jq .body > linux-update/notes.txt
-          NOTES_DE_ARG=()
-          git fetch --no-tags --depth=1 origin "refs/tags/${LINUX_TAG}:refs/tags/${LINUX_TAG}" 2>/dev/null || true
-          if git show "${LINUX_TAG}:RELEASE_NOTES.de.md" > linux-update/release-notes.de.md 2>/dev/null; then
-            python3 - "${LINUX_TAG#v}" linux-update/release-notes.de.md linux-update/notes.de.txt <<'PY'
-          import re, sys
-          from pathlib import Path
-          version, src, dst = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
-          prefix = f"Savage Mod Player {version}"
-          for paragraph in re.split(r"\n\s*\n", src.read_text(encoding="utf-8").strip()):
-              text = paragraph.strip()
-              if text == prefix or text.startswith(prefix + " ") or text.startswith(prefix + "\n"):
-                  dst.write_text(text + "\n", encoding="utf-8")
-                  break
-          PY
-            if [[ -s linux-update/notes.de.txt ]]; then
-              NOTES_DE_ARG=(--notes-de linux-update/notes.de.txt)
-            fi
-          fi
-          python3 scripts/linux-update-manifest.py "linux-update/$archive" site/linux/stable.json --notes linux-update/notes.txt ${NOTES_DE_ARG[@]+"${NOTES_DE_ARG[@]}"} --version "${LINUX_TAG#v}"
+          git fetch --no-tags --depth=1 origin "refs/tags/$LINUX_TAG"
+          git show FETCH_HEAD:RELEASE_NOTES.de.md > linux-update/history.de.md || : > linux-update/history.de.md
+          python3 scripts/release-paragraph.py "${LINUX_TAG#v}" linux-update/history.de.md linux-update/notes.de.txt
+          python3 scripts/linux-update-manifest.py "linux-update/$archive" site/linux/stable.json --notes linux-update/notes.txt --notes-de linux-update/notes.de.txt --version "${LINUX_TAG#v}"
 
       - name: Prepare Windows update manifest
         shell: bash
@@ -105,21 +90,9 @@ jobs:
           mkdir -p windows-update site/windows
           gh release download "$WINDOWS_TAG" -R "$GITHUB_REPOSITORY" --pattern "$archive" --dir windows-update
           gh release view "$WINDOWS_TAG" -R "$GITHUB_REPOSITORY" --json body --jq .body > windows-update/notes.txt
-          git fetch --no-tags --depth=1 origin "refs/tags/${WINDOWS_TAG}"
+          git fetch --no-tags --depth=1 origin "refs/tags/$WINDOWS_TAG"
           git show FETCH_HEAD:RELEASE_NOTES.de.md > windows-update/history.de.md || : > windows-update/history.de.md
-          python3 - "${WINDOWS_TAG#v}" <<'PYTHON'
-          from pathlib import Path
-          import re, sys
-          history = Path("windows-update/history.de.md").read_text(encoding="utf-8")
-          prefix = "Savage Mod Player " + sys.argv[1]
-          notes = Path("windows-update/notes.de.txt")
-          notes.write_text("", encoding="utf-8")
-          for part in re.split(r"\n\s*\n", history.strip()):
-              text = part.strip()
-              if text == prefix or text.startswith((prefix + " ", prefix + "\n")):
-                  notes.write_text(text + "\n", encoding="utf-8")
-                  break
-          PYTHON
+          python3 scripts/release-paragraph.py "${WINDOWS_TAG#v}" windows-update/history.de.md windows-update/notes.de.txt
           python3 windows/update-manifest.py "windows-update/$archive" site/windows/stable.json \
             --version "${WINDOWS_TAG#v}" --notes windows-update/notes.txt --notes-de windows-update/notes.de.txt
 
@@ -155,13 +128,9 @@ jobs:
           printf '%s' "$private_key" | "$signer" --ed-key-file - -p site/linux/stable.json > site/linux/stable.json.sig
           printf '%s' "$private_key" | "$signer" --ed-key-file - -p site/windows/stable.json > site/windows/stable.json.sig
           unset private_key
-          NOTES_DE_ARG=()
-          if [[ -s linux-update/notes.de.txt ]]; then
-            NOTES_DE_ARG=(--notes-de linux-update/notes.de.txt)
-          fi
           python3 scripts/linux-update-manifest.py \
             "linux-update/savage-mod-player-${LINUX_TAG#v}-linux-x86_64.tar.gz" site/linux/stable.json \
-            --notes linux-update/notes.txt ${NOTES_DE_ARG[@]+"${NOTES_DE_ARG[@]}"} --version "${LINUX_TAG#v}" --verify
+            --notes linux-update/notes.txt --notes-de linux-update/notes.de.txt --version "${LINUX_TAG#v}" --verify
           python3 windows/update-manifest.py \
             "windows-update/savage-mod-player-${WINDOWS_TAG#v}-windows-x64.zip" site/windows/stable.json \
             --version "${WINDOWS_TAG#v}" --notes windows-update/notes.txt --notes-de windows-update/notes.de.txt \

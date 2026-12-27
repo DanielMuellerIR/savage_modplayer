@@ -41,6 +41,7 @@ static DWORD file_stamp(HANDLE file, SWFStamp *stamp) {
     FILE_STANDARD_INFO standard;
     if (!GetFileInformationByHandleEx(file, FileStandardInfo, &standard, sizeof(standard))) return GetLastError();
     stamp->size = standard.EndOfFile.QuadPart;
+    stamp->created_ticks = basic.CreationTime.QuadPart;
     stamp->modified_ticks = basic.LastWriteTime.QuadPart;
     FILE_ID_INFO id;
     if (GetFileInformationByHandleEx(file, FileIdInfo, &id, sizeof(id))) {
@@ -73,6 +74,39 @@ uint32_t swf_open_regular(const uint16_t *path, int32_t reject_reparse, SWFHandl
     }
     *handle = file;
     return ERROR_SUCCESS;
+}
+
+// Bis zur Freigabe weder fremde Schreibzugriffe noch einen Austausch zulassen.
+uint32_t swf_open_for_rename(const uint16_t *path, SWFHandle *handle, SWFStamp *stamp) {
+    HANDLE file = CreateFileW((LPCWSTR)path, DELETE | FILE_READ_ATTRIBUTES, FILE_SHARE_READ,
+                              NULL, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+    if (file == INVALID_HANDLE_VALUE) return GetLastError();
+    DWORD error = regular_file(file, TRUE);
+    FILE_BASIC_INFO basic;
+    if (!error && !GetFileInformationByHandleEx(file, FileBasicInfo, &basic, sizeof(basic))) error = GetLastError();
+    if (!error && (basic.FileAttributes & FILE_ATTRIBUTE_READONLY)) error = ERROR_ACCESS_DENIED;
+    if (!error) error = file_stamp(file, stamp);
+    if (error) CloseHandle(file);
+    else *handle = file;
+    return error;
+}
+
+uint32_t swf_rename_exclusive(SWFHandle handle, const uint16_t *path) {
+    size_t length = wcslen((LPCWSTR)path);
+    if (length > 32767) return ERROR_FILENAME_EXCED_RANGE;
+    DWORD size = (DWORD)(sizeof(FILE_RENAME_INFO) + length * sizeof(WCHAR));
+    FILE_RENAME_INFO *info = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, size);
+    if (!info) return ERROR_NOT_ENOUGH_MEMORY;
+    info->FileNameLength = (DWORD)(length * sizeof(WCHAR));
+    memcpy(info->FileName, path, info->FileNameLength);
+    DWORD error = SetFileInformationByHandle(handle, FileRenameInfo, info, size) ? ERROR_SUCCESS : GetLastError();
+    HeapFree(GetProcessHeap(), 0, info);
+    return error;
+}
+
+uint32_t swf_delete_open_file(SWFHandle handle) {
+    FILE_DISPOSITION_INFO info = { TRUE };
+    return SetFileInformationByHandle(handle, FileDispositionInfo, &info, sizeof(info)) ? ERROR_SUCCESS : GetLastError();
 }
 
 uint32_t swf_resolve(const uint16_t *path, uint16_t *buffer, uint32_t capacity, uint32_t *length) {

@@ -301,6 +301,10 @@ int main(int argc, char **argv) {
     parser.addOption({"capture-delay", QCoreApplication::translate("DesktopMain", "Prüfaufnahme nach Millisekunden"), "milliseconds", "2000"});
     parser.addOption({"review-view", QCoreApplication::translate("DesktopMain", "Ansicht für eine Headless-Prüfaufnahme"), "name"});
     parser.addPositionalArgument("files", QCoreApplication::translate("DesktopMain", "Moduldateien, Ordner oder Archive"), "[files…]");
+#ifdef Q_OS_WIN
+    // Ein fehlerhafter Aufruf sagt nichts über die Funktionsfähigkeit des Updates aus.
+    if (qEnvironmentVariableIsSet("SAVAGE_UPDATE_READY_EVENT") && !parser.parse(arguments)) return 83;
+#endif
     parser.process(app);
     bool selfTest = false;
     bool updatePending = false;
@@ -325,6 +329,7 @@ int main(int argc, char **argv) {
     if (dataPath.isEmpty()) dataPath = qEnvironmentVariable("XDG_DATA_HOME", QDir::homePath()+"/.local/share")+"/savage-mod-player";
 #endif
     if (!QDir().mkpath(dataPath)) {
+        if (updatePending) return 84;
         if (!selfTest && !parser.isSet("screenshot")) QMessageBox::critical(nullptr, "Savage Mod Player",
             QCoreApplication::translate("DesktopMain", "Das Datenverzeichnis lässt sich nicht anlegen."));
         return 2;
@@ -332,25 +337,32 @@ int main(int argc, char **argv) {
     const auto instanceName = "savage-mod-player-" + QString::fromLatin1(QCryptographicHash::hash(QFileInfo(dataPath).canonicalFilePath().toUtf8(),QCryptographicHash::Sha256).toHex().left(20));
     QStringList paths;
     for (auto path : parser.positionalArguments()) paths << QFileInfo(path).absoluteFilePath();
+    bool sent = false;
     auto notifyExisting = [&] {
+        // Nach einem vollständigen Schreibversuch nie dieselben Dateien ein zweites Mal senden.
+        if (sent) return false;
         QLocalSocket socket; socket.connectToServer(instanceName);
         if (!socket.waitForConnected(300)) return false;
-        socket.write(QJsonDocument(QJsonObject{{"paths",QJsonArray::fromStringList(paths)}}).toJson(QJsonDocument::Compact)+'\n');
-        socket.waitForBytesWritten(1000); socket.disconnectFromServer(); return true;
+        const auto data = QJsonDocument(QJsonObject{{"paths",QJsonArray::fromStringList(paths)}})
+                              .toJson(QJsonDocument::Compact) + '\n';
+        if (socket.write(data) != data.size()) return false;
+        sent = true;
+        while (socket.bytesToWrite()) if (!socket.waitForBytesWritten(1000)) return false;
+        return (socket.bytesAvailable() || socket.waitForReadyRead(1500)) && socket.read(1) == "1";
     };
     QLockFile instanceLock(dataPath+"/desktop.lock");
     QLocalServer server; server.setSocketOptions(QLocalServer::UserAccessOption);
     if (!selfTest) {
         if (forwardToExisting && notifyExisting()) return updatePending ? 82 : 0;
-        if (!instanceLock.tryLock(1500)) {
+        if (sent || !instanceLock.tryLock(1500)) {
             if (!forwardToExisting) return 2;
             if (notifyExisting()) return updatePending ? 82 : 0;
-            if (updatePending) return 82;
+            if (updatePending) return 84;
             QMessageBox::critical(nullptr,"Savage Mod Player",QCoreApplication::translate("DesktopMain", "Eine andere Instanz verwendet bereits diese Sammlung.")); return 2;
         }
         if (forwardToExisting) {
             QLocalServer::removeServer(instanceName);
-            if (!server.listen(instanceName)) return 2;
+            if (!server.listen(instanceName)) return updatePending ? 84 : 2;
         }
     }
     DesktopBridge bridge;
@@ -365,8 +377,18 @@ int main(int argc, char **argv) {
 #ifdef Q_OS_WIN
     bool restart = false;
     QObject::connect(&updates, &UpdateController::restartRequested, &app, [&] {
-        restart = true;
-        app.quit();
+        if (bridge.process.state() == QProcess::NotRunning) {
+            restart = true;
+            app.quit();
+        } else {
+            bridge.command("checkRestart");
+        }
+    });
+    QObject::connect(&bridge, &DesktopBridge::message, &app, [&](const QString &event, const QVariantMap &values) {
+        if (event == "restartStatus" && values.value("allowed").toBool()) {
+            restart = true;
+            app.quit();
+        }
     });
 #endif
     QStringList interfaceErrors;
@@ -430,8 +452,14 @@ int main(int argc, char **argv) {
                 if (!data.contains('\n')) { socket->setProperty("payload",data); return; }
                 auto incoming=QJsonDocument::fromJson(data.left(data.indexOf('\n'))).object().value("paths").toArray();
                 QStringList files; for(auto value:incoming)if(value.isString())files<<value.toString();
+                if (!files.isEmpty() && bridge.process.state() == QProcess::NotRunning) {
+                    socket->write("0", 1);
+                    socket->disconnectFromServer();
+                    return;
+                }
                 if(!files.isEmpty())bridge.command("open",{{"paths",files}});
                 auto window=qobject_cast<QQuickWindow *>(interface.rootObjects().first());window->show();window->raise();window->requestActivate();
+                socket->write("1", 1);
                 socket->disconnectFromServer();
             };
             QObject::connect(socket,&QLocalSocket::readyRead,&interface,receive);

@@ -54,6 +54,7 @@ private final class DesktopEngine {
     private var startupSuperseded = false
     private var isScanning = false
     private var moduleRevision = UUID()
+    private var rowTimes: [RenderEngine.RowTime] = []
     private var endPulse = 0
     private var lastPlaybackError: String?
     private var lastPattern = -1
@@ -137,9 +138,7 @@ private final class DesktopEngine {
         } catch { writable = false; emit(.error, ["message": PresentationLanguage.current.text("Gespeicherte Daten sind geschützt: \(error.localizedDescription)", "Saved data is protected: \(error.localizedDescription)")]) }
         var ready: [String: Any] = ["preferences": preferences, "writable": writable, "protocolVersion": 2]
         #if os(Windows)
-        let versionURL = Bundle.main.bundleURL.appendingPathComponent("VERSION")
-        ready["version"] = (try? String(contentsOf: versionURL, encoding: .utf8))?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? "dev"
+        ready["version"] = String(windowsBuildID.dropFirst("SavageModPlayer-Swift-".count).dropLast("-end".count))
         ready["capabilities"] = ["wasapi", "zip", "7z", "video"]
         #endif
         #if DEBUG
@@ -191,6 +190,11 @@ private final class DesktopEngine {
     func handle(_ request: DesktopRequest) async {
         let v = request
         let command = request.command
+        defer {
+            // Auch bei abgelehnten Aufträgen den vorgemerkten GUI-Zustand auflösen.
+            if [.export, .batchExport, .videoExport, .videoPreview, .prepareExport].contains(command),
+               !exports.isRunning { exports.reportState() }
+        }
         let index = v[.index]?.integer ?? 0
         let value = v[.value]?.number ?? 0
         let text = v[.text]?.string ?? ""
@@ -236,6 +240,10 @@ private final class DesktopEngine {
             case .seek:
                 if let row = v[.row]?.integer { player.seek(toPosition: index, row: row) }
                 else { player.seek(toPosition: index) }
+            case .seekTime:
+                guard v[.revision]?.string == moduleRevision.uuidString,
+                      let target = rowTimes.last(where: { $0.seconds <= max(0, value) }) else { return }
+                player.seek(to: target)
             case .seekSeconds: player.seek(bySeconds: value)
             case .bpm: player.bpm = max(32, min(300, index))
             case .speed: player.speed = max(1, min(31, index))
@@ -286,7 +294,11 @@ private final class DesktopEngine {
             case .clear: cancelPendingLoads(); player.stop(); entries = []; selection = nil; resumeSource = nil; sendLibrary()
             case .demo:
                 cancelPendingLoads()
-                player.sleepTimer.prepareForManualPlayback(); player.setMod(ModParser.generateDemoMod())
+                let demo = ModParser.generateDemoMod()
+                let timeline = RenderEngine.timeline(of: demo)
+                rowTimes = timeline.rows
+                player.sleepTimer.prepareForManualPlayback()
+                player.setMod(demo, precomputedDuration: timeline.duration)
                 currentID = nil; moduleRevision = UUID(); lastPattern = -1; lastPosition = -1
                 applySound(); player.play(); sendDetails(); sendLibrary()
             case .enqueue:
@@ -477,6 +489,7 @@ private final class DesktopEngine {
                     query = filter.query; preferences["query"] = desktopJSONObject(query); try savePreferences(); sendLibrary()
                 }
             case .exportCancel: exports.cancel()
+            case .checkRestart: emit(.restartStatus, ["allowed": !exports.isRunning])
             case .quit: await shutdown(); exit(0)
             case nil: emit(.error, ["message": PresentationLanguage.current.text("Unbekannter Desktop-Auftrag: \(request.commandName)", "Unknown desktop command: \(request.commandName)")])
             }
@@ -651,12 +664,12 @@ private final class DesktopEngine {
             #if DEBUG
             defer { if gate != nil { emit(.testLoadReturned, [:]) } }
             #endif
-            let result: Result<(mod: Mod, duration: Double), Error> = await Self.runOnWorker {
+            let result: Result<(mod: Mod, timeline: (duration: Double, rows: [RenderEngine.RowTime])), Error> = await Self.runOnWorker {
                 let parsed = Result {
                     try Task.checkCancellation()
                     let mod = try ModuleLoader.parse(data: BoundedFileReader.read(entry.url, maximumBytes: ModuleMetadataIndex.maximumFileBytes))
                     try Task.checkCancellation()
-                    return (mod: mod, duration: RenderEngine.sequencedDuration(of: mod))
+                    return (mod: mod, timeline: RenderEngine.timeline(of: mod))
                 }
                 #if DEBUG
                 if let gate, !Task.isCancelled {
@@ -694,9 +707,10 @@ private final class DesktopEngine {
     }
     #endif
 
-    private func applyLoadedTrack(_ loaded: (mod: Mod, duration: Double), id: String, entry: PlaylistScanner.Entry,
+    private func applyLoadedTrack(_ loaded: (mod: Mod, timeline: (duration: Double, rows: [RenderEngine.RowTime])), id: String, entry: PlaylistScanner.Entry,
                                   play: Bool, paused: Bool, manual: Bool) async {
-        player.setMod(loaded.mod, fallbackName: entry.displayName, precomputedDuration: loaded.duration)
+        rowTimes = loaded.timeline.rows
+        player.setMod(loaded.mod, fallbackName: entry.displayName, precomputedDuration: loaded.timeline.duration)
         moduleRevision = UUID()
         endPulse = player.songEndPulse
         currentID = id; applySound()

@@ -56,7 +56,7 @@ void writeAll(HANDLE file, const char *data, std::size_t size);
 Handle createNewFile(const fs::path &path);
 Handle createDownload(const fs::path &path);
 std::wstring randomId();
-Handle takeLock(const fs::path &root);
+Handle takeLock(const fs::path &root, const wchar_t *name = L"update.lock");
 std::optional<State> readState(const fs::path &root);
 void writeState(const fs::path &root, const State &state);
 void verifyBundle(const fs::path &directory, std::string_view expectedVersion);

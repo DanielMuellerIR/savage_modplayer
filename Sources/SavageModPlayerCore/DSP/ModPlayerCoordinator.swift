@@ -358,6 +358,7 @@ public final class ModPlayerCoordinator: ObservableObject {
         self.currentPosition = 0
         self.currentRow = 0
         // Eine fuer den alten Song vorgemerkte Startposition/-zeile gilt nicht mehr.
+        self.pendingStartTime = nil
         self.pendingStartPosition = nil
         self.pendingStartRow = nil
         self.pendingGlobalVolume = nil
@@ -498,6 +499,8 @@ public final class ModPlayerCoordinator: ObservableObject {
                 state.elapsedFrames = UInt64(Double(RenderEngine.cumulativeRows(mod, upTo: startPos) * mod.initialSpeed) * state.outputsPerTick)
             }
         }
+        if let pendingStartTime { state.elapsedFrames = UInt64((pendingStartTime * sampleRate).rounded()) }
+        pendingStartTime = nil
         // Rekonstruiertes Global-Volume (Zeilen-Sprung) uebernehmen.
         if let gv = pendingGlobalVolume { state.globalVolume = Float(gv) }
         // Auch eine zunächst pausierte Aktivierung besitzt schon den Zustand
@@ -680,11 +683,33 @@ public final class ModPlayerCoordinator: ObservableObject {
     // Merkt die per Slider gewaehlte Startposition, wenn gerade nichts spielt.
     // Der naechste play()-Aufruf startet dann dort statt am Songanfang.
     private var pendingStartPosition: Int?
+    private var pendingStartTime: Double?
     // Zusaetzlich zur Position eine Zeile (Zeilen-genauer Sprung per Grid-Klick im
     // gestoppten Zustand) und das rekonstruierte Start-Global-Volume.
     private var pendingStartRow: Int?
     private var pendingGlobalVolume: Int?
 
+
+    /// Absolutes Medienziel aus der Sequencer-Probe des aktuellen Titels.
+    public func seek(to target: RenderEngine.RowTime) {
+        guard let mod = activeMod, (0..<mod.length).contains(target.position),
+              (0..<RenderEngine.patternRowCount(mod, at: target.position)).contains(target.row) else { return }
+        cancelSectionLoop()
+        publishSeekParameters(speed: target.speed, bpm: target.bpm)
+        visualizerState.elapsedTime = target.seconds
+        guard let state = playbackState else {
+            pendingStartPosition = target.position
+            pendingStartRow = target.row
+            pendingStartTime = target.seconds
+            pendingGlobalVolume = target.globalVolume
+            currentPosition = target.position
+            currentRow = target.row
+            return
+        }
+        requestSeek(state: state, mod: mod, position: target.position, row: target.row,
+                    speed: target.speed, bpm: target.bpm, globalVolume: target.globalVolume,
+                    elapsedSeconds: target.seconds)
+    }
 
     // Zeilen-genauer Sprung: Grid-Klick auf eine Zeile. Rekonstruiert Speed/Tempo/
     // Global-Volume, damit die Wiedergabe ab dort im richtigen Tempo laeuft.
@@ -697,6 +722,7 @@ public final class ModPlayerCoordinator: ObservableObject {
         publishSeekParameters(speed: params.speed, bpm: params.bpm)
         guard let state = playbackState else {
             // Gestoppt: Ziel vormerken; play() startet dort mit dem rekonstruierten Tempo.
+            pendingStartTime = nil
             pendingStartPosition = p
             pendingStartRow = r
             pendingGlobalVolume = params.globalVolume
@@ -728,6 +754,7 @@ public final class ModPlayerCoordinator: ObservableObject {
         guard let state = playbackState else {
             // Gestoppt: Position nur vormerken und in der UI anzeigen —
             // play() greift sie auf und beginnt an dieser Stelle.
+            pendingStartTime = nil
             pendingStartPosition = pos
             pendingStartRow = 0
             pendingGlobalVolume = params.globalVolume
@@ -774,7 +801,8 @@ public final class ModPlayerCoordinator: ObservableObject {
         row: Int,
         speed: Int,
         bpm: Int,
-        globalVolume: Int
+        globalVolume: Int,
+        elapsedSeconds: Double? = nil
     ) {
         let sampleRate = self.outputSampleRate
         let timing = RenderEngine.timingParameters(for: mod)
@@ -784,7 +812,7 @@ public final class ModPlayerCoordinator: ObservableObject {
             ticksPerRow: speed,
             rowsPerBeat: timing.rowsPerBeat,
             sampleRate: sampleRate)
-        let elapsedFrames = RenderEngine.elapsedFrames(
+        let elapsedFrames = elapsedSeconds.map { UInt64(($0 * sampleRate).rounded()) } ?? RenderEngine.elapsedFrames(
             for: mod, position: position, row: row,
             ticksPerRow: speed, outputsPerTick: outputsPerTick)
         // Ein Endsignal aus der alten Position darf weder den Seek stoppen noch
@@ -1235,7 +1263,8 @@ public final class ModPlayerCoordinator: ObservableObject {
         // Frame-Budget: geloopte Samples nach ~1,6 s ausklingen lassen (sonst
         // droehnen sie endlos); nicht-geloopte enden ohnehin von selbst, weil
         // renderChannelSample hinter dem Sample-Ende 0 liefert.
-        let voice = PreviewVoice(framesLeft: Int(sampleRate * 1.6))
+        let frameLimit = Int(sampleRate * 1.6)
+        let voice = PreviewVoice(framesLeft: frameLimit)
         let renderBlock = RenderEngine.createPreviewRenderBlock(channel: ch, voice: voice, useInterpolation: self.useInterpolation)
 
         #if canImport(AVFoundation)
@@ -1254,8 +1283,12 @@ public final class ModPlayerCoordinator: ObservableObject {
         }
         #else
         do {
+            output.onFinished = { [weak self, weak output] in
+                guard let self, self.desktopPreview === output else { return }
+                self.stopPreview()
+            }
             try output.start(block: renderBlock, sleepTimer: sleepTimer.signal,
-                             volume: lastVolume, ledFilter: false, initiallyPaused: false)
+                             volume: lastVolume, ledFilter: false, initiallyPaused: false, frameLimit: frameLimit)
             desktopPreview = output
         } catch { playbackError = error.localizedDescription }
         #endif

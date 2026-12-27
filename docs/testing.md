@@ -548,6 +548,22 @@ die Desktop-Engine mit den DLLs aus dem Paket prüfen. Die GUI-Selbstprüfung
 und der Setup-Test verwenden einen Suchpfad ohne Entwicklungswerkzeuge. Das
 Setup ausschließlich in einem dafür vorgesehenen leeren Standardkonto testen.
 
+### Prüfstand 1.6.75 vom 2026-12-27
+
+- Windows 11 x64, Swift Release mit 690 Tests, davon 27 übersprungen und kein
+  Fehler. Die 23 Desktop-Engine-Tests liefen mit dem gepackten Player, auch
+  der Videoexport und der isolierte Test ohne FFmpeg.
+- Der separate Updatebau bestand die Protokoll- und Audiopufferprüfung sowie
+  zwölf Integrationstests. Der gepackte Player meldete beim ausstehenden
+  Versionswechsel ungültige Argumente und ein gesperrtes Profil getrennt.
+  Ein simulierter abgelehnter Audioblock prüft den Gerätewechsel mit einem
+  kleineren Puffer. Ein Hörtest mit physischem Gerätewechsel steht aus.
+- Setup, Programmstart und Deinstallation im leeren Standardkonto bestanden.
+  Bei belegter `install.lock` und in einem zweiten Versuch bei belegter
+  `update.lock` blieben Dateien und Registrierung erhalten. Nach Freigabe
+  entfernte die Deinstallation die verwalteten Dateien und
+  behielt die fremden Dateien und die gesicherte Version.
+
 ### Prüfstand 1.6.73 vom 2026-12-26
 
 | Bereich | Geprüft | Grenze der Aussage |
@@ -1022,8 +1038,14 @@ GitHub-Runner benötigten mit 1.6.52 etwa 54–77 Sekunden bei einer unveränder
 Aufbaugrenze von 60 Sekunden. Ihre gemessenen Hauptthread-Pausen bleiben unter
 der Zwei-Sekunden-Grenze. Die Aufbauzeit wird direkt nach der Einrichtung
 erfasst und enthält keine spätere Prüfung der gespeicherten Dateien.
-Diese separate CI-Einschränkung bleibt im Backlog. Neue funktionale Fehler
-bleiben Freigabeblocker.
+Auch lokal überschritt der macOS-Debug-Test am 2026-12-27 die Aufbaugrenze.
+Mit 1.6.74 dauerte die Einrichtung im Einzeltest 60,65 Sekunden, mit 1.6.75
+in der gezielten Wiederholung 108,42 Sekunden. Die Läufe hatten unterschiedliche
+Systemlast und erlauben keinen direkten Leistungsvergleich. Im Releasebau
+von 1.6.75 dauerte die Einrichtung in der vollständigen Suite 35,79 Sekunden
+bei 0,47 Sekunden längster Hauptthread-Pause. Die Zeitgrenzen blieben
+unverändert. Der offene Punkt steht im [Backlog](../tasks/backlog.md).
+Neue funktionale Fehler bleiben Freigabeblocker.
 
 ## Linux-GUI
 

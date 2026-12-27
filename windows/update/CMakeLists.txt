@@ -13,7 +13,11 @@ include(CTest)
 if(BUILD_TESTING)
     add_executable(savage-update-protocol-tests ../../Tests/windows_update_protocol_tests.cpp)
     target_link_libraries(savage-update-protocol-tests PRIVATE savage-update-manifest)
-    add_test(NAME savage-update-protocol COMMAND savage-update-protocol-tests)
+    add_test(NAME savage-update-protocol COMMAND savage-update-protocol-tests
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../Tests/windows_package_paths.tsv")
+    add_executable(savage-pending-audio-tests ../../Tests/windows_pending_audio_tests.cpp)
+    target_compile_features(savage-pending-audio-tests PRIVATE cxx_std_17)
+    add_test(NAME savage-pending-audio COMMAND savage-pending-audio-tests)
 endif()
 
 if(NOT WIN32)

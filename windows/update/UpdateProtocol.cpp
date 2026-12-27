@@ -284,6 +284,11 @@ std::vector<std::string> archivePath(std::string_view name, bool directory) {
         const auto separator = name.find('/');
         const auto part = name.substr(0, separator);
         if (!validPathPart(part) || result.size() == 24) throw Error("archive_path");
+        if (result.empty()) {
+            std::string first(part);
+            for (auto &c : first) if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+            if (first == ".savage-stage") throw Error("archive_path");
+        }
         result.emplace_back(part);
         if (separator == std::string_view::npos) break;
         name.remove_prefix(separator + 1);

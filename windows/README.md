@@ -78,6 +78,17 @@ fehlerhaften Stand. CLI-Aufrufe bleiben bis zur Bestätigung auf der
 bisherigen Version. Die Signatur des Feeds ersetzt keine Windows-Signatur
 für Setup und Programme.
 
+Ab 1.6.75 unterscheiden Starter und Player zwischen bestätigter Weiterleitung
+(82), ungültigen Argumenten (83) und belegter Instanz ohne Bestätigung (84).
+In diesen Fällen bleibt der Startversuch für das nächste Mal offen. Bei einem
+Schreibfehler am Versionszeiger kann der Starter die vorherige Version öffnen.
+Für die Änderungen am Starter ist eine Neuinstallation über Setup erforderlich.
+
+Der Updatehelfer hält während der Installation einschließlich Download
+`install.lock`. Die Deinstallation erwirbt dieselbe Sperre vor
+`update.lock`. Setup prüft beide Sperrdateien. Unter `update.lock` entfernt
+der Helfer verwaiste Staging-Ordner mit passendem Namen und eigener Markierung.
+
 ## Paket erstellen
 
 Für den Paketbau werden PowerShell 7, Python 3.11 oder neuer und das Qt-MSVC-Kit mit
@@ -99,6 +110,10 @@ zur Anwendungsverteilung freigegebene Laufzeitdateien.
 ```
 
 - `$swiftProducts` enthält `savage-desktop-engine.exe` und `savage-cli.exe`.
+  Der Paketbau prüft die eingebettete Version beider Programme und die
+  Produktionskennzeichnung beider Starter und des Updatehelfers. Die gemeinsame
+  Datei `Tests/windows_package_paths.tsv` belegt erlaubte und abgelehnte
+  Archivpfade sowie die engeren Vorgaben des Paketbaus.
   Die Swift-Laufzeit umfasst die zum Bau passenden Swift-, Foundation- und
   gegebenenfalls ICU-DLLs. Die DLL-Verzeichnisse sind flach. `$vcRuntime`
   enthält x64-Dateien aus der ausdrücklich weitergabefähigen MSVC-Laufzeit.
@@ -238,7 +253,8 @@ $env:SAVAGE_VIDEO_RENDERER = $guiExe
 python Tests/desktop_engine_tests.py DesktopEngineTests.test_missing_ffmpeg_reports_the_cause_and_preserves_destination
 ```
 
-Der letzte Negativtest setzt ein Qt-Bauverzeichnis ohne `ffmpeg.exe` voraus.
+Der Negativtest kopiert den Renderer in einen eigenen Ordner ohne
+`ffmpeg.exe`. Die benötigten DLLs bleiben erreichbar.
 Die auslieferbare Version sucht den Encoder ausschließlich neben der App.
 Nach Swift-Neubauten vor der Paketierung nochmals `build.ps1` ausführen,
 damit die Win32-Manifeste eingebettet sind.

@@ -130,6 +130,12 @@ def inspect_launchers(directory, runtime_directory):
             size = stream.tell()
             stream.seek(0)
             validate_pe(stream, name, size, subsystem)
+            stream.seek(0)
+            binary = stream.read()
+            if (b"SavageModPlayer-Update-Production" not in binary
+                    or b"SavageModPlayer-Update-Testing" in binary
+                    or b"11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=" in binary):
+                raise ValueError(f"{name} ist kein Produktionsbau.")
     present = set()
     for path in runtime_directory.iterdir():
         name = path.name.lower()

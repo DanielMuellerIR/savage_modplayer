@@ -427,7 +427,11 @@ ApplicationWindow {
             } else if (event === "error" || event === "notice") {
                 errorMessage = values.message;
                 errorDialog.open();
+            } else if (event === "disconnected") {
                 exportSession.exporting = false;
+                exportSession.videoPreparing = false;
+            } else if (event === "exportState") {
+                exportSession.exporting = values.active;
             } else if (event === "module") {
                 if (markerRevision && markerRevision !== values.revision) {
                     markers.close();
@@ -474,17 +478,13 @@ ApplicationWindow {
                 exportSession.videoPreparing = values.active;
             else if (event === "videoPreview") {
                 exportSession.videoPreviewPath = values.path;
-                exportSession.exporting = false;
             } else if (event === "cancelled") {
-                exportSession.exporting = false;
                 exportSession.videoPreparing = false;
             } else if (event === "indexing")
                 indexStatus = values;
             else if (event === "progress") {
                 exportSession.exportProgress = values.value;
-                exportSession.exporting = true;
             } else if (event === "complete") {
-                exportSession.exporting = false;
                 exportSession.exportProgress = 1;
                 exportSession.exportResult = values.path;
                 exportSession.exportReport = values.report || {};

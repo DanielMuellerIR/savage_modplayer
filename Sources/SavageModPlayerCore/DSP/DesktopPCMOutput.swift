@@ -13,12 +13,13 @@ final class DesktopPCMOutput {
     private var adapter: DesktopPCMAdapter?
     private var started = false
     private var generation = UUID()
+    var onFinished: (@MainActor () -> Void)?
     var onFailure: (@MainActor (String) -> Void)?
 
     func start(block: @escaping ModuleRenderBlock, sleepTimer: SleepTimerSignal,
-               volume: Float, ledFilter: Bool, initiallyPaused: Bool) throws {
+               volume: Float, ledFilter: Bool, initiallyPaused: Bool, frameLimit: Int? = nil) throws {
         let format = PCMFormat(sampleRate: sampleRate, channels: 2)
-        let adapter = DesktopPCMAdapter(block: block, sampleRate: sampleRate, sleepTimer: sleepTimer)
+        let adapter = DesktopPCMAdapter(block: block, sampleRate: sampleRate, sleepTimer: sleepTimer, frameLimit: frameLimit)
         adapter.setOptions(volume: volume, ledFilter: ledFilter)
         self.adapter = adapter
         sink = makeSink(format)
@@ -37,6 +38,7 @@ final class DesktopPCMOutput {
                 let reason = await Task.detached { sink.waitUntilFinished() }.value
                 guard let self, self.generation == generation else { return }
                 if case .failed(let message) = reason { self.onFailure?(message) }
+                if case .sourceFinished = reason { self.onFinished?() }
             }
         }
     }
@@ -56,13 +58,15 @@ private final class DesktopPCMAdapter: @unchecked Sendable {
     private let block: ModuleRenderBlock
     private let gain: SleepTimerGain
     private let options = LockFreeAtomicUInt64(0)
+    private var remaining: Int?
     private let capacity = 4096
     private let left: UnsafeMutablePointer<Float>
     private let right: UnsafeMutablePointer<Float>
     private let b0: Float, b1: Float, b2: Float, a1: Float, a2: Float
     private var l1: Float = 0, l2: Float = 0, r1: Float = 0, r2: Float = 0
 
-    init(block: @escaping ModuleRenderBlock, sampleRate: Double, sleepTimer: SleepTimerSignal) {
+    init(block: @escaping ModuleRenderBlock, sampleRate: Double, sleepTimer: SleepTimerSignal, frameLimit: Int?) {
+        remaining = frameLimit
         self.block = block
         gain = SleepTimerGain(signal: sleepTimer, sampleRate: sampleRate)
         left = .allocate(capacity: capacity); left.initialize(repeating: 0, count: capacity)
@@ -82,7 +86,9 @@ private final class DesktopPCMAdapter: @unchecked Sendable {
         options.storeRelease(UInt64((value * value).bitPattern) | (ledFilter ? UInt64(1) << 32 : 0))
     }
     var render: PCMRenderBlock {
-        { [self] destination, frames in
+        { [self] destination, requested in
+            let frames = min(requested, remaining ?? requested)
+            if let remaining { self.remaining = remaining - frames }
             let packed = options.loadAcquire()
             let volume = Float(bitPattern: UInt32(truncatingIfNeeded: packed))
             let filter = packed & (UInt64(1) << 32) != 0

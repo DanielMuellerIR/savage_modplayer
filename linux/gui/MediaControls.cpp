@@ -81,7 +81,7 @@ public slots:
     void Previous() { owner->command("previous",{}); }
     void Seek(qlonglong offset) { owner->command("seekSeconds",{{"value",double(offset)/1000000}}); }
     void SetPosition(const QDBusObjectPath &track, qlonglong position) {
-        if (track.path()==trackPath() && position>=0) owner->command("seekSeconds",{{"value",double(position)/1000000-owner->state.value("elapsed").toDouble()}});
+        if (track.path()==trackPath() && position>=0) owner->command("seekTime",{{"value",double(position)/1000000}, {"revision",owner->module.value("revision")}});
     }
     void OpenUri(const QString &uri) { QUrl url(uri); if (url.isLocalFile()) owner->command("open",{{"paths",QStringList{url.toLocalFile()}}}); }
 };

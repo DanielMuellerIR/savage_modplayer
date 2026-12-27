@@ -97,7 +97,7 @@ struct MediaControls::WindowsState {
                 const double duration = seconds(receiver.state, "duration");
                 if (hasTrack(receiver) && duration > 0) {
                     const double target = qBound(0., requested, duration);
-                    receiver.command("seekSeconds", {{"value", target - seconds(receiver.state, "elapsed")}});
+                    receiver.command("seekTime", {{"value", target}, {"revision", receiver.module.value("revision")}});
                 }
             });
         });

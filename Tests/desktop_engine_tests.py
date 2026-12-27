@@ -335,6 +335,32 @@ class DesktopEngineTests(unittest.TestCase):
         self.assertEqual(module["markers"][0]["name"], "Renamed")
         self.assertFalse(module["trackSettings"]["useInterpolation"])
 
+    def test_stems_require_one_folder_below_the_selected_parent(self):
+        self.open(auto_play=False)
+        parent = self.root / "selected"
+        parent.mkdir()
+        for name in ("../escape", r"..\escape", " .. ", "CON.txt", "a:b", "a."):
+            self.engine.send("export", path=str(parent), folderName=name, kind="stems", seconds=0.05)
+            self.engine.wait("error")
+        self.assertFalse((self.root / "escape").exists())
+        self.engine.send("export", path=str(parent), folderName="Spuren #1", kind="stems", seconds=0.05)
+        result = self.engine.wait("complete")
+        self.assertEqual(Path(result["path"]), parent / "Spuren #1")
+        self.assertTrue(list((parent / "Spuren #1").glob("*.wav")))
+
+    def test_absolute_seek_uses_the_song_tempo_even_while_stopped(self):
+        data = silent_mod()
+        data[1090:1092] = bytes([15, 6])
+        data[1094:1096] = bytes([15, 125])
+        data[1102:1104] = bytes([15, 250])
+        self.track.write_bytes(data)
+        self.engine.send("open", paths=[str(self.track)], autoPlay=False)
+        revision = self.engine.wait("module")["revision"]
+        self.engine.send("seekTime", revision=revision, value=0.25)
+        state = self.engine.wait("state", lambda v: v["row"] == 3)
+        self.assertAlmostEqual(state["elapsed"], 0.24, places=4)
+        self.assertFalse(state["playing"])
+
     def test_exports_and_collection_round_trip(self):
         source = self.open()
         self.engine.send("prepareExport")
@@ -555,22 +581,38 @@ class DesktopEngineTests(unittest.TestCase):
         output = self.root / "cancelled.mov"
         self.engine.send("videoExport", path=str(output), width=1920, height=1080, fps=60, seconds=600)
         self.engine.wait("progress", timeout=30)
+        self.engine.send("query", query="invalid")
+        self.engine.wait("error", lambda v: v.get("command") == "query")
+        self.engine.send("checkRestart")
+        self.assertFalse(self.engine.wait("restartStatus")["allowed"])
         self.engine.send("exportCancel")
         self.engine.wait("cancelled", timeout=15)
+        self.engine.send("checkRestart")
+        self.assertTrue(self.engine.wait("restartStatus")["allowed"])
         self.assertFalse(output.exists())
 
     @unittest.skipUnless(os.environ.get("SAVAGE_VIDEO_RENDERER"), "Qt-Videoencoder fehlt")
     def test_missing_ffmpeg_reports_the_cause_and_preserves_destination(self):
         empty = self.root / "empty-bin"
         empty.mkdir()
-        engine = Engine(self.root, data=self.root / "no-ffmpeg", environment={"PATH": str(empty)})
+        environment = {"PATH": str(empty)}
+        if os.name == "nt":
+            renderer = Path(os.environ["SAVAGE_VIDEO_RENDERER"]).resolve()
+            isolated = empty / renderer.name
+            shutil.copy2(renderer, isolated)
+            environment = {"SAVAGE_VIDEO_RENDERER": str(isolated),
+                           "PATH": str(renderer.parent) + os.pathsep + os.environ["PATH"]}
+            plugins = renderer.parent / "plugins"
+            if plugins.is_dir():
+                environment["QT_PLUGIN_PATH"] = str(plugins)
+        engine = Engine(self.root, data=self.root / "no-ffmpeg", environment=environment)
         self.addCleanup(engine.close)
         engine.send("open", paths=[str(self.track)])
         engine.wait("module")
         output = self.root / "missing.mov"
         engine.send("videoExport", path=str(output), width=320, height=180, fps=30, seconds=0.05)
         error = engine.wait("error", timeout=15)
-        self.assertIn("FFmpeg", error["message"])
+        self.assertRegex(error["message"], r"FFmpeg (fehlt|was not found)")
         self.assertFalse(output.exists())
 
 

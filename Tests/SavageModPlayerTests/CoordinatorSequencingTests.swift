@@ -172,6 +172,26 @@ final class CoordinatorSequencingTests: XCTestCase {
     }
 #endif
 
+    @MainActor
+    func testAbsoluteSeekFollowsTempoChangesAndKeepsStoppedTime() async throws {
+        var data = makeMod(effectId: 15, effectData: 125)
+        data[1084 + 16 + 2] = 15
+        data[1084 + 16 + 3] = 250
+        let mod = try ModuleLoader.parse(data: data)
+        let timeline = RenderEngine.timeline(of: mod)
+        XCTAssertEqual(timeline.duration, RenderEngine.sequencedDuration(of: mod))
+        let target = try XCTUnwrap(timeline.rows.last(where: { $0.seconds <= 0.25 }))
+        XCTAssertEqual(target.row, 3)
+        XCTAssertEqual(target.seconds, 0.24, accuracy: 0.0001)
+        let player = ModPlayerCoordinator()
+        player.setMod(mod)
+        player.seek(to: target)
+        XCTAssertFalse(player.isPlaying)
+        XCTAssertEqual(player.currentRow, 3)
+        XCTAssertEqual(player.bpm, 250)
+        XCTAssertEqual(player.visualizerState.elapsedTime, 0.24, accuracy: 0.0001)
+    }
+
     // Braucht die AVAudioEngine-gebundene Live-Klasse — entfällt unter Linux.
 #if canImport(AVFoundation) && canImport(Combine)
     /// Relativer Zeitsprung (+30s) rechnet Sekunden in Zeilen um und springt

@@ -85,6 +85,11 @@ def build(minify: bool = True, debug: bool = False) -> Path:
     # So gibt es genau eine Quelle für die Versionsnummer.
     version = (HERE / 'VERSION').read_text().strip()
     body_src = body_src.replace('{{VERSION}}', version)
+    # Der Windows-Paketbau kontrolliert dieselbe Kennung in beiden Swift-Programmen.
+    (HERE / 'Sources/SavageModPlayerCore/WindowsBuild.swift').write_text(
+        '// Aus VERSION mit build.py erzeugt.\n#if os(Windows)\n'
+        f'public let windowsBuildID = "SavageModPlayer-Swift-{version}-end"\n#endif\n',
+        encoding='utf-8')
 
     modplayer_src = strip_module_keywords(modplayer_src)
 

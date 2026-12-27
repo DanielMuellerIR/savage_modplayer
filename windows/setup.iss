@@ -87,7 +87,7 @@ const
   OpenReparsePoint = $00200000;
 
 var
-  UninstallLock: THandle;
+  InstallLock, UninstallLock: THandle;
 
 function GetFileAttributesW(Name: string): Cardinal;
   external 'GetFileAttributesW@kernel32.dll stdcall';
@@ -146,6 +146,7 @@ begin
     Result := CustomMessage('ExistingInstallation')
   else if PathExists(Root + '\savage-cli.exe') or PathExists(Root + '\savage-update.exe') or
      PathExists(Root + '\launcher-licenses') or PathExists(Root + '\update.lock') or
+     PathExists(Root + '\install.lock') or
      ExistingRuntimeFile(Root) then
     Result := CustomMessage('InstallationConflict');
   if Result <> '' then Exit;
@@ -186,18 +187,32 @@ var
 begin
   { Derselbe exklusive Dateigriff wie im Updatehelfer. Eigene Statusdateien
     bleiben bis zum Ende der Deinstallation gegen Updates gesperrt. }
+  LockPath := ExpandConstant('{app}\install.lock');
+  InstallLock := CreateFileW(LockPath, GenericWrite or DeleteAccess, 0, 0, OpenAlways,
+    DeleteOnClose or OpenReparsePoint, 0);
+  if InstallLock = InvalidHandle then begin
+    Result := False;
+    SuppressibleMsgBox(CustomMessage('UpdateRunning'), mbError, MB_OK, IDOK);
+    Exit;
+  end;
   LockPath := ExpandConstant('{app}\update.lock');
   UninstallLock := CreateFileW(LockPath, GenericWrite or DeleteAccess, 0, 0, OpenAlways,
     DeleteOnClose or OpenReparsePoint, 0);
   Result := UninstallLock <> InvalidHandle;
-  if not Result then
+  if not Result then begin
+    CloseHandle(InstallLock);
+    InstallLock := 0;
     SuppressibleMsgBox(CustomMessage('UpdateRunning'), mbError, MB_OK, IDOK);
+  end;
 end;
 
 procedure DeinitializeUninstall;
 begin
   if (UninstallLock <> 0) and (UninstallLock <> InvalidHandle) then begin
     CloseHandle(UninstallLock);
+  end;
+  if (InstallLock <> 0) and (InstallLock <> InvalidHandle) then begin
+    CloseHandle(InstallLock);
     RemoveDir(ExpandConstant('{app}'));
   end;
 end;

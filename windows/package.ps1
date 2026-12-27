@@ -31,6 +31,10 @@ if (([bool]$LauncherDirectory -ne [bool]$InnoCompiler) -or
     throw 'Für Setup bitte LauncherDirectory, LauncherRuntimeDirectory und InnoCompiler gemeinsam angeben.'
 }
 
+if ([IO.File]::ReadAllText((Join-Path $SwiftProductsDirectory 'VERSION')).Trim() -cne $version) {
+    throw 'Die Version der Swift-Produkte passt nicht zum Paket.'
+}
+
 if ($GitHubRelease) {
     if (-not $InnoCompiler -or -not $FfmpegDirectory) {
         throw 'Für GitHub werden das Setup und der Videoencoder benötigt.'
@@ -134,7 +138,11 @@ $bundle = Join-Path $artifacts 'bundle'
 try {
     Copy-PackageFile $GuiExecutable (Join-Path $bundle 'savage-mod-player.exe')
     foreach ($name in 'savage-desktop-engine.exe', 'savage-cli.exe') {
-        Copy-PackageFile (Join-Path $SwiftProductsDirectory $name) (Join-Path $bundle $name)
+        $program = Join-Path $bundle $name
+        Copy-PackageFile (Join-Path $SwiftProductsDirectory $name) $program
+        if (-not [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($program)).Contains("SavageModPlayer-Swift-$version-end")) {
+            throw "Falsche oder fehlende Buildversion in $name."
+        }
     }
 
     $qtBin = (Get-SafeItem $QtBinDirectory).FullName

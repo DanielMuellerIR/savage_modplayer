@@ -600,6 +600,7 @@ public final class LibraryImporter: @unchecked Sendable {
             let destination = try library.validatedFileURL(relativePath: relative)
 
             if fileExists(destination) {
+                let relative = try storedPath(destination, requested: relative)
                 let existing = try fingerprintOfExisting(at: destination, relativePath: relative)
                 if existing.size == fingerprint.size && existing.hash == fingerprint.hash {
                     session.duplicates.append(relative)
@@ -607,7 +608,7 @@ public final class LibraryImporter: @unchecked Sendable {
                     // vielleicht noch im Index — dann jetzt nachtragen.
                     if library.item(withRelativePath: relative) == nil {
                         library.upsert(LibraryItem(
-                            relativePath: relative, displayName: candidate,
+                            relativePath: relative, displayName: (relative as NSString).lastPathComponent,
                             fileSize: existing.size, contentHash: existing.hash,
                             addedAt: Date(), modifiedAt: modificationDate(of: destination)))
                     }
@@ -626,14 +627,27 @@ public final class LibraryImporter: @unchecked Sendable {
             } else {
                 try fileManager.copyItem(at: source, to: destination)
             }
+            let stored = try storedPath(destination, requested: relative)
             library.upsert(LibraryItem(
-                relativePath: relative, displayName: candidate,
+                relativePath: stored, displayName: (stored as NSString).lastPathComponent,
                 fileSize: fingerprint.size, contentHash: fingerprint.hash,
                 addedAt: Date(), modifiedAt: modificationDate(of: destination)))
-            session.imported.append(relative)
+            session.imported.append(stored)
             session.importedBytes += fingerprint.size
             return
         }
+    }
+
+    // Die ID muss dieselbe Schreibweise wie der nächste Verzeichnisscan haben.
+    private func storedPath(_ url: URL, requested: String) throws -> String {
+        #if os(Windows)
+        guard let path = try WindowsFileOperations.relativePath(
+            of: WindowsFileOperations.existingURL(url), under: WindowsFileOperations.existingURL(library.rootURL)
+        ) else { throw CocoaError(.fileReadInvalidFileName) }
+        return path
+        #else
+        return requested
+        #endif
     }
 
     // Fingerabdruck einer bereits in der Bibliothek liegenden Datei. Gilt die

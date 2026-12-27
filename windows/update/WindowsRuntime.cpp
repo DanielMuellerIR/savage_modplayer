@@ -11,6 +11,13 @@
 #include <shlobj.h>
 #include <utility>
 
+// Export hält die Kennung auch bei Linkeroptimierung in allen drei Programmen.
+#ifdef SAVAGE_UPDATE_TESTING
+extern "C" __declspec(dllexport) const char savageBuildKind[] = "SavageModPlayer-Update-Testing";
+#else
+extern "C" __declspec(dllexport) const char savageBuildKind[] = "SavageModPlayer-Update-Production";
+#endif
+
 namespace savage::update {
 namespace {
 
@@ -222,8 +229,8 @@ std::wstring randomId() {
     return result;
 }
 
-Handle takeLock(const fs::path &root) {
-    const auto lockfile = root / L"update.lock";
+Handle takeLock(const fs::path &root, const wchar_t *name) {
+    const auto lockfile = root / name;
     const auto deadline = GetTickCount64() + startupTimeoutMs + 5000;
     for (;;) {
         Handle lock(CreateFileW(nativePath(lockfile).c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS,

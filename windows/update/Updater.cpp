@@ -143,7 +143,6 @@ fs::path extractionPath(const fs::path &root, const char *name, bool directory,
         if (!normalized.empty()) normalized += '/';
         for (const auto c : *part)
             normalized += c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
-        if (normalized == ".savage-stage") throw Error("archive_path");
         const auto kind = part + 1 == parts.end() ? (directory ? Entry::directory : Entry::file) :
             Entry::implicitDirectory;
         registerPath(entries, normalized, path, kind);
@@ -257,15 +256,15 @@ void activate(const fs::path &root, const fs::path &bundle, const Manifest &mani
         preflight(target, cancelled);
     } else {
         TemporaryPath staging(versions / (L".stage-" + randomId()), true);
-        extract(package, staging.path());
-        verifyBundle(staging.path(), manifest.version);
-        cancelled();
-        preflight(staging.path(), cancelled);
         {
             const auto marker = createNewFile(staging.path() / L".savage-stage");
             writeAll(marker.get(), manifest.sha256.data(), manifest.sha256.size());
             if (!FlushFileBuffers(marker.get())) throw Error("write_file");
         }
+        extract(package, staging.path());
+        verifyBundle(staging.path(), manifest.version);
+        cancelled();
+        preflight(staging.path(), cancelled);
         // Windows muss sämtliche exklusiven Dateihandles im Verzeichnis vor dem Umbenennen schließen.
         const auto from = nativePath(staging.path()), to = nativePath(target);
         for (unsigned attempt = 0; ; ++attempt) {
@@ -285,6 +284,33 @@ void activate(const fs::path &root, const fs::path &bundle, const Manifest &mani
     print("{\"event\":\"installed\",\"version\":" + jsonString(manifest.version) + "}");
 }
 
+// Nur eigene, unter der Installationssperre verwaiste Arbeitsverzeichnisse.
+// Eine Umleitung im Baum oder ein unlesbarer Eintrag sperrt die Bereinigung.
+void cleanStaging(const fs::path &versions) {
+    std::error_code error;
+    for (fs::directory_iterator it(versions, error), end; !error && it != end; it.increment(error)) {
+        const auto &path = it->path();
+        const auto name = path.filename().wstring();
+        if (name.size() != 39 || name.rfind(L".stage-", 0) ||
+            name.find_first_not_of(L"0123456789abcdef", 7) != std::wstring::npos) continue;
+        try {
+            requireDirectory(path);
+            const auto marker = readSmallFile(path / L".savage-stage", 64);
+            if (marker.size() != 64 || marker.find_first_not_of("0123456789abcdef") != std::string::npos) continue;
+            bool safe = true;
+            for (const auto &entry : fs::recursive_directory_iterator(nativePath(path))) {
+                const auto attributes = GetFileAttributesW(entry.path().c_str());
+                if (attributes & FILE_ATTRIBUTE_REPARSE_POINT) { safe = false; break; }
+            }
+            if (safe) fs::remove_all(nativePath(path));
+        } catch (const Error &) {
+            // Fremde oder unvollständig markierte Verzeichnisse bleiben unangetastet.
+        } catch (const fs::filesystem_error &) {
+            // Eine Freigabesperre kann bis zum nächsten Lauf bestehen bleiben.
+        }
+    }
+}
+
 void run(const std::vector<std::wstring> &arguments) {
     fs::path bundle;
     fs::path fixtures;
@@ -301,10 +327,15 @@ void run(const std::vector<std::wstring> &arguments) {
     if (bundle.empty() || (action != L"check" && action != L"install")) throw Error("arguments");
 
     const auto root = installRoot();
+    // Der Launcher braucht update.lock nur kurz. Die Deinstallation nimmt
+    // dagegen beide Sperren in derselben Reihenfolge wie der Helfer.
+    Handle installation;
+    if (action == L"install") installation = takeLock(root, L"install.lock");
     State state;
     {
         const auto lock = takeLock(root);
         state = requireActive(root, bundle);
+        cleanStaging(root / L"versions");
     }
     const Source source(fixtures);
     if (!source.configured()) throw Error("disabled");

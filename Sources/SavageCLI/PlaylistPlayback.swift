@@ -34,6 +34,7 @@ enum RegularInputError: Error, LocalizedError {
     case openFailed(String)
     case inspectFailed(String)
     case readFailed(String)
+    case oversized
     case notRegular
     case configureFailed(String)
 
@@ -45,6 +46,8 @@ enum RegularInputError: Error, LocalizedError {
             return PresentationLanguage.current.text("Dateityp liess sich nicht bestimmen: \(detail)", "Could not determine the file type: \(detail)")
         case .readFailed(let detail):
             return PresentationLanguage.current.text("Datei ließ sich nicht lesen: \(detail)", "Could not read the file: \(detail)")
+        case .oversized:
+            return PresentationLanguage.current.text("Die Moduldatei ist größer als 64 MiB.", "The module file exceeds 64 MiB.")
         case .notRegular:
             return PresentationLanguage.current.text("Quelle ist keine reguläre Datei.", "The input is not a regular file.")
         case .configureFailed(let detail):
@@ -56,6 +59,7 @@ enum RegularInputError: Error, LocalizedError {
 /// Prüft den geöffneten Dateityp, bevor Daten gelesen werden. Unter POSIX
 /// verhindert O_NONBLOCK das Warten auf einen Schreiber, falls der Pfad eine FIFO ist.
 func readRegularInput(at url: URL) throws -> Data {
+    let limit = ModuleMetadataIndex.maximumFileBytes
     #if os(Windows)
     let path = Array(try WindowsFileOperations.fileSystemPath(url, extended: true).utf16) + [0]
     let handle = path.withUnsafeBufferPointer {
@@ -75,9 +79,13 @@ func readRegularInput(at url: URL) throws -> Data {
     }
     guard type == DWORD(FILE_TYPE_DISK) else { throw RegularInputError.notRegular }
 
+    var size = LARGE_INTEGER()
+    guard GetFileSizeEx(handle, &size) else { throw RegularInputError.inspectFailed("Win32 \(GetLastError())") }
+    guard size.QuadPart <= limit else { throw RegularInputError.oversized }
     var data = Data()
     var buffer = [UInt8](repeating: 0, count: 64 * 1024)
     while true {
+        if InterruptWatch.wasRequested { throw CancellationError() }
         var count: DWORD = 0
         try buffer.withUnsafeMutableBytes { bytes in
             guard ReadFile(handle, bytes.baseAddress, DWORD(bytes.count), &count, nil) else {
@@ -85,6 +93,7 @@ func readRegularInput(at url: URL) throws -> Data {
                 if error == DWORD(ERROR_HANDLE_EOF) { return }
                 throw RegularInputError.readFailed("Win32 \(error)")
             }
+            guard count <= limit - data.count else { throw RegularInputError.oversized }
             data.append(contentsOf: bytes.prefix(Int(count)))
         }
         if count == 0 { return data }
@@ -115,7 +124,14 @@ func readRegularInput(at url: URL) throws -> Data {
     }
     let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
     descriptorNeedsClose = false
-    return try handle.readToEnd() ?? Data()
+    guard info.st_size <= limit else { throw RegularInputError.oversized }
+    var data = Data()
+    while true {
+        if InterruptWatch.wasRequested { throw CancellationError() }
+        guard let chunk = try handle.read(upToCount: 64 * 1024), !chunk.isEmpty else { return data }
+        guard chunk.count <= limit - data.count else { throw RegularInputError.oversized }
+        data.append(chunk)
+    }
     #endif
 }
 
@@ -368,7 +384,8 @@ private func loadModule(at url: URL) -> Mod? {
     let data: Data
     do {
         data = try readRegularInput(at: url)
-    } catch {
+    } catch is CancellationError { return nil }
+    catch {
         reportError(PresentationLanguage.current.text("Datei nicht lesbar: \(cliPath(url)): \(error.localizedDescription)", "Could not read file \(cliPath(url)): \(error.localizedDescription)"))
         return nil
     }

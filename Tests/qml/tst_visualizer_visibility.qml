@@ -189,6 +189,22 @@ TestCase {
         player.hide();
     }
 
+    function test_update_waits_for_export_state() {
+        let dialog = findChild(player, "updateDialog");
+        bridge.message("exportState", {active: true});
+        compare(dialog.writing, true);
+        bridge.message("complete", {path: "other.wav"});
+        compare(dialog.writing, true);
+        bridge.message("notice", {message: "Hinweis"});
+        compare(dialog.writing, true);
+        bridge.message("exportState", {active: false});
+        compare(dialog.writing, false);
+        bridge.message("exportState", {active: true});
+        bridge.message("disconnected", {});
+        compare(dialog.writing, false);
+        player.hide();
+    }
+
     function test_update_controls_require_confirmation_and_keep_notes_plain() {
         player.width = 780; player.height = 600;
         bridge.preferences = ({zoom: 5}); player.show();

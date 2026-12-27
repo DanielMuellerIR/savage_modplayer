@@ -1473,12 +1473,34 @@ public enum RenderEngine {
         sampleRate: Double = 44_100,
         maximumSeconds: Double = 600
     ) -> Double {
+        sequence(mod, sampleRate: sampleRate, maximumSeconds: maximumSeconds, onRow: nil)
+    }
+
+    public struct RowTime: Sendable {
+        public let seconds: Double
+        let position: Int
+        let row: Int
+        let speed: Int
+        let bpm: Int
+        let globalVolume: Int
+    }
+
+    /// Die Desktop-Engine ermittelt Dauer und Sprungziele in derselben Hintergrundprobe.
+    public nonisolated static func timeline(of mod: Mod) -> (duration: Double, rows: [RowTime]) {
+        var rows: [RowTime] = []
+        let duration = sequence(mod, sampleRate: 44_100, maximumSeconds: 600) { rows.append($0) }
+        return (duration, rows)
+    }
+
+    private nonisolated static func sequence(_ mod: Mod, sampleRate: Double, maximumSeconds: Double,
+                                              onRow: ((RowTime) -> Void)?) -> Double {
         guard mod.length > 0, sampleRate > 0, maximumSeconds > 0 else { return 0 }
         let channels = makeRenderChannels(for: mod)
         let state = makeRenderState(for: mod, sampleRate: sampleRate)
         let maximumFrames = UInt64(sampleRate * maximumSeconds)
 
         while state.elapsedFrames < maximumFrames {
+            let newRow = onRow != nil && SequencerCore.willAdvanceRow(state: state)
             SequencerCore.advanceIfNeeded(
                 state: state,
                 channels: channels,
@@ -1486,6 +1508,11 @@ public enum RenderEngine {
                 sampleRate: sampleRate
             )
             if state.endReached { break }
+            if newRow {
+                onRow?(RowTime(seconds: Double(state.elapsedFrames) / sampleRate, position: state.position,
+                               row: state.rowIndex, speed: state.ticksPerRow, bpm: state.bpm,
+                               globalVolume: Int(state.globalVolume)))
+            }
 
             let remaining = maximumFrames - state.elapsedFrames
             let frameStep = min(

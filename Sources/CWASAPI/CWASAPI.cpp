@@ -10,6 +10,7 @@
 #include <process.h>
 #include <wrl/client.h>
 
+#include "PendingAudio.h"
 #include <atomic>
 #include <cstring>
 #include <new>
@@ -179,6 +180,7 @@ public:
         result = client->GetBufferSize(&capacity);
         if (FAILED(result)) return result;
         if (capacity == 0) return E_UNEXPECTED;
+        if (!pending.prepare(capacity, channels)) return E_OUTOFMEMORY;
         result = client->SetEventHandle(event.get());
         if (FAILED(result)) return result;
         return client->GetService(IID_PPV_ARGS(renderer.GetAddressOf()));
@@ -209,28 +211,17 @@ public:
 
     HRESULT write(UINT32 available, SavageWASAPIRender render, void *context, uint16_t channels,
                   bool &exhausted, bool &empty) {
+        available = pending.request(available);
         if (available == 0) return S_OK;
         BYTE *packet = nullptr;
         auto result = renderer->GetBuffer(available, &packet);
         if (FAILED(result)) return result;
 
-        // Der Swift-Block schreibt direkt in den interleavten Float-Gerätepuffer.
-        // Zwischen GetBuffer und ReleaseBuffer bleiben alle Daten voralloziert.
-        const auto written = render(context, reinterpret_cast<float *>(packet), available);
-        if (written == 0) {
-            result = renderer->ReleaseBuffer(0, 0);
-        } else {
-            // WASAPI erwartet die angeforderte Paketlänge. Der letzte Teilblock
-            // erhält hinter dem Quellenende Stille.
-            if (written < available) {
-                const auto bytesPerFrame = channels * sizeof(float);
-                std::memset(packet + written * bytesPerFrame, 0,
-                            (available - written) * bytesPerFrame);
-            }
-            result = renderer->ReleaseBuffer(available, 0);
-        }
+        const auto written = pending.fill(reinterpret_cast<float *>(packet), available, channels,
+            [&](float *samples, uint32_t frames) { return render(context, samples, frames); });
+        result = renderer->ReleaseBuffer(written ? available : 0, 0);
         if (SUCCEEDED(result)) {
-            exhausted = written < available;
+            exhausted = pending.accepted(written);
             empty = written == 0;
         }
         return result;
@@ -242,6 +233,7 @@ public:
     bool started = false;
 
 private:
+    PendingAudio pending;
     ComPtr<IAudioClient> client;
     ComPtr<IAudioRenderClient> renderer;
 };

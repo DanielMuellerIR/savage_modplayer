@@ -31,6 +31,14 @@ class CLIStreamTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr.decode("utf-8", "replace"))
         return completed
 
+    def test_oversized_input_is_rejected_before_parsing(self):
+        with self.module.open("r+b") as output:
+            output.truncate(64 * 1024 * 1024 + 1)
+        for option in ("--info", "--play"):
+            result = subprocess.run([self.binary, self.module, option], capture_output=True, timeout=10)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn(b"64 MiB", result.stderr)
+
     def test_analysis_and_listing_keep_unicode_paths_and_text(self):
         analysis = self.run_cli(self.module.name, "--info")
         self.assertIn("Kanäle:".encode(), analysis.stdout)

@@ -36,7 +36,7 @@ def pe_stub(name, machine=0x8664):
         struct.pack_into("<H", data, 86, 0x2000)
     struct.pack_into("<H", data, 88, 0x020B)
     struct.pack_into("<H", data, 156, 2 if name in ("savage-mod-player.exe", "savage-launcher.exe") else 3)
-    return bytes(data)
+    return bytes(data) + b"SavageModPlayer-Update-Production"
 
 
 class WindowsPackageTests(unittest.TestCase):
@@ -83,6 +83,21 @@ class WindowsPackageTests(unittest.TestCase):
         self.assertEqual(data["size"], self.archive.stat().st_size)
         self.assertEqual(data["sha256"], hashlib.sha256(self.archive.read_bytes()).hexdigest())
         self.assertTrue(data["url"].endswith(f"/v{VERSION}/{self.archive.name}"))
+
+    def test_shared_package_paths(self):
+        cases = Path(__file__).with_name("windows_package_paths.tsv").read_text(encoding="utf-8").splitlines()
+        self.assertTrue(cases)
+        for line in cases:
+            rule, name = line.split("\t")
+            with self.subTest(path=name):
+                self.assertIn(rule, ("both", "helper", "reject"))
+                member = zipfile.ZipInfo(name)
+                member.orig_filename = name
+                if rule == "both":
+                    self.assertEqual(manifest.validate_entry(member), name.split("/"))
+                else:
+                    with self.assertRaises(ValueError):
+                        manifest.validate_entry(member)
 
     def test_rejects_windows_path_and_type_violations(self):
         symlink = zipfile.ZipInfo("shortcut")
@@ -170,6 +185,12 @@ class WindowsPackageTests(unittest.TestCase):
         for name in manifest.LAUNCHER_DLLS:
             (runtime / name).write_bytes(pe_stub(name))
         manifest.inspect_launchers(self.root, runtime)
+        for name in ("savage-launcher.exe", "savage-update.exe", "savage-cli.exe"):
+            with self.subTest(test_build=name):
+                (self.root / name).write_bytes(pe_stub(name).replace(b"-Production", b"-Testing"))
+                with self.assertRaisesRegex(ValueError, "Produktionsbau"):
+                    manifest.inspect_launchers(self.root, runtime)
+                (self.root / name).write_bytes(pe_stub(name))
         (self.root / "savage-launcher.exe").write_bytes(pe_stub("savage-cli.exe"))
         with self.assertRaisesRegex(ValueError, "Subsystem"):
             manifest.inspect_launchers(self.root, runtime)

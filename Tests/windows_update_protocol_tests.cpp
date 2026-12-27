@@ -1,6 +1,7 @@
 #include "UpdateManifest.h"
 
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
 
 using namespace savage::update;
@@ -62,7 +63,20 @@ void stateChecks() {
     require(stringField(parseObject(R"({"v":"\ud83c\udfb5"})"), "v") == u8"🎵", "Invalid surrogate decoding");
 }
 
-void archiveChecks() {
+void archiveChecks(const char *table) {
+    std::ifstream input(table);
+    std::string line;
+    unsigned count = 0;
+    while (std::getline(input, line)) {
+        const auto separator = line.find('\t');
+        require(separator != std::string::npos, "Malformed path case");
+        const auto rule = line.substr(0, separator), path = line.substr(separator + 1);
+        require(rule == "both" || rule == "helper" || rule == "reject", "Unknown path rule");
+        if (rule == "reject") reject([&] { archivePath(path, false); }, "archive_path");
+        else require(!archivePath(path, false).empty(), path.c_str());
+        ++count;
+    }
+    require(input.eof() && count, "Missing package path table");
     require(archivePath("qml/QtQuick/Controls/", true).size() == 3, "Valid directory rejected");
     require(archivePath("LICENSES/License text.txt", false).size() == 2, "Valid file rejected");
     for (const auto path : {"../escape", "/absolute", "C:/file", "dir\\backslash", "Dir//double", "dir/trailing ",
@@ -71,9 +85,10 @@ void archiveChecks() {
 }
 } // namespace
 
-int main() {
+int main(int argc, char **argv) {
+    require(argc == 2, "Expected package path table");
     setupCrypto();
     manifestChecks();
     stateChecks();
-    archiveChecks();
+    archiveChecks(argv[1]);
 }

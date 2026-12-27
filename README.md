@@ -7,20 +7,20 @@
 **🌐 Sprache / Language:** [English](README.md) · [Deutsch](README.de.md)
 
 <p align="center">
-  <strong>Tracker player for macOS, Linux, Windows, and iPhone for MOD, S3M, XM, and IT — powered by an independent Swift replay engine.</strong>
+  <strong>Play MOD, S3M, XM, and IT tracker music on macOS, Windows, Linux, iPhone, and iPad.</strong>
 </p>
 
-A self-contained tracker module player with desktop apps for macOS, Linux, and Windows and a native iOS app:
+[Download the desktop apps and browser player](https://github.com/DanielMuellerIR/savage_modplayer/releases/latest) · [Build for iPhone or iPad](#iphone-and-ipad-app-1)
 
 1. **Native macOS app (`Savage Mod Player.app`)** — a SwiftUI desktop application built on `AVAudioEngine`/`AVAudioSourceNode` with true real-time oscilloscopes and VU meters. It plays ProTracker and multichannel MODs (6/8/… channels, including `6CHN`/`8CHN`/`FLT8`), 15-sample Soundtracker modules, **ScreamTracker 3 (`.s3m`)**, **FastTracker II (`.xm`)**, and **Impulse Tracker (`.it`)** — and ships with a **Quick Look plugin**: pressing the space bar on a `.mod`/`.s3m`/`.xm`/`.it` file in Finder opens a playable audio preview.
-2. **Native iPhone app (`ios/`)** — a SwiftUI app on the same replay engine. It keeps playing while the screen is locked, is operated from the lock screen and headphone controls, browses the library as a real folder tree, and takes in entire collection folders in one go — including ZIP archives, which it unpacks itself. Distributed by sideloading with your own developer team.
+2. **Native iPhone and iPad app (`ios/`)** — a SwiftUI app on the same replay engine. It keeps playing while the screen is locked, is operated from the lock screen and headphone controls, browses the library as a real folder tree, and takes in entire collection folders in one go — including ZIP archives, which it unpacks itself. Distributed by sideloading with your own developer team.
 3. **Linux desktop app (`savage-mod-player`)** — a Qt 6 interface following the macOS design and sharing its Swift playback coordinator. Full and compact layouts, themes, tracker, note rain, collections, and exports are available on Linux. [Build and platform boundaries](docs/linux-gui.en.md).
 4. **Windows 11 x64** — the shared Qt interface with WASAPI playback, media keys, library, export, and CLI. Setup installs for the current account only. [Build, installation, and updates](windows/README.md).
 5. **Bonus HTML5 player (`savage-mod-player.html`)** — a tiny single HTML file (under 60 KB) that runs straight from the file system with a double click, no web server required. It deliberately focuses on classic 4-channel ProTracker MODs.
 
 **Not a libopenmpt wrapper:** the native apps parse, sequence, synthesize, and mix MOD/S3M/XM/IT themselves in Swift. They do not link or ship `libopenmpt`, `libxmp`, `libmodplug`, DUMB, or another module replay library. `openmpt123` is used only as an optional external reference during development and testing.
 
-No variant bundles any module files. Songs are loaded via drag & drop, the file dialog, or — on iPhone — by importing a folder.
+No variant bundles any module files. Songs are loaded via drag & drop, the file dialog, or by importing a folder on iPhone or iPad.
 
 <p align="center">
   <img src="docs/screenshot-dark-en.png" width="900" alt="Savage Mod Player in English and dark mode, playing a 32-channel FastTracker II module">
@@ -34,9 +34,10 @@ Ready-made builds of the macOS app are available as notarized DMGs on the [relea
 
 From 1.6.32, the macOS app includes Sparkle updates: **Savage Mod Player → Check for Updates…** checks manually, and **Settings → Updates** controls automatic checks. Each installation requires confirmation. Downloads and the update feed are signed; system profiling is disabled. Older versions need one manual DMG installation to gain the updater. The release setup is described in [Sparkle releases](docs/sparkle-release.md) (German).
 
-The HTML5 player needs no download beyond the repository itself: simply open `savage-mod-player.html` in a browser.
-
-The iPhone app is not distributed as a ready-made build. It is sideloaded with your own Apple developer team — see [iPhone app](#iphone-app-1) under Build.
+- **Windows 11** — Download the file ending in `-windows-x64-setup.exe` for installation and in-app updates, or extract the portable `-windows-x64.zip`. [Windows instructions](#windows-11-x64)
+- **Linux x86_64** — Extract the archive ending in `-linux-x86_64.tar.gz` and run `./install.sh` inside the extracted folder. [Linux instructions](docs/linux-gui.en.md)
+- **Browser** — Download `savage-mod-player.html` from the release and open it locally.
+- **iPhone and iPad** — [Build and install the app with your own Apple developer team](#iphone-and-ipad-app-1). The release does not include an iOS binary.
 
 ---
 
@@ -136,7 +137,7 @@ Actual playback records heard status; selection and indexing do not. Collection
 hints show invalid files and distinguish matching filenames from identical content.
 Durations marked `≥` are bounded results. See [filter behavior](docs/library-filters.md) (German).
 
-### iPhone app
+### iPhone and iPad app
 
 - **Saved playlists and queue**: the library toolbar opens named playlists and the session queue. Create or rename lists, add tracks from their context menu, and remove or reorder them with Edit tracks in the options menu. Play next takes priority, then resumes the previous list. Missing tracks stay recorded; references use relative library paths. Search results can explicitly become the playback selection.
 
@@ -249,11 +250,11 @@ the next start. Version 1.6.58 is the first Linux updater release: older install
 need a one-time manual installation from the Linux GUI archive. See
 [Linux installation and updates](docs/linux-gui.en.md).
 
-On macOS and Linux, visualizers default to 60 frames per second. Settings also
+On macOS, Linux, and Windows, visualizers default to 60 frames per second. Settings also
 offer 15 FPS (power saving), as well as 30, 24 and 10 FPS. Changes take effect
 immediately; existing frame-rate preferences are retained. Shrinking the window
 switches to compact mode and turns off scope/VU capture and drawing completely.
-Linux also stops transferring waveform data. Transport and elapsed time keep
+The Linux and Windows apps also stop transferring waveform data. Transport and elapsed time keep
 updating at 5 Hz; audio playback is unaffected.
 
 For release builds, `build_app.sh` automatically signs with the Developer ID
@@ -261,7 +262,7 @@ For release builds, `build_app.sh` automatically signs with the Developer ID
 the keychain. Local unsigned builds are possible with
 `SIGN_APP=0 bash build_app.sh`.
 
-### iPhone app
+### iPhone and iPad app
 
 The Xcode project is checked in and uses a file-system synchronized root group,
 so new Swift files under `ios/SavageModPlayer/` join the target without editing
@@ -304,13 +305,13 @@ Simulator builds and simulator tests need no signing at all.
 
 A headless renderer that uses the exact same DSP engine as the app and Quick
 Look — useful for A/B comparisons against reference renderers and for scripted
-checks without touching the GUI.
+checks without touching the GUI. The CLI accepts module files up to 64 MiB each, including during playlist playback.
 
 ```bash
 swift build                                  # → .build/debug/savage-cli
 savage-cli song.it --info                    # structured module diagnosis, no render
 savage-cli song.mod -o out.wav -s 30         # render 30 s to WAV
-savage-cli song.mod --play                   # real-time playback (CoreAudio / ALSA)
+savage-cli song.mod --play                   # real-time playback (CoreAudio / ALSA / WASAPI)
 savage-cli song.mod --stdout | aplay -f S16_LE -c2 -r44100   # raw PCM to a player
 savage-cli --list audio/                     # list playable modules in a folder
 savage-cli --list audio/ --play              # play the whole folder as a playlist
@@ -352,7 +353,9 @@ update manifest and the download checksum. Check for updates in the Help
 menu or turn off daily checks in Settings. The portable ZIP has no automatic updater.
 
 If you installed the 1.6.73 preview, close and uninstall it once before
-running the new installer. Your library and settings are kept.
+running the new installer. To get the launcher fixes in 1.6.75, users of 1.6.74
+also need to uninstall and run Setup again. In-app updates keep the installed
+launcher. Your library and settings are kept.
 [Windows build and test notes](windows/README.md)
 
 #### Linux
@@ -370,9 +373,8 @@ unpack `.zip` on Linux (Apple platforms use the `Compression` framework instead)
 `libarchive-tools` provides `bsdtar` — since 1.6.10 only needed for `.7z`.
 Without it everything else still works, only `.7z` is skipped.
 
-`--play` uses the platform's audio output — AVAudioEngine on macOS, ALSA on Linux
-(needs `libasound2-dev` at build time). The playback path renders sample-identical
-output to the offline renderer; both pull from the same engine.
+`--play` uses AVAudioEngine on macOS, ALSA on Linux, and WASAPI on Windows.
+Live playback and offline rendering use the same engine and produce identical audio samples.
 
 `libdbus-1-dev` provides the Linux desktop media-control connection; the binary
 needs the runtime library `libdbus-1.so.3`. During `--play`, MPRIS2 exposes

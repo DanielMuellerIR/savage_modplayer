@@ -2,6 +2,10 @@ import Foundation
 import SavageModPlayerCore
 #if os(Windows)
 import CRT
+if CommandLine.arguments.dropFirst() == ["--version"] {
+    print(windowsBuildID)
+    exit(0)
+}
 #endif
 
 // Kopflose Kommandozeilen-Schnittstelle zum Core: lädt ein Tracker-Modul (MOD/

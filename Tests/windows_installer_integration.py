@@ -198,6 +198,17 @@ def main():
             wait_until(lambda: ready_picture(capture, capture_data),
                        "Der installierte Starter hat keine vollständige Prüfansicht erzeugt.")
 
+            # Diese Sperre hält der Updater schon während des Downloads,
+            # wenn update.lock für weitere Player-Starts frei bleiben muss.
+            for name in ("install.lock", "update.lock"):
+                with (root / name).open("wb"):
+                    blocked = subprocess.run([uninstaller, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"],
+                                             cwd=work, env=environment, timeout=30)
+                    require(blocked.returncode != 0 and (root / "active.json").is_file(),
+                            f"Die Deinstallation lief trotz belegter Sperre {name}.")
+                    check_registration(root, shortcut, installed=True)
+                (root / name).unlink()
+                require(not (root / "install.lock").exists(), "Die Deinstallation hielt die Sperre weiter.")
             foreign[2].write_bytes(sentinel)
             require(all(path.read_bytes() == sentinel for path in foreign), "Setup änderte fremde Testdateien.")
             managed = [path for path in root.rglob("*") if path.is_file() and path not in foreign

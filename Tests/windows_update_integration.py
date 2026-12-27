@@ -43,7 +43,8 @@ class Updates(unittest.TestCase):
         self.cli = self.root / CLI.name
         self.updater = self.root / UPDATER.name
         self.create_bundle("1.0.0")
-        subprocess.run([self.launcher, "--initialize", "1.0.0"], check=True, timeout=40)
+        (self.root / "active.json").write_text(json.dumps(
+            dict(active="1.0.0", previous="", pending=False, rejected="")), encoding="utf-8")
         self.assertState("1.0.0")
 
     def current(self):
@@ -142,6 +143,16 @@ class Updates(unittest.TestCase):
         self.assertEqual(result["event"], "installed", result)
         self.assertState(version, "1.0.0", True)
         self.cli_version("1.0.0")
+        # Dieselben Rückmeldungen wie das Testprogramm muss auch die echte Qt-App liefern.
+        player = self.bundle(version) / "savage-mod-player.exe"
+        data = self.workspace / "player-data"
+        environment = dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
+                           SAVAGE_DESKTOP_DATA=str(data), SAVAGE_UPDATE_READY_EVENT="test-pending")
+        invalid = subprocess.run([player, "--engine"], env=environment, timeout=15)
+        self.assertEqual(invalid.returncode, 83)
+        (data / "desktop.lock").mkdir(parents=True)
+        busy = subprocess.run([player], env=environment, timeout=15)
+        self.assertEqual(busy.returncode, 84)
         # Eine zwischen Installation und Neustart verlorene EXE muss den Rückfall auslösen.
         (self.bundle(version) / "savage-mod-player.exe").unlink()
         self.launch()
@@ -183,10 +194,33 @@ class Updates(unittest.TestCase):
         subprocess.run(command, check=True, timeout=40)
         self.assertFalse((self.root / "active.json").exists())
 
+    def test_bad_arguments_and_locked_profile_do_not_reject_update(self):
+        self.publish("1.1.0", [("startup.busy", "")])
+        self.assertEqual(self.install(self.check()["offer"])["event"], "installed")
+        subprocess.run([self.launcher, "--engine"], check=True, timeout=10)
+        self.assertState("1.1.0", "1.0.0", True)
+        self.launch()
+        self.assertState("1.1.0", "1.0.0", True)
+        (self.bundle("1.1.0") / "startup.busy").unlink()
+        self.launch()
+        self.assertState("1.1.0", "1.0.0")
+
+    def test_only_owned_staging_is_removed(self):
+        self.publish("1.1.0")
+        owned = self.bundle(".stage-" + "a" * 32)
+        other = self.bundle(".stage-" + "b" * 32)
+        for directory in (owned, other):
+            directory.mkdir()
+            (directory / "partial").write_bytes(b"partial")
+        (owned / ".savage-stage").write_text("a" * 64, encoding="ascii")
+        self.check()
+        self.assertFalse(owned.exists())
+        self.assertTrue((other / "partial").exists())
+
     def test_diagnostics_leave_pending_update_untouched(self):
         self.publish("1.1.0", [("startup.fail", "")])
         self.assertEqual(self.install(self.check()["offer"])["event"], "installed")
-        for option in ("--version", "--help", "--screenshot=test.png", "--update-self-test", "--render-video"):
+        for option in ("--version", "--help", "-hv", "--screenshot=test.png", "--update-self-test", "--render-video"):
             subprocess.run([self.launcher, option], check=True, timeout=40)
             self.assertState("1.1.0", "1.0.0", True)
         time.sleep(1.1)
@@ -289,6 +323,16 @@ class Updates(unittest.TestCase):
             kernel.CloseHandle(handle)
         self.assertEqual(self.install(offer)["event"], "installed")
         self.assertState("1.1.0", "1.0.0", True)
+        handle = open_file(str(self.root / "active.json"), 0x80000000, 1, None, 3, 0x80, None)
+        self.assertNotEqual(handle, ctypes.c_void_p(-1).value)
+        try:
+            self.launch()
+            self.assertTrue((self.bundle("1.0.0") / "started.txt").exists())
+            self.assertState("1.1.0", "1.0.0", True)
+        finally:
+            kernel.CloseHandle(handle)
+        self.launch()
+        self.assertState("1.1.0", "1.0.0")
 
 
 if __name__ == "__main__":

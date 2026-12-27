@@ -67,6 +67,22 @@ final class LibraryImporterTests: XCTestCase {
         Set(library.index.items.map(\.relativePath))
     }
 
+    #if os(Windows)
+    func testImportUsesStoredCaseForDuplicatesAndTheirSiblings() throws {
+        try write(rootURL.appendingPathComponent("Sammlung/Album/Song.mod"), marker: 1)
+        try library.rescan()
+        try writeSource("album/song.mod", marker: 1)
+        try writeSource("album/Neu.mod", marker: 2)
+        let report = try LibraryImporter(library: library).importContents(of: [sourceDir])
+        XCTAssertEqual(report.duplicates, ["Sammlung/Album/Song.mod"])
+        XCTAssertEqual(report.imported, ["Sammlung/Album/Neu.mod"])
+        let expected: Set<String> = ["Sammlung/Album/Song.mod", "Sammlung/Album/Neu.mod"]
+        XCTAssertEqual(indexedPaths(), expected)
+        try library.rescan()
+        XCTAssertEqual(indexedPaths(), expected)
+    }
+    #endif
+
     func testImportRejectsSymlinkedDestinationDirectory() throws {
         try writeSource("song.mod", marker: 0x31)
         let outside = workDir.appendingPathComponent("Outside", isDirectory: true)

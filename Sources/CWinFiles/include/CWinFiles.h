@@ -12,6 +12,7 @@ typedef struct {
     uint64_t id_low;
     uint64_t id_high;
     int64_t modified_ticks;
+    int64_t created_ticks;
 } SWFStamp;
 
 enum {
@@ -36,6 +37,9 @@ enum {
 /* Rückgabewert: 0 bei Erfolg, sonst der Win32-Fehlercode. */
 int32_t swf_error_kind(uint32_t error);
 uint32_t swf_open_regular(const uint16_t *path, int32_t reject_reparse, SWFHandle *handle, SWFStamp *stamp);
+uint32_t swf_open_for_rename(const uint16_t *path, SWFHandle *handle, SWFStamp *stamp);
+uint32_t swf_rename_exclusive(SWFHandle handle, const uint16_t *path);
+uint32_t swf_delete_open_file(SWFHandle handle);
 uint32_t swf_resolve(const uint16_t *path, uint16_t *buffer, uint32_t capacity, uint32_t *length);
 uint32_t swf_create_exclusive(const uint16_t *path, SWFHandle *handle);
 uint32_t swf_read(SWFHandle handle, void *bytes, uint32_t count, uint32_t *read_count);

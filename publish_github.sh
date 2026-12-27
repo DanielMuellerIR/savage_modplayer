@@ -80,8 +80,8 @@ fi
 # (passiert bei 1.4.0/1.4.1 nach VERSION-Bumps). Deshalb hier regenerieren und
 # bei Abweichung abbrechen — committen bleibt bewusst ein manueller Schritt.
 python3 build.py >/dev/null
-if [[ -n "$(git status --short -- savage-mod-player.html)" ]]; then
-    echo "ABBRUCH: savage-mod-player.html war veraltet (build.py hat sie gerade regeneriert)." >&2
+if [[ -n "$(git status --short -- savage-mod-player.html Sources/SavageModPlayerCore/WindowsBuild.swift)" ]]; then
+    echo "ABBRUCH: build.py hat veraltete Versionsdateien aktualisiert." >&2
     echo "Diff pruefen, committen und publish_github.sh erneut starten." >&2
     exit 1
 fi
@@ -198,7 +198,17 @@ if [[ "$DO_RELEASE" == "1" ]]; then
         }
     fi
     if gh release view "$TAG" -R "$GH_TARGET" >/dev/null 2>&1; then
-        run gh release upload "$TAG" -R "$GH_TARGET" "${ASSETS[@]}" --clobber
+        # Ein erneuter Bau desselben Tags kann andere Bytes liefern. Vor dem
+        # ersten Upload den ganzen Satz prüfen, auch bei einer Teilwiederholung.
+        MISSING="$(gh api "repos/$GH_TARGET/releases/tags/$TAG" |
+            python3 scripts/missing-release-assets.py "${ASSETS[@]}")"
+        if [[ -n "$MISSING" ]]; then
+            ADDITIONS=()
+            while IFS= read -r asset; do ADDITIONS+=("$asset"); done <<< "$MISSING"
+            run gh release upload "$TAG" -R "$GH_TARGET" "${ADDITIONS[@]}"
+            # Ergänzungen lösen kein weiteres release:published aus.
+            run gh workflow run publish-appcast.yml -R "$GH_TARGET" --ref "$BRANCH" -f "tag=$TAG"
+        fi
     else
         run gh release create "$TAG" -R "$GH_TARGET" --verify-tag "${ASSETS[@]}" \
             --title "Savage Mod Player ${VERSION}" --notes-file RELEASE_NOTES.md

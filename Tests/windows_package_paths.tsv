@@ -1,0 +1,18 @@
+both	qml/QtQuick/Controls/Button.qml
+both	LICENSES/License text (2)+@.txt
+both	lib/archive_1-2.dll
+helper	a&b.txt
+helper	folder/a=b.txt
+reject	../relative
+reject	/absolute
+reject	C:/drive
+reject	folder\sub/file
+reject	file:stream
+reject	Dir//double
+reject	dir/trailing.
+reject	dir/COM1.txt
+reject	dir/PRN .txt
+reject	dir/REP~1
+reject	.SAVAGE-stage/file
+reject	folder/..
+reject	folder/name?.txt

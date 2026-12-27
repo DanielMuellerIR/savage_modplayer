@@ -52,6 +52,7 @@ enum DesktopCommandName: String, Sendable {
     case queueClear
     case queueMove
     case queueRemove
+    case checkRestart
     case quit
     case recentLoad
     case resume
@@ -61,6 +62,7 @@ enum DesktopCommandName: String, Sendable {
     case section
     case sectionCancel
     case seek
+    case seekTime
     case seekSeconds
     case selection
     case solo
@@ -81,6 +83,7 @@ enum DesktopEvent: String, Sendable {
     case collectionPreview
     case complete
     case error
+    case exportState
     case exportPrepared
     case indexing
     case inspection
@@ -96,6 +99,7 @@ enum DesktopEvent: String, Sendable {
     case pattern
     case preferences
     case progress
+    case restartStatus
     case ready
     case sample
     case sampleExportPrepared
@@ -198,6 +202,7 @@ struct DesktopRequest: Decodable, Sendable {
         case compact
         case enabled
         case end
+        case folderName
         case focus
         case fps
         case height

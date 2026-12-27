@@ -20,6 +20,8 @@ int wmain() {
             std::puts(narrow(*item).c_str());
         return 17;
     }
+    if (options.size() == 1 && options.front() == L"--engine") return 83;
+    if (savage::update::exists(directory / L"startup.busy")) return 84;
     if (savage::update::exists(directory / L"startup.fail")) return 1;
     if (savage::update::exists(directory / L"startup.forwarded")) return 82;
     if (savage::update::exists(directory / L"startup.hang")) Sleep(INFINITE);
