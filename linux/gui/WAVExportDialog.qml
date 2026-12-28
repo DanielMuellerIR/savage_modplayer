@@ -4,6 +4,7 @@ import QtQuick.Layouts
 
 Dialog {
     id: dialog
+    objectName: "wavExportDialog"
 
     required property color secondary
     required property var send
@@ -38,6 +39,7 @@ Dialog {
         }
         TabBar {
             id: exportKind
+            objectName: "exportKind"
 
             Layout.fillWidth: true
 
@@ -62,6 +64,7 @@ Dialog {
             }
             TextField {
                 id: exportFolder
+                objectName: "exportFolder"
 
                 Layout.fillWidth: true
                 placeholderText: qsTr("Kanalspuren")
@@ -119,6 +122,7 @@ Dialog {
                 onClicked: fileDialogs.reveal(session.exportResult)
             }
             FormButton {
+                objectName: "exportTarget"
                 enabled: !session.exporting && (exportKind.currentIndex === 0 || dialog.validFolder)
                 text: qsTr("Ziel wählen …")
 

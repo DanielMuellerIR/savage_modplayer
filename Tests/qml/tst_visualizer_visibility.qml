@@ -47,6 +47,7 @@ TestCase {
             if (name === "markerRename") markerCommand = values;
         }
         function option(name, value) {}
+        function validExportFolderName(name) { return name === "Spuren #1"; }
     }
     Player.Main { id: player }
 
@@ -93,9 +94,42 @@ TestCase {
         tryVerify(() => viewport.contentX > 0);
         viewport.cancelFlick();
 
-        grid.width = 540;
+        // Die gemessene Schriftbreite kann sich je nach Qt- und
+        // Schriftkonfiguration unterscheiden. Gebraucht wird ein Fenster,
+        // das sowohl den Schriftwechsel als auch die Mindestbreite erfüllt.
+        const fittedCell = Math.max(grid.baseCell + 1, grid.minimumCellWidth) + 1;
+        grid.width = grid.numberWidth + row.length * fittedCell;
         compare(grid.fontSize, 12);
         compare(grid.cellWidth * row.length, grid.width - grid.numberWidth);
+        tryCompare(viewport, "contentWidth", viewport.width);
+    }
+
+    function test_stem_export_uses_folder_name_validation() {
+        player.width = 1080;
+        player.height = 700;
+        player.show();
+        player.reviewView("export");
+        const dialog = findChild(player, "wavExportDialog");
+        verify(dialog !== null);
+        tryCompare(dialog, "opened", true);
+        const kind = findChild(dialog, "exportKind");
+        const folder = findChild(dialog, "exportFolder");
+        const target = findChild(dialog, "exportTarget");
+        verify(kind !== null && folder !== null && target !== null);
+
+        folder.text = "a\u007fb";
+        tryCompare(target, "enabled", true); // Stereo-Mix braucht keinen Ordnernamen.
+        kind.currentIndex = 1;
+        tryCompare(target, "enabled", false);
+        folder.text = "  Spuren #1  ";
+        tryCompare(target, "enabled", true);
+        compare(dialog.folderName, "Spuren #1");
+        folder.text = "CON.txt";
+        tryCompare(target, "enabled", false);
+
+        dialog.close();
+        tryCompare(dialog, "opened", false);
+        player.hide();
     }
 
     function test_compact_uses_main_panel_and_sidebar_drag() {
