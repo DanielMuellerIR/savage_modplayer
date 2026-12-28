@@ -73,7 +73,7 @@ Window {
 
                         font {
                             bold: true
-                            family: "monospace"
+                            family: desktopMonoFontFamily
                             pixelSize: 12
                         }
                     }
@@ -152,6 +152,7 @@ Window {
                     id: rainCanvas
 
                     accent: noteWindow.accent
+                    fontFamily: desktopMonoFontFamily
                     anchors.fill: parent
                     dark: noteWindow.darkTheme
                     data: noteWindow.notes
@@ -271,7 +272,7 @@ Window {
                                         text: qsTr("K%1").arg(modelData + 1)
 
                                         font {
-                                            family: "monospace"
+                                            family: desktopMonoFontFamily
                                             pixelSize: 11
                                         }
                                     }
@@ -284,7 +285,7 @@ Window {
                         text: rainCanvas.noteName(rainCanvas.keyRange[0]) + "–" + rainCanvas.noteName(rainCanvas.keyRange[1]) + " · " + (rainCanvas.keyRange[1] - rainCanvas.keyRange[0] + 1) + qsTr(" Tasten")
 
                         font {
-                            family: "monospace"
+                            family: desktopMonoFontFamily
                             pixelSize: 11
                         }
                     }

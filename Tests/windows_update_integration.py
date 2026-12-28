@@ -148,9 +148,15 @@ class Updates(unittest.TestCase):
         data = self.workspace / "player-data"
         environment = dict(os.environ, QT_QPA_PLATFORM="offscreen", QT_QUICK_BACKEND="software",
                            SAVAGE_DESKTOP_DATA=str(data), SAVAGE_UPDATE_READY_EVENT="test-pending")
+        (data / "desktop.lock").mkdir(parents=True)
+        # 1.6.74 kennt nur 82 und würde 83/84 als fehlerhaften Kandidaten ablehnen.
+        environment.pop("SAVAGE_UPDATE_STARTUP_PROTOCOL", None)
+        for arguments in (["--engine"], []):
+            result = subprocess.run([player, *arguments], env=environment, timeout=15)
+            self.assertEqual(result.returncode, 82)
+        environment["SAVAGE_UPDATE_STARTUP_PROTOCOL"] = "2"
         invalid = subprocess.run([player, "--engine"], env=environment, timeout=15)
         self.assertEqual(invalid.returncode, 83)
-        (data / "desktop.lock").mkdir(parents=True)
         busy = subprocess.run([player], env=environment, timeout=15)
         self.assertEqual(busy.returncode, 84)
         # Eine zwischen Installation und Neustart verlorene EXE muss den Rückfall auslösen.
@@ -213,6 +219,12 @@ class Updates(unittest.TestCase):
             directory.mkdir()
             (directory / "partial").write_bytes(b"partial")
         (owned / ".savage-stage").write_text("a" * 64, encoding="ascii")
+        # Der Dateiname hinter der Markierung in Sortierreihenfolge erzwingt
+        # einen späten Löschfehler. Der zweite Lauf muss den Rest noch zuordnen.
+        with (owned / "partial").open("rb") as locked:
+            self.check()
+            self.assertEqual(locked.read(), b"partial")
+            self.assertTrue((owned / ".savage-stage").exists())
         self.check()
         self.assertFalse(owned.exists())
         self.assertTrue((other / "partial").exists())

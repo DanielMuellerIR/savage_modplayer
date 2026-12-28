@@ -81,6 +81,7 @@ public struct NotePreviewCommand: Sendable, Equatable {
     var bpm: Int? = nil
     var globalVolume = 64
     var palClock = true
+    var loops = RowLoopState()
 }
 
 public struct NotePreviewConfiguration: Sendable {
@@ -93,8 +94,10 @@ public struct NotePreviewConfiguration: Sendable {
     let globalVolume: Int
     let palClock: Bool
     let sectionLoop: PreparedSectionLoop?
+    let loops: RowLoopState
 
-    init(mod: Mod, sampleRate: Double, state: RealtimePlaybackState, sectionLoop: PreparedSectionLoop? = nil) {
+    init(mod: Mod, sampleRate: Double, state: RealtimePlaybackState, sectionLoop: PreparedSectionLoop? = nil,
+         loops: RowLoopState = RowLoopState()) {
         self.mod = mod
         self.sampleRate = sampleRate
         position = state.position
@@ -104,6 +107,7 @@ public struct NotePreviewConfiguration: Sendable {
         globalVolume = Int(state.globalVolume)
         palClock = state.palClock
         self.sectionLoop = sectionLoop
+        self.loops = loops
     }
 }
 
@@ -162,6 +166,7 @@ final class NotePreviewSimulation {
         state.bpm = configuration.bpm
         state.globalVolume = Float(configuration.globalVolume)
         state.palClock = configuration.palClock
+        configuration.loops.restore(to: channels)
         SequencerCore.recalculateTickDuration(state: state, sampleRate: configuration.sampleRate)
     }
 
@@ -205,7 +210,7 @@ final class NotePreviewSimulation {
             RenderEngine.applySeek(.init(
                 sequence: 0, position: command.position, row: command.row,
                 ticksPerRow: command.speed ?? state.ticksPerRow, bpm: command.bpm ?? state.bpm,
-                globalVolume: command.globalVolume, elapsedFrames: frame),
+                globalVolume: command.globalVolume, elapsedFrames: frame, loops: command.loops),
                 state: state, channels: channels, sampleRate: configuration.sampleRate)
         case .tempo:
             if let speed = command.speed { state.ticksPerRow = speed }

@@ -20,6 +20,52 @@ public final class PreviewVoice: Sendable {
     public init(framesLeft: Int) { self.framesLeft = framesLeft }
 }
 
+// 64 logische Kanäle bleiben ein Werttyp. Ein 16-Bit-Eintrag enthält
+// Startzeile und Wiederholungszähler; Null steht für Zeile 0 ohne Schleife.
+struct RowLoopState: Sendable, Equatable {
+    var words = SIMD16<UInt64>(repeating: 0)
+
+    subscript(channel: Int) -> (row: Int, count: Int) {
+        get {
+            let entry = UInt16(truncatingIfNeeded: words[channel / 4] >> ((channel % 4) * 16))
+            return (Int(entry >> 5), Int(entry & 31) - 1)
+        }
+        set {
+            let shift = (channel % 4) * 16
+            let row = UInt64(max(0, min(2047, newValue.row)))
+            let count = UInt64(max(-1, min(15, newValue.count)) + 1)
+            words[channel / 4] = (words[channel / 4] & ~(UInt64(0xffff) << shift))
+                | ((row << 5 | count) << shift)
+        }
+    }
+
+    nonisolated static func capture(from channels: [DSPChannel]) -> RowLoopState {
+        var loops = RowLoopState()
+        if let patternChannels = channels.first?.itVoicePool?.patternChannels {
+            for (index, channel) in patternChannels.prefix(64).enumerated() {
+                loops[index] = (channel.patternLoopStartRow, channel.patternLoopCount)
+            }
+        } else {
+            for (index, channel) in channels.prefix(64).enumerated() {
+                loops[index] = (channel.patternLoopStartRow, channel.patternLoopCount)
+            }
+        }
+        return loops
+    }
+
+    nonisolated func restore(to channels: [DSPChannel]) {
+        if let patternChannels = channels.first?.itVoicePool?.patternChannels {
+            for (index, channel) in patternChannels.prefix(64).enumerated() {
+                (channel.patternLoopStartRow, channel.patternLoopCount) = self[index]
+            }
+        } else {
+            for (index, channel) in channels.prefix(64).enumerated() {
+                (channel.patternLoopStartRow, channel.patternLoopCount) = self[index]
+            }
+        }
+    }
+}
+
 public final class RealtimePlaybackState: Sendable {
     nonisolated(unsafe) var notePreviewExchange: NotePreviewExchange?
     struct EndTransitionSnapshot: Sendable {
@@ -36,6 +82,7 @@ public final class RealtimePlaybackState: Sendable {
         let bpm: Int
         let globalVolume: Int
         let elapsedFrames: UInt64
+        let loops: RowLoopState
     }
 
     struct TempoSnapshot: Sendable {
@@ -130,7 +177,7 @@ public final class RealtimePlaybackState: Sendable {
     // Frames blieb das Ende des Scopes stehen und es ruckelte zwischen Callbacks.)
     nonisolated(unsafe) public var masterWaveWriteIndex: Int = 0
 
-    // Seek-Auftrag als lockfreier Zwei-Feld-Snapshot. `seekSequenceStorage` ist
+    // Seek-Auftrag als lockfreier Snapshot. `seekSequenceStorage` ist
     // waehrend des Schreibens ungerade und danach gerade. Der Audio-Thread
     // akzeptiert die Nutzdaten nur, wenn zwei Acquire-Lesevorgaenge dieselbe
     // gerade Sequenz sehen. So koennen schnelle Slider-Bewegungen alte Auftraege
@@ -139,6 +186,7 @@ public final class RealtimePlaybackState: Sendable {
     private let seekSequenceStorage = LockFreeAtomicUInt64(0)
     private let seekTargetStorage = LockFreeAtomicUInt64(0)
     private let seekElapsedFramesStorage = LockFreeAtomicUInt64(0)
+    private let seekLoopStorage = (0..<16).map { _ in LockFreeAtomicUInt64(0) }
     private let appliedSeekSequenceStorage = LockFreeAtomicUInt64(0)
     // BPM und Ticks pro Zeile besitzen getrennte Ein-Feld-Auftraege. Der
     // MainActor darf nie den gerade noch nicht bestaetigten Wert des ANDEREN
@@ -267,7 +315,8 @@ public final class RealtimePlaybackState: Sendable {
         ticksPerRow: Int,
         bpm: Int,
         globalVolume: Int,
-        elapsedFrames: UInt64
+        elapsedFrames: UInt64,
+        loops: RowLoopState = RowLoopState()
     ) -> UInt64 {
         // Ein Seek enthaelt selbst einen vollstaendigen Tempo-Snapshot. Ein
         // aelterer Stepper-Auftrag darf ihn nicht im selben Audioblock wieder
@@ -290,6 +339,9 @@ public final class RealtimePlaybackState: Sendable {
         _ = seekSequenceStorage.exchangeAcquiringAndReleasing(writingSequence)
         seekTargetStorage.storeRelaxed(packed)
         seekElapsedFramesStorage.storeRelaxed(elapsedFrames)
+        for index in seekLoopStorage.indices {
+            seekLoopStorage[index].storeRelaxed(loops.words[index])
+        }
         let publishedSequence = writingSequence &+ 1
         seekSequenceStorage.storeRelease(publishedSequence)
         return publishedSequence
@@ -431,6 +483,10 @@ public final class RealtimePlaybackState: Sendable {
 
         let packed = seekTargetStorage.loadRelaxed()
         let elapsed = seekElapsedFramesStorage.loadRelaxed()
+        var loops = RowLoopState()
+        for index in seekLoopStorage.indices {
+            loops.words[index] = seekLoopStorage[index].loadRelaxed()
+        }
         LockFreeAtomicUInt64.sequentiallyConsistentFence()
         let secondSequence = seekSequenceStorage.loadAcquire()
         guard firstSequence == secondSequence else { return nil }
@@ -444,7 +500,8 @@ public final class RealtimePlaybackState: Sendable {
             ticksPerRow: transport.ticksPerRow,
             bpm: transport.bpm,
             globalVolume: transport.globalVolume,
-            elapsedFrames: elapsed)
+            elapsedFrames: elapsed,
+            loops: loops)
     }
 
     @inline(__always)
@@ -1052,7 +1109,7 @@ public enum RenderEngine {
                 state.notePreviewExchange?.append(.init(
                     kind: .seek, position: request.position, row: request.row,
                     speed: request.ticksPerRow, bpm: request.bpm,
-                    globalVolume: request.globalVolume))
+                    globalVolume: request.globalVolume, loops: request.loops))
                 Self.applySeek(
                     request,
                     state: state,
@@ -1326,6 +1383,7 @@ public enum RenderEngine {
             }
         }
 
+        request.loops.restore(to: channels)
         state.resetEndTransition()
         _ = state.takePendingElapsedFrames()
         SequencerCore.recalculateTickDuration(state: state, sampleRate: sampleRate)
@@ -1483,6 +1541,7 @@ public enum RenderEngine {
         let speed: Int
         let bpm: Int
         let globalVolume: Int
+        let loops: RowLoopState
     }
 
     /// Die Desktop-Engine ermittelt Dauer und Sprungziele in derselben Hintergrundprobe.
@@ -1500,7 +1559,12 @@ public enum RenderEngine {
         let maximumFrames = UInt64(sampleRate * maximumSeconds)
 
         while state.elapsedFrames < maximumFrames {
-            let newRow = onRow != nil && SequencerCore.willAdvanceRow(state: state)
+            // Die Zielzeile wird nach einem Seek regulär verarbeitet. Ihre
+            // Effekte dürfen im gespeicherten Eintrittszustand noch nicht wirken.
+            let entry = onRow != nil && SequencerCore.willAdvanceRow(state: state)
+                ? (max(1, state.ticksPerRow - state.rowTickDelay), state.bpm, Int(state.globalVolume),
+                   RowLoopState.capture(from: channels))
+                : nil
             SequencerCore.advanceIfNeeded(
                 state: state,
                 channels: channels,
@@ -1508,10 +1572,9 @@ public enum RenderEngine {
                 sampleRate: sampleRate
             )
             if state.endReached { break }
-            if newRow {
+            if let (speed, bpm, volume, loops) = entry {
                 onRow?(RowTime(seconds: Double(state.elapsedFrames) / sampleRate, position: state.position,
-                               row: state.rowIndex, speed: state.ticksPerRow, bpm: state.bpm,
-                               globalVolume: Int(state.globalVolume)))
+                               row: state.rowIndex, speed: speed, bpm: bpm, globalVolume: volume, loops: loops))
             }
 
             let remaining = maximumFrames - state.elapsedFrames

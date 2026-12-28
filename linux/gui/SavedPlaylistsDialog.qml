@@ -80,6 +80,7 @@ Dialog {
                         }
                         FormButton {
                             enabled: index > 0
+                            font.family: desktopSymbolFontFamily
                             text: "↑"
 
                             onClicked: send("playlistTrackMove", {
@@ -90,6 +91,7 @@ Dialog {
                         }
                         FormButton {
                             enabled: index < selectedPlaylist.tracks.length - 1
+                            font.family: desktopSymbolFontFamily
                             text: "↓"
 
                             onClicked: send("playlistTrackMove", {
@@ -99,6 +101,7 @@ Dialog {
                             })
                         }
                         FormButton {
+                            font.family: desktopSymbolFontFamily
                             text: "−"
 
                             onClicked: send("playlistTrackRemove", {

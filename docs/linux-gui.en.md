@@ -1,5 +1,9 @@
 # Linux Desktop App
 
+The Qt interface uses Geist and Geist Mono 1.10.0.
+The fonts are bundled unmodified under the SIL Open Font License 1.1.
+The package includes the license as `Geist-OFL.txt`.
+
 **Language / Sprache:** [English](linux-gui.en.md) · [Deutsch](linux-gui.md)
 
 Since 1.6.55, Savage Mod Player includes a Qt 6 desktop interface for Linux.
@@ -28,7 +32,9 @@ additionally requires `bsdtar` from libarchive.
 
 On Debian/Ubuntu, the Qt build packages are typically `qt6-base-dev`,
 `qt6-declarative-dev`, `qt6-multimedia-dev`, and `qt6-tools-dev`; the QML
-runtime modules must also be installed. On Arch, they are `qt6-base`,
+runtime modules must also be installed. Qt Multimedia's GStreamer backend
+also requires `gstreamer1.0-plugins-base` and `gstreamer1.0-plugins-good`
+on Debian/Ubuntu. On Arch, the Qt packages are `qt6-base`,
 `qt6-declarative`, `qt6-multimedia`, and `qt6-tools`. CMake reports any missing development
 components.
 
@@ -161,7 +167,7 @@ a separate desktop verification step.
 
 | Area | Linux behavior and technical reason |
 |---|---|
-| Interface | Qt Quick instead of SwiftUI, because SwiftUI is unavailable on Linux. System fonts, font rasterization, window frames, file dialogs, and desktop menus follow Linux conventions; SF fonts are not bundled, and Apple system symbols are redrawn as geometric icons. Proportions, colors, states, and layout follow the macOS app without guaranteeing pixel identity. |
+| Interface | Qt Quick instead of SwiftUI, because SwiftUI is unavailable on Linux. Geist and Geist Mono are bundled. The desktop controls window frames, file dialogs and menus. The app uses its own geometric icons. |
 | Audio output | ALSA instead of AVAudioEngine. The external 3.2 kHz LED output filter is computed as a two-pole low-pass filter since Apple's EQ implementation is unavailable. The shared tracker DSP is identical. |
 | Collection sync | CloudKit requires Apple's framework, account access, and a signed Apple app. Linux provides the verified `.savagecollection` file exchange and does not emulate CloudKit. |
 | File preview | Quick Look and Finder integration are macOS services. Linux registers file types and opens them in the GUI; no file-manager preview extension is included. |

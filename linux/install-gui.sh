@@ -61,6 +61,6 @@ for file in savage-mod-player savage-desktop-engine; do
     }
     install -m755 "$BUILD_DIR/$file" "$WORK/"
 done
-install -m644 VERSION LICENSE linux/licenses/Swift-LICENSE.txt linux/update.py linux/install.py linux/savage-mod-player.desktop linux/savage-collection.xml src/AppIcon.png "$WORK/"
+install -m644 VERSION LICENSE linux/licenses/Swift-LICENSE.txt linux/gui/fonts/Geist-OFL.txt linux/update.py linux/install.py linux/savage-mod-player.desktop linux/savage-collection.xml src/AppIcon.png "$WORK/"
 install -m644 config/sparkle-public-key.txt "$WORK/update-public-key.txt"
 python3 linux/install.py "$WORK" --prefix "$PREFIX"

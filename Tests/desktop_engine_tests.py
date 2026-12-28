@@ -339,14 +339,16 @@ class DesktopEngineTests(unittest.TestCase):
         self.open(auto_play=False)
         parent = self.root / "selected"
         parent.mkdir()
-        for name in ("../escape", r"..\escape", " .. ", "CON.txt", "a:b", "a."):
+        names = json.loads((ROOT / "Tests/wav_export_folder_names.json").read_text(encoding="utf-8"))
+        for name in names["invalid"]:
             self.engine.send("export", path=str(parent), folderName=name, kind="stems", seconds=0.05)
             self.engine.wait("error")
         self.assertFalse((self.root / "escape").exists())
-        self.engine.send("export", path=str(parent), folderName="Spuren #1", kind="stems", seconds=0.05)
-        result = self.engine.wait("complete")
-        self.assertEqual(Path(result["path"]), parent / "Spuren #1")
-        self.assertTrue(list((parent / "Spuren #1").glob("*.wav")))
+        for name in names["valid"]:
+            self.engine.send("export", path=str(parent), folderName=name, kind="stems", seconds=0.05)
+            result = self.engine.wait("complete")
+            self.assertEqual(Path(result["path"]), parent / name)
+            self.assertTrue(list((parent / name).glob("*.wav")))
 
     def test_absolute_seek_uses_the_song_tempo_even_while_stopped(self):
         data = silent_mod()
@@ -360,6 +362,10 @@ class DesktopEngineTests(unittest.TestCase):
         state = self.engine.wait("state", lambda v: v["row"] == 3)
         self.assertAlmostEqual(state["elapsed"], 0.24, places=4)
         self.assertFalse(state["playing"])
+        self.engine.send("stop")
+        stopped = self.engine.wait("state", lambda v: v["row"] == 0)
+        self.assertEqual(stopped["elapsed"], 0)
+        self.assertFalse(stopped["playing"])
 
     def test_exports_and_collection_round_trip(self):
         source = self.open()

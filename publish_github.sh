@@ -206,9 +206,10 @@ if [[ "$DO_RELEASE" == "1" ]]; then
             ADDITIONS=()
             while IFS= read -r asset; do ADDITIONS+=("$asset"); done <<< "$MISSING"
             run gh release upload "$TAG" -R "$GH_TARGET" "${ADDITIONS[@]}"
-            # Ergänzungen lösen kein weiteres release:published aus.
-            run gh workflow run publish-appcast.yml -R "$GH_TARGET" --ref "$BRANCH" -f "tag=$TAG"
         fi
+        # Ergänzungen lösen kein weiteres release:published aus. Den Workflow
+        # auch nach einem erfolgreichen Upload mit fehlgeschlagenem Start erneut anstoßen.
+        run gh workflow run publish-appcast.yml -R "$GH_TARGET" --ref "$BRANCH" -f "tag=$TAG"
     else
         run gh release create "$TAG" -R "$GH_TARGET" --verify-tag "${ASSETS[@]}" \
             --title "Savage Mod Player ${VERSION}" --notes-file RELEASE_NOTES.md

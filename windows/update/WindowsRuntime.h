@@ -11,6 +11,7 @@ namespace savage::update {
 
 namespace fs = std::filesystem;
 inline constexpr auto readyVariable = L"SAVAGE_UPDATE_READY_EVENT";
+inline constexpr auto startupProtocolVariable = L"SAVAGE_UPDATE_STARTUP_PROTOCOL";
 inline constexpr DWORD startupTimeoutMs = 30000;
 
 class Handle {

@@ -20,6 +20,12 @@ archives. See each module's LICENSES, qt_attribution.json files and license
 texts under src/3rdparty.
 https://download.qt.io/archive/qt/6.8/6.8.3/submodules/
 
+Geist and Geist Mono 1.10.0
+---------------------------
+Unmodified fonts by the Geist Project Authors under the SIL Open Font
+License 1.1. See Geist-OFL.txt.
+https://github.com/vercel/geist-font/releases/tag/v1.10.0
+
 FFmpeg
 ------
 This software uses libraries from the FFmpeg project under the LGPL.

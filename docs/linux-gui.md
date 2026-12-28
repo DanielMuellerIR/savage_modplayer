@@ -1,5 +1,9 @@
 # Linux-Desktop-App
 
+Die Qt-Oberfläche verwendet Geist und Geist Mono 1.10.0.
+Die unveränderten Schriften und ihre SIL Open Font License 1.1 werden
+mitgeliefert. Die Lizenz liegt im Paket als `Geist-OFL.txt`.
+
 **Sprache / Language:** [Deutsch](linux-gui.md) · [English](linux-gui.en.md)
 
 Seit 1.6.55 besitzt Savage Mod Player eine Qt-6-Oberfläche für Linux.
@@ -28,8 +32,11 @@ zusätzlich `bsdtar` aus libarchive.
 
 Auf Debian/Ubuntu heißen die Qt-Baupakete typischerweise `qt6-base-dev`,
 `qt6-declarative-dev`, `qt6-multimedia-dev` und `qt6-tools-dev`; die QML-Laufzeitmodule müssen ebenfalls
-installiert sein. Auf Arch sind dies `qt6-base`, `qt6-declarative`,
-`qt6-multimedia` und `qt6-tools`. Der CMake-Bau meldet fehlende Entwicklungskomponenten.
+installiert sein. Für das GStreamer-Backend von Qt Multimedia werden auf
+Debian/Ubuntu außerdem `gstreamer1.0-plugins-base` und
+`gstreamer1.0-plugins-good` benötigt. Auf Arch heißen die Qt-Pakete
+`qt6-base`, `qt6-declarative`, `qt6-multimedia` und `qt6-tools`. Der CMake-Bau
+meldet fehlende Entwicklungskomponenten.
 
 `linux/build-gui.sh --image <Image>` wählt die Swift-Werkzeugkette.
 `linux/install-gui.sh --prefix <Pfad> --build-dir <Pfad>` installiert einen
@@ -161,7 +168,7 @@ KDE und Cinnamon bleibt eine gesonderte Desktop-Abnahme.
 
 | Bereich | Linux-Verhalten und technischer Grund |
 |---|---|
-| Oberfläche | Qt Quick statt SwiftUI, da SwiftUI nicht für Linux verfügbar ist. Systemschriften, Schrift-Rasterung, Fensterrahmen, Dateidialoge und Desktop-Menüs folgen Linux; SF-Schriften werden nicht mitgeliefert; die Apple-Systemsymbole sind als geometrische Icons nachgezeichnet. Maße, Farben, Zustände und Anordnung orientieren sich an der Mac-App. Eine völlige Pixelidentität wird dadurch nicht zugesichert. |
+| Oberfläche | Qt Quick mit den mitgelieferten Schriften Geist und Geist Mono. Fensterrahmen, Dateidialoge und Menüs folgen dem Desktop. Der Player verwendet eigene geometrische Symbole. |
 | Ausgabe | ALSA statt AVAudioEngine. Der externe 3,2-kHz-LED-Ausgabefilter wird als zweipoliger Tiefpass berechnet; Apples interne EQ-Implementierung steht nicht zur Verfügung. Der gemeinsame Tracker-DSP bleibt identisch. |
 | Sammlungssync | CloudKit benötigt Apples Framework, Accountzugriff und signierte Apple-App. Unter Linux steht der geprüfte Dateiaustausch zur Verfügung; es gibt keine CloudKit-Nachbildung. |
 | Dateivorschau | Quick Look und Finder-Integration sind macOS-Dienste. Linux registriert Dateitypen und öffnet sie in der GUI; eine Dateimanager-Vorschauextension ist nicht enthalten. |

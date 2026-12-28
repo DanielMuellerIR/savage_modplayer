@@ -37,6 +37,7 @@ Button {
             anchors.fill: parent
             color: control.active || control.accentFill ? "white" : (control.dark ? "#9ea8b0" : "#576170")
             elide: Text.ElideRight
+            font.family: control.font.family
             font.pixelSize: 11 * control.textScale
             font.weight: Font.DemiBold
             horizontalAlignment: Text.AlignHCenter

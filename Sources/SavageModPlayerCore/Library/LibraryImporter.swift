@@ -620,14 +620,21 @@ public final class LibraryImporter: @unchecked Sendable {
                 continue
             }
 
-            try fileManager.createDirectory(
-                at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let parent = destination.deletingLastPathComponent()
+            try fileManager.createDirectory(at: parent, withIntermediateDirectories: true)
+            #if os(Windows)
+            // Auflösung vor dem Kopieren/Verschieben abschließen. Für einen
+            // neuen Namen stammt die Schreibweise nur vom vorhandenen Elternordner.
+            let folder = targetFolder.isEmpty ? "" : try storedPath(parent, requested: Self.joined(targetFolder))
+            let stored = folder.isEmpty ? candidate : Self.joined([folder, candidate])
+            #else
+            let stored = relative
+            #endif
             if consume {
                 try fileManager.moveItem(at: source, to: destination)
             } else {
                 try fileManager.copyItem(at: source, to: destination)
             }
-            let stored = try storedPath(destination, requested: relative)
             library.upsert(LibraryItem(
                 relativePath: stored, displayName: (stored as NSString).lastPathComponent,
                 fileSize: fingerprint.size, contentHash: fingerprint.hash,

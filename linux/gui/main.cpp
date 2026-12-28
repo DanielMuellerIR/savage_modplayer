@@ -3,6 +3,7 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileDialog>
+#include <QFontDatabase>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -33,6 +34,7 @@
 #include "VideoRenderer.h"
 #include "MediaControls.h"
 #include "UpdateController.h"
+#include "WAVExportFolder.h"
 #include "ProcessErrorTail.h"
 #ifdef Q_OS_WIN
 #include "WindowsGui.h"
@@ -190,6 +192,7 @@ public:
         for (auto value : urls) { QUrl url(value.toString()); if (url.isLocalFile()) paths << url.toLocalFile(); }
         if (!paths.isEmpty()) command("open", {{"paths", paths}});
     }
+    Q_INVOKABLE bool validExportFolderName(const QString &name) const { return validWAVExportFolderName(name); }
     Q_INVOKABLE QString chooseFolder(const QString &title) { return QFileDialog::getExistingDirectory(nullptr, title); }
     Q_INVOKABLE void importCollection() {
         auto path = QFileDialog::getOpenFileName(nullptr, tr("Sammlung importieren"), {},
@@ -283,6 +286,25 @@ int main(int argc, char **argv) {
         app.installTranslator(&playerTranslations);
     const auto arguments = app.arguments();
     if (arguments.size() == 3 && arguments.at(1) == "--render-video") return renderVideo(arguments.at(2));
+    const QString symbolFontFamily = app.font().family();
+    QString uiFontFamily = QLatin1String("sans-serif");
+    QString monoFontFamily = QLatin1String("monospace");
+#ifdef Q_OS_WIN
+    uiFontFamily = symbolFontFamily;
+    monoFontFamily = QLatin1String("Consolas");
+#endif
+    for (const auto *name : {"Geist-Regular", "Geist-Medium", "Geist-SemiBold", "Geist-Bold",
+                             "GeistMono-Regular", "GeistMono-SemiBold"}) {
+        const auto fontId = QFontDatabase::addApplicationFont(
+            QStringLiteral(":/fonts/%1.otf").arg(QLatin1String(name)));
+        const auto families = QFontDatabase::applicationFontFamilies(fontId);
+        if (families.isEmpty()) continue;
+        if (qstrcmp(name, "Geist-Regular") == 0) uiFontFamily = families.first();
+        if (qstrcmp(name, "GeistMono-Regular") == 0) monoFontFamily = families.first();
+    }
+    auto uiFont = app.font();
+    uiFont.setFamily(uiFontFamily);
+    app.setFont(uiFont);
     std::signal(SIGTERM, requestTermination); std::signal(SIGINT, requestTermination);
     QTimer terminationTimer;
     QObject::connect(&terminationTimer, &QTimer::timeout, &app, [&] { if (terminateRequested) app.quit(); });
@@ -301,20 +323,25 @@ int main(int argc, char **argv) {
     parser.addOption({"capture-delay", QCoreApplication::translate("DesktopMain", "Prüfaufnahme nach Millisekunden"), "milliseconds", "2000"});
     parser.addOption({"review-view", QCoreApplication::translate("DesktopMain", "Ansicht für eine Headless-Prüfaufnahme"), "name"});
     parser.addPositionalArgument("files", QCoreApplication::translate("DesktopMain", "Moduldateien, Ordner oder Archive"), "[files…]");
+    bool updatePending = false;
+    int profileBusy = 2;
 #ifdef Q_OS_WIN
-    // Ein fehlerhafter Aufruf sagt nichts über die Funktionsfähigkeit des Updates aus.
-    if (qEnvironmentVariableIsSet("SAVAGE_UPDATE_READY_EVENT") && !parser.parse(arguments)) return 83;
+    updatePending = qEnvironmentVariableIsSet("SAVAGE_UPDATE_READY_EVENT");
+    // Starter vor Protokoll 2 erkennen nur 82 als wiederholbaren Teststart.
+    const bool extendedStartup = updatePending && qEnvironmentVariableIntValue("SAVAGE_UPDATE_STARTUP_PROTOCOL") >= 2;
+    if (updatePending) {
+        if (!parser.parse(arguments)) return extendedStartup ? 83 : 82;
+        profileBusy = extendedStartup ? 84 : 82;
+    }
 #endif
     parser.process(app);
     bool selfTest = false;
-    bool updatePending = false;
     bool forwardToExisting = true;
     QString dataPath = qEnvironmentVariable("SAVAGE_DESKTOP_DATA");
 #ifdef Q_OS_WIN
     selfTest = parser.isSet("update-self-test");
     const bool capture = parser.isSet("screenshot");
     forwardToExisting = !capture;
-    updatePending = qEnvironmentVariableIsSet("SAVAGE_UPDATE_READY_EVENT");
     std::unique_ptr<QTemporaryDir> testData;
     if (selfTest && (parser.isSet("engine") || capture || !parser.positionalArguments().isEmpty())) return 2;
     if (selfTest || (capture && dataPath.isEmpty())) {
@@ -329,7 +356,7 @@ int main(int argc, char **argv) {
     if (dataPath.isEmpty()) dataPath = qEnvironmentVariable("XDG_DATA_HOME", QDir::homePath()+"/.local/share")+"/savage-mod-player";
 #endif
     if (!QDir().mkpath(dataPath)) {
-        if (updatePending) return 84;
+        if (updatePending) return profileBusy;
         if (!selfTest && !parser.isSet("screenshot")) QMessageBox::critical(nullptr, "Savage Mod Player",
             QCoreApplication::translate("DesktopMain", "Das Datenverzeichnis lässt sich nicht anlegen."));
         return 2;
@@ -357,12 +384,12 @@ int main(int argc, char **argv) {
         if (sent || !instanceLock.tryLock(1500)) {
             if (!forwardToExisting) return 2;
             if (notifyExisting()) return updatePending ? 82 : 0;
-            if (updatePending) return 84;
+            if (updatePending) return profileBusy;
             QMessageBox::critical(nullptr,"Savage Mod Player",QCoreApplication::translate("DesktopMain", "Eine andere Instanz verwendet bereits diese Sammlung.")); return 2;
         }
         if (forwardToExisting) {
             QLocalServer::removeServer(instanceName);
-            if (!server.listen(instanceName)) return updatePending ? 84 : 2;
+            if (!server.listen(instanceName)) return profileBusy;
         }
     }
     DesktopBridge bridge;
@@ -399,6 +426,9 @@ int main(int argc, char **argv) {
     interface.rootContext()->setContextProperty("desktop", &bridge);
     interface.rootContext()->setContextProperty("desktopVersion", app.applicationVersion());
     interface.rootContext()->setContextProperty("desktopUpdates", &updates);
+    interface.rootContext()->setContextProperty("desktopUiFontFamily", uiFontFamily);
+    interface.rootContext()->setContextProperty("desktopMonoFontFamily", monoFontFamily);
+    interface.rootContext()->setContextProperty("desktopSymbolFontFamily", symbolFontFamily);
     if (selfTest) interface.setInitialProperties({{"launchHidden", true}});
     interface.load(QUrl("qrc:/Main.qml"));
     if (interface.rootObjects().isEmpty()) {

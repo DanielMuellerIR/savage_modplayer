@@ -31,11 +31,26 @@ qt_add_resources(savage-mod-player interface PREFIX "/" FILES
     PlayerButton.qml PlayerIcon.qml PlayerCheckBox.qml PlayerSlider.qml ChannelTag.qml
     MarqueeLabel.qml ScopeView.qml TrackerView.qml NoteRain.qml SampleWaveform.qml
     InstrumentDetails.qml FormButton.qml FormCombo.qml CompactDashboard.qml)
+qt_add_resources(savage-mod-player desktopFonts PREFIX "/" FILES
+    fonts/Geist-Regular.otf fonts/Geist-Medium.otf fonts/Geist-SemiBold.otf fonts/Geist-Bold.otf
+    fonts/GeistMono-Regular.otf fonts/GeistMono-SemiBold.otf)
+install(FILES fonts/Geist-OFL.txt DESTINATION share/doc/savage-mod-player/licenses)
 install(TARGETS savage-mod-player RUNTIME DESTINATION bin)
 qt_add_resources(savage-mod-player applicationIcon PREFIX "/" BASE "../../src" FILES "../../src/AppIcon.png")
 
 configure_file("../../VERSION" "${CMAKE_CURRENT_BINARY_DIR}/VERSION" COPYONLY)
 include(CTest)
+if(BUILD_TESTING)
+    add_executable(savage-wav-export-folder-tests ../../Tests/qt_export_folder_tests.cpp)
+    target_include_directories(savage-wav-export-folder-tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
+    target_link_libraries(savage-wav-export-folder-tests PRIVATE Qt6::Core)
+    if(MSVC)
+        target_compile_options(savage-wav-export-folder-tests PRIVATE /utf-8)
+    endif()
+    add_test(NAME wav-export-folder COMMAND savage-wav-export-folder-tests
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../Tests/wav_export_folder_names.json")
+endif()
+
 if(WIN32)
     if(BUILD_TESTING)
         add_executable(savage-windows-engine-job-tests ../../Tests/windows_engine_job_tests.cpp

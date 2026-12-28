@@ -43,6 +43,7 @@ Dialog {
                     text: modelData.name
                 }
                 FormButton {
+                    font.family: desktopSymbolFontFamily
                     text: "↑"
 
                     onClicked: send("queueMove", {
@@ -51,6 +52,7 @@ Dialog {
                     })
                 }
                 FormButton {
+                    font.family: desktopSymbolFontFamily
                     text: "↓"
 
                     onClicked: send("queueMove", {

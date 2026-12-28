@@ -359,6 +359,7 @@ public final class ModPlayerCoordinator: ObservableObject {
         self.currentRow = 0
         // Eine fuer den alten Song vorgemerkte Startposition/-zeile gilt nicht mehr.
         self.pendingStartTime = nil
+        self.pendingStartLoops = RowLoopState()
         self.pendingStartPosition = nil
         self.pendingStartRow = nil
         self.pendingGlobalVolume = nil
@@ -484,7 +485,9 @@ public final class ModPlayerCoordinator: ObservableObject {
         // Wurde im gestoppten Zustand per Slider eine Startposition gewaehlt,
         // dort direkt vor Zeile 0 stehen. Das ist unabhaengig von der variablen
         // Zeilenzahl des vorherigen OpenMPT-Patterns.
-        if let startPos = pendingStartPosition, startPos >= 0, startPos < mod.length {
+        if pendingStartTime != nil {
+            applyPendingTimelineStart(to: state, channels: channels, sampleRate: sampleRate)
+        } else if let startPos = pendingStartPosition, startPos >= 0, startPos < mod.length {
             if let startRow = pendingStartRow, startRow > 0 {
                 // Zeilen-genauer Start (Grid-Klick): direkt auf (startPos, startRow)
                 // setzen — eine Zeile davor auf dem letzten Tick, damit der erste
@@ -499,8 +502,8 @@ public final class ModPlayerCoordinator: ObservableObject {
                 state.elapsedFrames = UInt64(Double(RenderEngine.cumulativeRows(mod, upTo: startPos) * mod.initialSpeed) * state.outputsPerTick)
             }
         }
-        if let pendingStartTime { state.elapsedFrames = UInt64((pendingStartTime * sampleRate).rounded()) }
         pendingStartTime = nil
+        pendingStartLoops = RowLoopState()
         // Rekonstruiertes Global-Volume (Zeilen-Sprung) uebernehmen.
         if let gv = pendingGlobalVolume { state.globalVolume = Float(gv) }
         // Auch eine zunächst pausierte Aktivierung besitzt schon den Zustand
@@ -517,7 +520,8 @@ public final class ModPlayerCoordinator: ObservableObject {
         let noteExchange = NotePreviewExchange()
         state.notePreviewExchange = noteExchange
         notePreviewSource = NotePreviewSource(
-            configuration: .init(mod: mod, sampleRate: sampleRate, state: state, sectionLoop: sectionLoop?.prepared),
+            configuration: .init(mod: mod, sampleRate: sampleRate, state: state, sectionLoop: sectionLoop?.prepared,
+                                 loops: RowLoopState.capture(from: channels)),
             exchange: noteExchange)
         #endif
         
@@ -684,6 +688,7 @@ public final class ModPlayerCoordinator: ObservableObject {
     // Der naechste play()-Aufruf startet dann dort statt am Songanfang.
     private var pendingStartPosition: Int?
     private var pendingStartTime: Double?
+    private var pendingStartLoops = RowLoopState()
     // Zusaetzlich zur Position eine Zeile (Zeilen-genauer Sprung per Grid-Klick im
     // gestoppten Zustand) und das rekonstruierte Start-Global-Volume.
     private var pendingStartRow: Int?
@@ -701,6 +706,7 @@ public final class ModPlayerCoordinator: ObservableObject {
             pendingStartPosition = target.position
             pendingStartRow = target.row
             pendingStartTime = target.seconds
+            pendingStartLoops = target.loops
             pendingGlobalVolume = target.globalVolume
             currentPosition = target.position
             currentRow = target.row
@@ -708,7 +714,7 @@ public final class ModPlayerCoordinator: ObservableObject {
         }
         requestSeek(state: state, mod: mod, position: target.position, row: target.row,
                     speed: target.speed, bpm: target.bpm, globalVolume: target.globalVolume,
-                    elapsedSeconds: target.seconds)
+                    elapsedSeconds: target.seconds, loops: target.loops)
     }
 
     // Zeilen-genauer Sprung: Grid-Klick auf eine Zeile. Rekonstruiert Speed/Tempo/
@@ -722,7 +728,7 @@ public final class ModPlayerCoordinator: ObservableObject {
         publishSeekParameters(speed: params.speed, bpm: params.bpm)
         guard let state = playbackState else {
             // Gestoppt: Ziel vormerken; play() startet dort mit dem rekonstruierten Tempo.
-            pendingStartTime = nil
+            replacePendingStartTime(mod: mod, position: p, row: r, speed: params.speed, bpm: params.bpm)
             pendingStartPosition = p
             pendingStartRow = r
             pendingGlobalVolume = params.globalVolume
@@ -754,7 +760,7 @@ public final class ModPlayerCoordinator: ObservableObject {
         guard let state = playbackState else {
             // Gestoppt: Position nur vormerken und in der UI anzeigen —
             // play() greift sie auf und beginnt an dieser Stelle.
-            pendingStartTime = nil
+            replacePendingStartTime(mod: mod, position: pos, row: 0, speed: params.speed, bpm: params.bpm)
             pendingStartPosition = pos
             pendingStartRow = 0
             pendingGlobalVolume = params.globalVolume
@@ -770,6 +776,26 @@ public final class ModPlayerCoordinator: ObservableObject {
             speed: params.speed,
             bpm: params.bpm,
             globalVolume: params.globalVolume)
+    }
+
+    func applyPendingTimelineStart(to state: RealtimePlaybackState, channels: [DSPChannel], sampleRate: Double) {
+        guard let seconds = pendingStartTime, let position = pendingStartPosition, let row = pendingStartRow,
+              let volume = pendingGlobalVolume else { return }
+        RenderEngine.applySeek(.init(sequence: 0, position: position, row: row, ticksPerRow: speed,
+            bpm: bpm, globalVolume: volume, elapsedFrames: UInt64((seconds * sampleRate).rounded()),
+            loops: pendingStartLoops), state: state, channels: channels, sampleRate: sampleRate)
+    }
+
+    private func replacePendingStartTime(mod: Mod, position: Int, row: Int, speed: Int, bpm: Int) {
+        guard pendingStartTime != nil else { return }
+        pendingStartTime = nil
+        pendingStartLoops = RowLoopState()
+        let timing = RenderEngine.timingParameters(for: mod)
+        let framesPerTick = SequencerCore.outputsPerTick(tempoMode: timing.tempoMode, bpm: bpm,
+            ticksPerRow: speed, rowsPerBeat: timing.rowsPerBeat, sampleRate: outputSampleRate)
+        let frames = RenderEngine.elapsedFrames(for: mod, position: position, row: row,
+            ticksPerRow: row > 0 ? speed : mod.initialSpeed, outputsPerTick: framesPerTick)
+        visualizerState.elapsedTime = Double(frames) / outputSampleRate
     }
 
     // Relativer Zeitsprung (z.B. +30s/-15s). Rechnet die gewuenschten Sekunden
@@ -802,7 +828,8 @@ public final class ModPlayerCoordinator: ObservableObject {
         speed: Int,
         bpm: Int,
         globalVolume: Int,
-        elapsedSeconds: Double? = nil
+        elapsedSeconds: Double? = nil,
+        loops: RowLoopState = RowLoopState()
     ) {
         let sampleRate = self.outputSampleRate
         let timing = RenderEngine.timingParameters(for: mod)
@@ -826,7 +853,8 @@ public final class ModPlayerCoordinator: ObservableObject {
             ticksPerRow: speed,
             bpm: bpm,
             globalVolume: globalVolume,
-            elapsedFrames: elapsedFrames)
+            elapsedFrames: elapsedFrames,
+            loops: loops)
         pendingSeekSequence = sequence
         pendingSeekTransport = RealtimePlaybackState.TransportSnapshot(
             position: position,

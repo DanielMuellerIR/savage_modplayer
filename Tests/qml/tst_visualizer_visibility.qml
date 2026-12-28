@@ -12,6 +12,9 @@ TestCase {
     width: 400
     height: 300
     property var desktop: bridge
+    property string desktopUiFontFamily: uiFont.name || "sans-serif"
+    property string desktopMonoFontFamily: trackerFont.name || "monospace"
+    property string desktopSymbolFontFamily: "sans-serif"
     property string desktopVersion: "test"
     property QtObject desktopUpdates: QtObject {
         property bool automaticallyChecks: false
@@ -46,6 +49,54 @@ TestCase {
         function option(name, value) {}
     }
     Player.Main { id: player }
+
+    Component {
+        id: tracker
+        Player.TrackerView {}
+    }
+    FontLoader {
+        id: uiFont
+        source: "../../linux/gui/fonts/Geist-Regular.otf"
+    }
+    FontLoader {
+        id: trackerFont
+        source: "../../linux/gui/fonts/GeistMono-SemiBold.otf"
+    }
+
+    function initTestCase() {
+        tryCompare(uiFont, "status", FontLoader.Ready);
+        tryCompare(trackerFont, "status", FontLoader.Ready);
+        compare(player.font.family, "Geist");
+    }
+
+    function test_tracker_columns_scroll_instead_of_overlapping() {
+        const row = Array(4).fill({
+            noteText: "C#9", instrument: 255, instrumentText: "FF",
+            volume: 128, volumeText: "v128", effect: 1, effectText: "EFF"
+        });
+        const grid = createTemporaryObject(tracker, testCase, {
+            width: 290, height: 100, fontFamily: trackerFont.name,
+            pattern: { rows: [row] }
+        });
+        verify(grid !== null);
+        compare(grid.fontFamily, "Geist Mono");
+        compare(grid.fontSize, 11);
+        verify(grid.cellWidth * row.length > grid.width - grid.numberWidth);
+
+        grid.width = grid.numberWidth + row.length * (grid.baseCell + 1);
+        compare(grid.fontSize, 12);
+        verify(grid.minimumCellWidth * row.length > grid.width - grid.numberWidth);
+        const viewport = grid.childAt(grid.numberWidth + 1, 1)
+                             .childAt(grid.numberWidth + 1, 1);
+        tryVerify(() => viewport.contentWidth > viewport.width);
+        viewport.flick(-300, 0);
+        tryVerify(() => viewport.contentX > 0);
+        viewport.cancelFlick();
+
+        grid.width = 540;
+        compare(grid.fontSize, 12);
+        compare(grid.cellWidth * row.length, grid.width - grid.numberWidth);
+    }
 
     function test_compact_uses_main_panel_and_sidebar_drag() {
         const main = findChild(player, "mainPanel");
@@ -141,18 +192,22 @@ TestCase {
         function clickMarkerButton(button) {
             verify(button !== null);
             tryCompare(button, "enabled", true);
-            const x = button.width / 2;
-            const y = button.height / 2;
-            const target = button.mapToItem(flickable.contentItem, x, y);
-            const top = flickable.originY;
-            const bottom = top + Math.max(0, flickable.contentHeight - flickable.height);
-            flickable.contentY = Math.max(top, Math.min(bottom, target.y - flickable.height / 2));
+            // Qt 6.4 berechnet die Dialoggeometrie erst beim Layout. Bis
+            // dahin können Höhe und maximaler Scrollweg noch kleiner sein.
+            waitForRendering(flickable);
             tryVerify(() => {
+                const x = button.width / 2;
+                const y = button.height / 2;
                 const center = button.mapToItem(flickable, x, y);
-                return center.x >= 0 && center.x < flickable.width
-                    && center.y >= 0 && center.y < flickable.height;
+                if (center.x >= 0 && center.x < flickable.width
+                        && center.y >= 0 && center.y < flickable.height)
+                    return true;
+                const target = button.mapToItem(flickable.contentItem, x, y);
+                const top = flickable.originY;
+                const bottom = top + Math.max(0, flickable.contentHeight - flickable.height);
+                flickable.contentY = Math.max(top, Math.min(bottom, target.y - flickable.height / 2));
+                return false;
             }, 1000, button.objectName + " liegt außerhalb des sichtbaren Scrollbereichs");
-            waitForRendering(button);
             mouseClick(button);
         }
         clickMarkerButton(findChild(entries.itemAt(0), "editMarker"));

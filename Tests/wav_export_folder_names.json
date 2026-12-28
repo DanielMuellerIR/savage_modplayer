@@ -1,0 +1,4 @@
+{
+  "valid": ["Spuren #1", "Grüße", "Com10", "x.y"],
+  "invalid": ["", ".", "..", " .. ", "../escape", "..\\escape", "CON.txt", "a:b", "a.", "a\u007fb", "a\u0085b", "a\u200bb"]
+}

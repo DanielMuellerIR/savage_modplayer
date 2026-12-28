@@ -294,7 +294,7 @@ Dialog {
                     }
                     Label {
                         Layout.fillWidth: true
-                        font.family: "monospace"
+                        font.family: desktopMonoFontFamily
                         text: qsTr("Übernommene Parameter: ") + (modelData.parameters || []).slice(0, 32).map(v => modelData.volumeColumn && inspection.formatCode !== "xm" ? v : v.toString(16).toUpperCase().padStart(2, "0")).join(" ")
                         wrapMode: Text.Wrap
                     }

@@ -125,7 +125,7 @@ ColumnLayout {
                     Label {
                         required property var modelData
 
-                        font.family: "monospace"
+                        font.family: desktopMonoFontFamily
                         text: "Tick " + modelData.frame + qsTr(" · Wert ") + modelData.value
                     }
                 }

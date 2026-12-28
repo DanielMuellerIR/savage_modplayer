@@ -223,7 +223,7 @@ ApplicationWindow {
     onVisibilityChanged: syncVisualizerVisibility()
 
     color: backdrop
-    font.family: windowsDesktop ? "Segoe UI" : "sans-serif"
+    font.family: desktopUiFontFamily
     font.pixelSize: 11 * window.fontScale
     height: 900
     minimumHeight: 560
@@ -784,6 +784,7 @@ ApplicationWindow {
                             active: (library.query || {}).favoritesOnly || false
                             dark: window.dark
                             hint: qsTr("Nur Favoriten")
+                            font.family: desktopSymbolFontFamily
                             text: "★"
 
                             onClicked: changeQuery("favoritesOnly", !((library.query || {}).favoritesOnly))
@@ -852,6 +853,7 @@ ApplicationWindow {
                                 }
                                 Text {
                                     color: track.highlighted ? accent : secondary
+                                    font.family: desktopSymbolFontFamily
                                     font.pixelSize: 13
                                     text: track.modelData.folder ? (track.modelData.expanded ? "▾" : "▸") : (track.highlighted ? "♫" : "♪")
                                 }
@@ -885,6 +887,7 @@ ApplicationWindow {
                                     dark: window.dark
                                     hint: qsTr("Sammlung übertragen")
                                     implicitWidth: 28
+                                    font.family: desktopSymbolFontFamily
                                     text: "↕"
 
                                     onClicked: collection.open()
@@ -976,7 +979,7 @@ ApplicationWindow {
                                     text: modelData.index.toString().padStart(2, "0")
 
                                     font {
-                                        family: "monospace"
+                                        family: desktopMonoFontFamily
                                         pixelSize: 11 * window.fontScale
                                     }
                                 }
@@ -1010,7 +1013,7 @@ ApplicationWindow {
                                         text: "LEN " + modelData.frames + "  FT " + modelData.finetune + "  VOL " + modelData.volume + (modelData.looped ? "  LOOP" : "")
 
                                         font {
-                                            family: "monospace"
+                                            family: desktopMonoFontFamily
                                             pixelSize: 8 * window.fontScale
                                         }
                                     }
@@ -1019,6 +1022,7 @@ ApplicationWindow {
                                     dark: window.dark
                                     hint: qsTr("Sample als WAV exportieren")
                                     iconName: "download"
+                                    font.family: desktopSymbolFontFamily
                                     text: "↓"
 
                                     onClicked: send("prepareSampleExport", {
@@ -1253,6 +1257,7 @@ ApplicationWindow {
                                     dark: window.dark
                                     implicitHeight: 16
                                     implicitWidth: 16
+                                    font.family: desktopSymbolFontFamily
                                     text: "−"
                                     visible: !compact
 
@@ -1280,6 +1285,7 @@ ApplicationWindow {
                                     dark: window.dark
                                     implicitHeight: 16
                                     implicitWidth: 16
+                                    font.family: desktopSymbolFontFamily
                                     text: "−"
                                     visible: !compact
 
@@ -1552,7 +1558,7 @@ ApplicationWindow {
                             channels: m.displayChannels || [0, 1, 2, 3]
                             currentRow: s.row || 0
                             dark: window.dark
-                            fontFamily: windowsDesktop ? "Consolas" : "monospace"
+                            fontFamily: desktopMonoFontFamily
                             markerRows: (m.markers || []).filter(v => v.address.position === s.position).map(v => v.address.row)
                             muted: stableMutes
                             pattern: desktop.pattern
@@ -1585,6 +1591,7 @@ ApplicationWindow {
                             Text {
                                 Layout.alignment: Qt.AlignHCenter
                                 color: accent
+                                font.family: desktopSymbolFontFamily
                                 font.pixelSize: 80
                                 text: "◉"
                             }
@@ -1680,6 +1687,7 @@ ApplicationWindow {
                             }
                             Text {
                                 color: secondary
+                                font.family: desktopSymbolFontFamily
                                 text: "↔"
                             }
                             PlayerSlider {
@@ -1889,6 +1897,7 @@ ApplicationWindow {
                                 }
                                 PlayerButton {
                                     dark: window.dark
+                                    font.family: desktopSymbolFontFamily
                                     text: "⌨"
                                     visible: !compact
 
@@ -1896,6 +1905,7 @@ ApplicationWindow {
                                 }
                                 PlayerButton {
                                     dark: window.dark
+                                    font.family: desktopSymbolFontFamily
                                     text: "ⓘ"
                                     visible: !compact
 
@@ -1904,6 +1914,7 @@ ApplicationWindow {
                                 PlayerButton {
                                     dark: window.dark
                                     hint: qsTr("WAV exportieren")
+                                    font.family: desktopSymbolFontFamily
                                     text: "⇧"
                                     visible: !compact && hasModule
 
@@ -1912,6 +1923,7 @@ ApplicationWindow {
                                 PlayerButton {
                                     dark: window.dark
                                     hint: qsTr("Notenregen als Video")
+                                    font.family: desktopSymbolFontFamily
                                     text: "▣"
                                     visible: !compact && hasModule
 
@@ -2234,7 +2246,7 @@ ApplicationWindow {
         width: 500
 
         Label {
-            font.family: "monospace"
+            font.family: desktopMonoFontFamily
             lineHeight: 1.7
             text: qsTr("Leertaste                 Abspielen/Pause\nPfeile                    Vorheriger / nächster Titel\nCtrl+O                    Öffnen\nCtrl+,                    Einstellungen\nCtrl+F                    Titel filtern\nCtrl+Shift+N              Notenregen\nCtrl+Plus / Minus / 0     Schriftgröße\nEsc                       Suche verlassen")
             width: parent.width

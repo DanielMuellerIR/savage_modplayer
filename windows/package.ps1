@@ -31,6 +31,11 @@ if (([bool]$LauncherDirectory -ne [bool]$InnoCompiler) -or
     throw 'Für Setup bitte LauncherDirectory, LauncherRuntimeDirectory und InnoCompiler gemeinsam angeben.'
 }
 
+$products = Resolve-Path -LiteralPath $SwiftProductsDirectory
+if ($products.Provider.Name -ne 'FileSystem') {
+    throw 'Das Swift-Produktverzeichnis muss im Dateisystem liegen.'
+}
+$SwiftProductsDirectory = $products.ProviderPath
 if ([IO.File]::ReadAllText((Join-Path $SwiftProductsDirectory 'VERSION')).Trim() -cne $version) {
     throw 'Die Version der Swift-Produkte passt nicht zum Paket.'
 }
@@ -170,6 +175,7 @@ try {
     Copy-Notices $NoticesDirectory $notices
     Copy-PackageFile (Join-Path $root 'LICENSE') (Join-Path $notices 'Savage-LICENSE.txt')
     Copy-PackageFile (Join-Path $root 'linux/licenses/Swift-LICENSE.txt') (Join-Path $notices 'Swift-LICENSE.txt')
+    Copy-PackageFile (Join-Path $root 'linux/gui/fonts/Geist-OFL.txt') (Join-Path $notices 'Geist-OFL.txt')
     if ($FfmpegDirectory) {
         Add-OptionalTool $FfmpegDirectory 'ffmpeg' $bundle
         $codecs = & (Join-Path $bundle 'ffmpeg.exe') -hide_banner -encoders

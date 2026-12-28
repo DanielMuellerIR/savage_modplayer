@@ -302,7 +302,15 @@ void cleanStaging(const fs::path &versions) {
                 const auto attributes = GetFileAttributesW(entry.path().c_str());
                 if (attributes & FILE_ATTRIBUTE_REPARSE_POINT) { safe = false; break; }
             }
-            if (safe) fs::remove_all(nativePath(path));
+            if (!safe) continue;
+            const auto directory = nativePath(path);
+            const auto markerPath = fs::path(directory) / L".savage-stage";
+            for (const auto &entry : fs::directory_iterator(directory)) {
+                if (entry.path() != markerPath) fs::remove_all(entry.path());
+            }
+            // Erst wenn jeder Nutzdateipfad entfernt ist, die Zuordnung aufgeben.
+            fs::remove(markerPath);
+            fs::remove(directory);
         } catch (const Error &) {
             // Fremde oder unvollständig markierte Verzeichnisse bleiben unangetastet.
         } catch (const fs::filesystem_error &) {

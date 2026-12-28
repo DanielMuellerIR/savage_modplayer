@@ -40,7 +40,7 @@ class PublishContractTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 missing([asset], [package])
 
-    def run_publish(self, appimage=False, checksum=True, windows=False, **variables):
+    def run_publish(self, appimage=False, checksum=True, windows=False, repeat=False, **variables):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "build").mkdir()
@@ -77,13 +77,25 @@ class PublishContractTests(unittest.TestCase):
             binary = root / "bin"
             binary.mkdir()
             tool = "#!" + sys.executable + "\n" + '''
-import json, os, pathlib, sys
+import hashlib, json, os, pathlib, sys
 args=sys.argv[1:]
 root=pathlib.Path(os.environ['FIXTURE'])
 with (root/'calls.jsonl').open('a') as log:
  log.write(json.dumps([pathlib.Path(sys.argv[0]).name,*args])+'\\n')
 if pathlib.Path(sys.argv[0]).name=='gh':
- if args[0]=='api': print(os.environ['RELEASE_JSON'])
+ files = root/'uploaded.json'
+ if args[:2]==['release','upload'] and os.environ.get('FAIL_DISPATCH_ONCE'):
+  paths = [pathlib.Path(name) for name in args[5:]]
+  assets = [dict(name=path.name.replace(' ', '.'), state='uploaded',
+                 digest='sha256:'+hashlib.sha256(path.read_bytes()).hexdigest()) for path in paths]
+  files.write_text(json.dumps({'assets': assets}))
+ if args[0]=='api':
+  print(files.read_text() if files.exists() else os.environ['RELEASE_JSON'])
+ if args[:2]==['workflow','run'] and os.environ.get('FAIL_DISPATCH_ONCE'):
+  failed=root/'dispatch-failed'
+  if not failed.exists():
+   failed.touch()
+   sys.exit(34)
  sys.exit(1 if args[:2]==['release','view'] and 'RELEASE_JSON' not in os.environ else 0)
 if args[0]=='remote': print(os.environ.get('EFFECTIVE_URL','https://github.com/DanielMuellerIR/savage_modplayer.git'))
 elif args[0]=='rev-parse': print(os.environ.get('LOCAL_TAG', '1'*40) if 'tags/' in args[1] else '1'*40)
@@ -99,10 +111,24 @@ elif args[0]=='ls-remote': print(os.environ.get('REMOTE_TAG','1'*40)+'\\trefs/ta
             environment.update(PATH=str(binary) + os.pathsep + environment["PATH"],
                                FIXTURE=str(root), GH_REPO="unrelated/project")
             environment.update(variables)
-            result = subprocess.run(["bash", str(script), "--release"], cwd=root,
-                                    env=environment, capture_output=True, text=True, timeout=10)
+            def publish():
+                return subprocess.run(["bash", str(script), "--release"], cwd=root,
+                                      env=environment, capture_output=True, text=True, timeout=10)
+
+            result = publish()
+            if repeat:
+                result = (result, publish())
             calls = [json.loads(line) for line in (root / "calls.jsonl").read_text().splitlines()]
             return result, calls
+
+    def test_dispatch_is_retried_after_assets_have_already_been_uploaded(self):
+        (first, retry), calls = self.run_publish(
+            repeat=True, RELEASE_JSON=json.dumps({"assets": []}), FAIL_DISPATCH_ONCE="1")
+        self.assertEqual(first.returncode, 34, first.stderr)
+        self.assertEqual(retry.returncode, 0, retry.stderr)
+        self.assertEqual(sum(args[:3] == ["gh", "release", "upload"] for args in calls), 1)
+        self.assertEqual(sum(args[:4] == ["gh", "workflow", "run", "publish-appcast.yml"]
+                             for args in calls), 2)
 
     def test_appending_assets_rebuilds_feeds_and_preserves_existing_dmg(self):
         image = dict(name="Savage.Mod.Player.dmg", state="uploaded",

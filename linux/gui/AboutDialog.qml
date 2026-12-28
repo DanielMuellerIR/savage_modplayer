@@ -30,7 +30,7 @@ Dialog {
                 text: qsTr("Software Failure. Press left mouse button to continue.")
 
                 font {
-                    family: "monospace"
+                    family: desktopMonoFontFamily
                     pixelSize: 12
                 }
             }
@@ -39,7 +39,7 @@ Dialog {
                 text: "Guru Meditation #53415641.47454D4F"
 
                 font {
-                    family: "monospace"
+                    family: desktopMonoFontFamily
                     pixelSize: 14
                 }
             }
@@ -48,7 +48,7 @@ Dialog {
                 text: "Savage Mod Player " + dialog.version + qsTr(" · Daniel Müller\nEigenständige Swift-Replay-Engine · WTFPL")
 
                 font {
-                    family: "monospace"
+                    family: desktopMonoFontFamily
                     pixelSize: 12
                 }
             }

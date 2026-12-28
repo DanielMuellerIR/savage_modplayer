@@ -149,35 +149,58 @@ final class DesktopExports {
         #else
         let manager = FileManager.default
         guard let expected else { return try manager.linkItem(at: source, to: destination) }
-        // Die tatsächlich verdrängte Datei prüfen. Ein inzwischen von einem
-        // anderen Schreiber belegter Name darf auch beim Rückstellen nicht weichen.
         let directory = destination.deletingLastPathComponent().appendingPathComponent(".savage-backup-\(UUID())")
         guard mkdir(directory.path, 0o700) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
         defer { _ = rmdir(directory.path) }
-        // Ohne Hardlinks wäre auch der Rückweg versperrt. Die neue Datei
-        // vor jeder Änderung am Original im selben Verzeichnisbaum verlinken.
-        let staged = directory.appendingPathComponent("export.wav")
-        guard link(source.path, staged.path) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        defer { _ = unlink(staged.path) }
         let backup = directory.appendingPathComponent("original.wav")
-        guard rename(destination.path, backup.path) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+        guard let rendered = try wavStamp(source, overwrite: true),
+              link(source.path, backup.path) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
         do {
-            guard try wavStamp(backup, overwrite: true) == expected else { throw CocoaError(.fileWriteFileExists) }
-            guard link(staged.path, destination.path) == 0 else {
-                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-            }
+            // Der Zielname verweist vor und nach dem atomaren Tausch auf
+            // eine vollständige Datei, selbst wenn der Prozess dazwischen endet.
+            try exchangeWAV(backup, destination)
         } catch {
-            if link(backup.path, destination.path) == 0 {
-                _ = unlink(backup.path)
-                throw error
+            _ = unlink(backup.path)
+            throw error
+        }
+
+        guard (try? wavStamp(backup, overwrite: true)) == expected else {
+            // Wenn ein anderer Schreiber das neue Ziel bereits abgelöst hat,
+            // beide Dateien erhalten und den Pfad zur verdrängten Kopie melden.
+            if (try? wavStamp(destination, overwrite: true)) == rendered,
+               (try? exchangeWAV(backup, destination)) != nil,
+               (try? wavStamp(backup, overwrite: true)) == rendered,
+               unlink(backup.path) == 0 {
+                throw CocoaError(.fileWriteFileExists)
             }
             throw backupError(backup)
         }
-        guard try wavStamp(backup, overwrite: true) == expected, unlink(backup.path) == 0 else {
-            throw backupError(backup)
-        }
+        guard unlink(backup.path) == 0 else { throw backupError(backup) }
         #endif
     }
+    #if !os(Windows)
+    private nonisolated static func exchangeWAV(_ source: URL, _ destination: URL) throws {
+        let result: Int32
+        #if canImport(Glibc)
+        typealias Rename = @convention(c) (Int32, UnsafePointer<CChar>, Int32, UnsafePointer<CChar>, UInt32) -> Int32
+        guard let symbol = dlsym(nil, "renameat2") else { throw POSIXError(.ENOSYS) }
+        let exchange = unsafeBitCast(symbol, to: Rename.self)
+        let currentDirectory: Int32 = -100 // AT_FDCWD
+        let swap: UInt32 = 2 // RENAME_EXCHANGE
+        result = source.path.withCString { from in
+            destination.path.withCString { to in exchange(currentDirectory, from, currentDirectory, to, swap) }
+        }
+        #elseif canImport(Darwin)
+        result = renamex_np(source.path, destination.path, UInt32(RENAME_SWAP))
+        #else
+        throw POSIXError(.ENOSYS)
+        #endif
+        guard result == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+    }
+    #endif
+
     private nonisolated static func backupError(_ url: URL) -> NSError {
         let detail = PresentationLanguage.current.text("Konflikt beim Speichern. Sicherung unter", "Save conflict. Backup at")
         return NSError(domain: "SavageDesktop", code: 3, userInfo: [NSLocalizedDescriptionKey: "\(detail) \(url.path)"])

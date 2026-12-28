@@ -8,6 +8,7 @@ Canvas {
     property bool dark: true
     property var data: ({})
     property real fixedKeyWidth: 0
+    property string fontFamily: "monospace"
     property real horizon: 4
     property string hoverText: ""
     property var keyRange: range()
@@ -133,7 +134,7 @@ Canvas {
                 c.stroke();
             }
         }
-        c.font = "500 9px monospace";
+        c.font = "500 9px " + fontFamily;
         c.textAlign = "right";
         c.textBaseline = "middle";
         for (let sec = 0; sec <= horizon; ++sec) {
@@ -157,7 +158,7 @@ Canvas {
             c.fillStyle = channelColor(n.channel);
             rounded(c, r.x, r.y, r.w, r.h, Math.min(3, r.w * .15));
             if (r.w >= 12 && visible >= 15) {
-                c.font = "600 " + (r.w >= 18 ? 10 : 9) + "px monospace";
+                c.font = "600 " + (r.w >= 18 ? 10 : 9) + "px " + fontFamily;
                 c.fillStyle = Qt.rgba(0, 0, 0, .85);
                 c.textAlign = "center";
                 let label = noteName(n.key), tw = c.measureText(label).width;
@@ -194,7 +195,7 @@ Canvas {
                 }
                 if (k % 12 === 0 || (voices.length && kw > 22)) {
                     c.fillStyle = isBlack ? Qt.rgba(1, 1, 1, .9) : Qt.rgba(0, 0, 0, .7);
-                    c.font = "500 9px monospace";
+                    c.font = "500 9px " + fontFamily;
                     c.textAlign = "center";
                     c.fillText(noteName(k), x + kw / 2, g.strike + kh - 14);
                 }

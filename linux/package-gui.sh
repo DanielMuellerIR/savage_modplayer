@@ -26,8 +26,10 @@ trap 'exit 130' INT
 trap 'exit 143' TERM HUP
 PACKAGE="$WORK/savage-mod-player-linux"
 mkdir "$PACKAGE"
-install -m755 "$BUILD_DIR/savage-mod-player" "$BUILD_DIR/savage-desktop-engine" "$PACKAGE/"
-install -m644 VERSION LICENSE linux/licenses/Swift-LICENSE.txt linux/update.py linux/install.py linux/savage-mod-player.desktop linux/savage-collection.xml src/AppIcon.png "$PACKAGE/"
+install -m755 "$BUILD_DIR/savage-mod-player" "$PACKAGE/"
+# Nur die ausgelieferte Kopie verkleinern. Der Build behält seine Debug-Symbole.
+install -s -m755 "$BUILD_DIR/savage-desktop-engine" "$PACKAGE/"
+install -m644 VERSION LICENSE linux/licenses/Swift-LICENSE.txt linux/gui/fonts/Geist-OFL.txt linux/update.py linux/install.py linux/savage-mod-player.desktop linux/savage-collection.xml src/AppIcon.png "$PACKAGE/"
 install -m644 config/sparkle-public-key.txt "$PACKAGE/update-public-key.txt"
 cat > "$PACKAGE/install.sh" <<'INSTALL'
 #!/bin/sh

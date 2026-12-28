@@ -30,6 +30,10 @@ Startup startPending(const fs::path &root, const fs::path &directory, State stat
     try { writeState(root, state); }
     catch (const Error &) { return Startup::retry; }
     if (!SetEnvironmentVariableW(readyVariable, name.c_str())) throw Error("startup_event");
+    if (!SetEnvironmentVariableW(startupProtocolVariable, L"2")) {
+        SetEnvironmentVariableW(readyVariable, nullptr);
+        throw Error("startup_protocol");
+    }
 
     Handle process;
     try {
@@ -37,9 +41,11 @@ Startup startPending(const fs::path &root, const fs::path &directory, State stat
             0, false, nullptr, job.get());
     } catch (const Error &) {
         SetEnvironmentVariableW(readyVariable, nullptr);
+        SetEnvironmentVariableW(startupProtocolVariable, nullptr);
         return Startup::failed;
     }
     SetEnvironmentVariableW(readyVariable, nullptr);
+    SetEnvironmentVariableW(startupProtocolVariable, nullptr);
     const HANDLE handles[] = {process.get(), ready.get()};
     const auto result = WaitForMultipleObjects(2, handles, FALSE, startupTimeoutMs);
     if (result == WAIT_OBJECT_0) {

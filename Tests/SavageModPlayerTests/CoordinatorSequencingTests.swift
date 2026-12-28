@@ -192,6 +192,83 @@ final class CoordinatorSequencingTests: XCTestCase {
         XCTAssertEqual(player.visualizerState.elapsedTime, 0.24, accuracy: 0.0001)
     }
 
+    @MainActor
+    func testAbsoluteSeekRestoresTheSelectedPatternLoopOccurrence() async throws {
+        var data = makeMod(effectId: 0, effectData: 0)
+        data.replaceSubrange((1084 + 4 * 16 + 2)..<(1084 + 4 * 16 + 4), with: [0x0E, 0x60])
+        data.replaceSubrange((1084 + 8 * 16 + 2)..<(1084 + 8 * 16 + 4), with: [0x0E, 0x61])
+        let mod = try ModuleLoader.parse(data: data)
+        let rows = RenderEngine.timeline(of: mod).rows
+        let occurrences = rows.indices.filter { rows[$0].position == 0 && rows[$0].row == 8 }
+        XCTAssertEqual(occurrences.count, 2)
+        for index in occurrences {
+            let expected = rows[index + 1]
+            let target = rows[index]
+            let sampleRate = 44_100.0
+            let frames = Int(((expected.seconds - target.seconds) * sampleRate).rounded()) + 1
+            for stopped in [false, true] {
+                let (block, state, hold) = makeBlockAndState(mod: mod)
+                let player = ModPlayerCoordinator()
+                if stopped {
+                    player.setMod(mod)
+                    player.seek(to: target)
+                    player.applyPendingTimelineStart(to: state, channels: hold.compactMap { $0 as? DSPChannel },
+                                                     sampleRate: sampleRate)
+                } else {
+                    player.requestSeek(state: state, mod: mod, position: target.position, row: target.row,
+                                       speed: target.speed, bpm: target.bpm, globalVolume: target.globalVolume,
+                                       elapsedSeconds: target.seconds, loops: target.loops)
+                }
+                let buffer = StereoRenderBuffer(capacity: frames)
+                block(UInt32(frames), buffer.left, buffer.right)
+                XCTAssertEqual(state.position, expected.position)
+                XCTAssertEqual(state.rowIndex, expected.row)
+                withExtendedLifetime(hold) {}
+            }
+        }
+        XCTAssertEqual(rows[try XCTUnwrap(occurrences.last) + 1].row, 9)
+    }
+
+    @MainActor
+    func testAbsoluteSeekAppliesITDelayAndFineVolumeOnlyOnce() async throws {
+        let empty = Note(instrument: 0, period: 0, effectId: 0, effectData: 0)
+        let delay = Note(instrument: 0, period: 0, effectId: ModuleEffect.impulseTrackerCommandBase + 19, effectData: 0x63)
+        let volumeUp = Note(instrument: 0, period: 0, effectId: ModuleEffect.impulseTrackerCommandBase + 23, effectData: 0x1F)
+        let mod = Mod(name: "IT seek", length: 1, patternTable: [0], instruments: [nil], patterns: [
+            Pattern(rows: [Row(notes: [delay, empty]), Row(notes: [delay, volumeUp]), Row(notes: [empty, empty])])
+        ], channelCount: 2, format: .it, initialSpeed: 6, initialGlobalVolume: 64)
+        let rows = RenderEngine.timeline(of: mod).rows
+        let target = try XCTUnwrap(rows.first { $0.row == 1 })
+        let next = try XCTUnwrap(rows.first { $0.row == 2 })
+        let sampleRate = 44_100.0
+        let frames = Int(((next.seconds - target.seconds) * sampleRate).rounded())
+        XCTAssertEqual(frames, 9 * 882)
+        for stopped in [false, true] {
+            let (block, state, hold) = makeBlockAndState(mod: mod)
+            let player = ModPlayerCoordinator()
+            if stopped {
+                player.setMod(mod)
+                player.seek(to: target)
+                player.applyPendingTimelineStart(to: state, channels: hold.compactMap { $0 as? DSPChannel },
+                                                 sampleRate: sampleRate)
+            } else {
+                player.requestSeek(state: state, mod: mod, position: target.position, row: target.row,
+                                   speed: target.speed, bpm: target.bpm, globalVolume: target.globalVolume,
+                                   elapsedSeconds: target.seconds, loops: target.loops)
+            }
+            let buffer = StereoRenderBuffer(capacity: frames)
+            block(UInt32(frames), buffer.left, buffer.right)
+            XCTAssertEqual(state.rowIndex, 1)
+            XCTAssertEqual(state.ticksPerRow, 9)
+            XCTAssertEqual(state.globalVolume, 65)
+            block(1, buffer.left, buffer.right)
+            XCTAssertEqual(state.rowIndex, 2)
+            XCTAssertEqual(state.ticksPerRow, 6)
+            XCTAssertEqual(state.globalVolume, 65)
+            withExtendedLifetime(hold) {}
+        }
+    }
+
     // Braucht die AVAudioEngine-gebundene Live-Klasse — entfällt unter Linux.
 #if canImport(AVFoundation) && canImport(Combine)
     /// Relativer Zeitsprung (+30s) rechnet Sekunden in Zeilen um und springt
@@ -770,13 +847,16 @@ final class CoordinatorSequencingTests: XCTestCase {
 
         DispatchQueue.global(qos: .userInitiated).async {
             for value in 1...lastValue {
+                var loops = RowLoopState()
+                loops[63] = (value % 1_000, value % 16)
                 state.requestSeek(
                     position: value,
                     row: value % 1_000,
                     ticksPerRow: value % 200 + 1,
                     bpm: value % 400 + 32,
                     globalVolume: value % 129,
-                    elapsedFrames: UInt64(value * 7))
+                    elapsedFrames: UInt64(value * 7),
+                    loops: loops)
             }
             producerDone.storeRelease(1)
             producer.fulfill()
@@ -789,7 +869,9 @@ final class CoordinatorSequencingTests: XCTestCase {
                         || request.ticksPerRow != value % 200 + 1
                         || request.bpm != value % 400 + 32
                         || request.globalVolume != value % 129
-                        || request.elapsedFrames != UInt64(value * 7) {
+                        || request.elapsedFrames != UInt64(value * 7)
+                        || request.loops[63].row != value % 1_000
+                        || request.loops[63].count != value % 16 {
                         mismatch.storeRelaxed(UInt64(value))
                         break
                     }
